@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-11-29
+
+### 修复
+
+- 弹窗页脚在英文下保持一行。快捷键一段不再被压缩，放不下时只截右侧菜单提示，版本号保持完整。英文提示改为 “Right-click menu”。
+- 成功提示里的「打开」跟随提示的绿色，不再用 arXiv 红，避免在绿色卡片里被看成危险操作。
+
 ## [1.4.0] - 2026-11-29
 
 ### 改进
