@@ -38,7 +38,7 @@
 - **可选 YAML frontmatter**：`title`、`arxiv_id`、`source`、`authors`、`year`，方便 Obsidian、Logseq、Zotero 之类的工具索引。
 - **PDF 按标题命名**：不再是 `1706.03762.pdf`，而是 `Attention Is All You Need (2017).pdf` 这样的文件名。
 - **BibTeX 一键复制**：取 arXiv 官方引用；取不到时用页面上的标题、作者和年份生成。
-- **复制给 AI 或笔记**：导出后页面上的结果卡片有「复制 Markdown」按钮。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（悬停或聚焦时暂停计时）。
+- **复制给 AI 或笔记**：弹窗里直接「复制 Markdown」，不下载文件；导出后页面上的结果卡片也有同一个按钮。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（悬停或聚焦时暂停计时）。
 - **PDF 解析（可选）**：适合没有 HTML 版本的论文。填入你自己的 API Key 后，由你选的服务在后台解析 PDF：PaddleOCR（默认，有免费额度）或 MinerU。PaddleOCR 结果保存为与 MinerU 同样结构的 ZIP 包（`full.md` + `images/`），进度在弹窗里查看。
 - **多个入口**：页面按钮、工具栏弹窗、右键菜单、快捷键，PDF 页右下角还有悬浮按钮。
 - **中英文界面**，支持浅色和深色模式。
@@ -137,6 +137,7 @@ flowchart LR
 | `storage` | 设置（含选定的 PDF 解析服务）和使用统计存在 `chrome.storage.sync`，开启浏览器同步时会随浏览器账号同步；各服务的 API Key 和 PDF 解析任务状态存在 `chrome.storage.local`，只留在本机。旧版本存在同步区的 MinerU Key 会移到本机（先复制到 local，再从同步区删除） |
 | `downloads` | 把 Markdown、PDF 或 PDF 解析结果保存到本地 |
 | `activeTab` | 读取你当前打开的 arXiv 页面，用于导出 |
+| `clipboardWrite` | 弹窗里的「复制 Markdown」把正文写进剪贴板 |
 | `notifications` | PDF 解析任务完成或失败时发桌面通知 |
 | `alarms` | PDF 解析任务进行中时定时唤醒后台、轮询进度 |
 | `contextMenus` | 提供右键菜单入口 |

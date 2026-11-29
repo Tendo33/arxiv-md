@@ -1,0 +1,61 @@
+// 弹窗「复制 Markdown」的完整点击路径：取回 HTML 正文 → 写剪贴板 → 显示已复制
+import fs from 'fs';
+import path from 'path';
+import { parseHTML } from 'linkedom';
+import { translations } from '../src/config/locales';
+
+const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
+const html = fs.readFileSync(path.join(__dirname, '../src/ui/popup/popup.html'), 'utf8').replace(/<script[^>]*><\/script>/g, '');
+
+function area() {
+  return {
+    get: async (keys) => {
+      if (typeof keys === 'string') return keys === 'language' ? { language: 'zh' } : {};
+      return { ...keys, language: 'zh' };
+    },
+    set: async () => {},
+    remove: async () => {},
+    onChanged: { addListener: () => {} },
+  };
+}
+
+test('点击复制：回填剪贴板并显示已复制', async () => {
+  const { window, document } = parseHTML(html);
+  globalThis.window = window;
+  globalThis.document = document;
+  let copied = null;
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { userAgent: 'Mozilla/5.0', clipboard: { writeText: async (text) => { copied = text; } } },
+  });
+  globalThis.chrome = {
+    tabs: {
+      query: async () => [{ id: 1, url: 'https://arxiv.org/abs/2401.00001', title: 'T' }],
+      sendMessage: async (id, message) => (message.mode === 'copy' ? { ok: true, markdown: '# 论文正文' } : { received: true }),
+      reload: async () => {},
+    },
+    runtime: {
+      getManifest: () => ({ version: '1.0' }),
+      getURL: (p) => p,
+      openOptionsPage: () => {},
+      sendMessage: async () => ({ success: true, tasks: [] }),
+      lastError: null,
+    },
+    commands: { getAll: async () => [{ name: 'convert-current-paper', shortcut: 'Alt+Shift+M' }] },
+    storage: { sync: area(), local: area(), onChanged: { addListener: () => {} } },
+    downloads: { show: () => {} },
+  };
+
+  await import('../src/ui/popup/popup.js');
+  document.dispatchEvent(new window.Event('DOMContentLoaded'));
+  await flush();
+  document.getElementById('copyBtn').dispatchEvent(new window.Event('click'));
+  await flush();
+
+  const $ = (id) => document.getElementById(id);
+  expect(copied).toBe('# 论文正文');
+  expect($('okTitle').textContent).toBe(translations.zh.popup_copied);
+  expect($('okFile').textContent).toBe('');
+  expect($('alertOk').classList.contains('hidden')).toBe(false);
+  expect($('alertErr').classList.contains('hidden')).toBe(true);
+});

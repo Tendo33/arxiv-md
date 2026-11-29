@@ -106,6 +106,7 @@ Parsing providers are third parties, and their own terms govern how they process
 | `storage` | Save settings, statistics, and task state |
 | `downloads` | Save Markdown, PDF, and PDF parsing results |
 | `activeTab` | Read metadata from the current arXiv page |
+| `clipboardWrite` | Copy the paper's Markdown to the clipboard when you click Copy Markdown in the popup |
 | `notifications` | Show optional task and completion notifications |
 | `alarms` | Periodically wake the background worker while PDF parsing tasks are running, to poll their progress; cleared when no task is active |
 | `contextMenus` | Add right-click menu items on arXiv abs/pdf/html pages and on links to arXiv papers (PDF parsing items appear only when a key is set for the selected provider) |

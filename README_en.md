@@ -36,7 +36,7 @@
 - **Optional YAML frontmatter**: `title`, `arxiv_id`, `source`, `authors`, `year` for Obsidian, Logseq, Zotero and similar tools.
 - **PDFs named by title**: `Attention Is All You Need (2017).pdf` instead of `1706.03762.pdf`.
 - **Copy BibTeX**: uses arXiv's official citation, or builds one from the page title, authors and year.
-- **Copy for AI or notes**: after an export, the result card on the page has a "Copy Markdown" button. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused while hovered or focused).
+- **Copy for AI or notes**: "Copy Markdown" in the popup copies without downloading a file; the result card on the page has the same button after an export. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused while hovered or focused).
 - **Optional PDF parsing**: for papers without an HTML version. With your own API key, the provider you pick (PaddleOCR by default, with a free quota, or MinerU) parses the PDF in the background. PaddleOCR results are saved as a ZIP laid out like MinerU's (`full.md` + `images/`); progress shows in the popup.
 - **Several entry points**: page buttons, toolbar popup, context menu, keyboard shortcut, and a floating button on PDF pages.
 - **Chinese and English UI**, light and dark themes.
@@ -135,6 +135,7 @@ Changes save automatically. "Restore defaults" also deletes saved API keys.
 | `storage` | Settings (including the selected PDF parsing provider) and usage statistics are kept in `chrome.storage.sync`, so they sync with your browser account if browser sync is on; provider API keys and PDF parsing task state stay in `chrome.storage.local` on this device. A MinerU token saved by an older version is moved to local storage (copied, then deleted from sync) |
 | `downloads` | Saves Markdown, PDF or PDF parsing results |
 | `activeTab` | Reads the arXiv page you are on so it can be converted |
+| `clipboardWrite` | Writes the paper's Markdown to the clipboard from the popup |
 | `notifications` | Desktop notice when a PDF parsing task finishes or fails |
 | `alarms` | Wakes the background worker to poll running PDF parsing tasks |
 | `contextMenus` | Adds the right-click menu items |

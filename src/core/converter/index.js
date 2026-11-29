@@ -103,7 +103,9 @@ function pdfDownloadFailure(error) {
 class MainConverter {
   async convert(paperInfo, onProgress = null, tabId = null) {
     const { arxivId } = paperInfo;
-    logger.info('Starting conversion:', arxivId);
+    // 复制 Markdown：只取 HTML 版正文，不下载文件、不提交 PDF 解析任务
+    const copyOnly = !!paperInfo.copyOnly;
+    logger.info('Starting conversion:', arxivId, copyOnly ? '(copy only)' : '');
 
     const mode = await storage.getConversionMode();
     // R4-01：按当前选中的后端判断是否已配置（以前只看 MinerU token，PaddleOCR 用户四个入口全部失效）
@@ -111,7 +113,7 @@ class MainConverter {
     const includeMetadata = await storage.getIncludeMetadata();
 
     // popup「PDF 解析」按钮（C-2）带 forceMineru：当前后端有 Key 就直接走 PDF 解析
-    if ((mode === CONVERSION_MODE.ALWAYS_MINERU || paperInfo.forceMineru) && pdfReady) {
+    if (!copyOnly && (mode === CONVERSION_MODE.ALWAYS_MINERU || paperInfo.forceMineru) && pdfReady) {
       return this._convertWithMinerU(paperInfo, onProgress, tabId, provider);
     }
 
@@ -122,6 +124,7 @@ class MainConverter {
       onProgress,
       tabId,
       includeMetadata,
+      copyOnly,
     );
   }
 
@@ -132,6 +135,7 @@ class MainConverter {
     onProgress,
     tabId,
     includeMetadata,
+    copyOnly = false,
   ) {
     const { arxivId, title } = paperInfo;
 
@@ -157,8 +161,10 @@ class MainConverter {
         'md',
       );
 
-      await this._downloadViaContentScript(result.markdown, filename, tabId);
-      await storage.incrementConversion(CONVERSION_TIER.AR5IV_LOCAL);
+      if (!copyOnly) {
+        await this._downloadViaContentScript(result.markdown, filename, tabId);
+        await storage.incrementConversion(CONVERSION_TIER.AR5IV_LOCAL);
+      }
 
       const sourceLabel = result.metadata?.sourceLabel
         || (result.metadata?.source === 'arxiv-html' ? 'arXiv HTML' : 'ar5iv');
@@ -170,18 +176,21 @@ class MainConverter {
         });
       // AF3-01：导出明显少于页面时仍然保存，但通知、徽标和页内提示都改为「可能不完整」
       const incomplete = !!(result.integrity && result.integrity.complete === false);
-      // 通知语言跟随扩展设置（与 popup、页面条一致）
-      const lang = await notifyLang();
-      if (incomplete) {
-        const n = incompleteNotification({
-          expected: result.integrity.source.headings,
-          actual: result.integrity.exported.headings,
-          filename,
-        }, lang);
-        showNotification(n.title, n.message, 'basic');
-      } else {
-        const n = converterNotification('done', { filename, source: sourceLabel }, lang);
-        showNotification(n.title, n.message, 'basic');
+      // 复制不落盘，不弹「已保存」通知
+      if (!copyOnly) {
+        // 通知语言跟随扩展设置（与 popup、页面条一致）
+        const lang = await notifyLang();
+        if (incomplete) {
+          const n = incompleteNotification({
+            expected: result.integrity.source.headings,
+            actual: result.integrity.exported.headings,
+            filename,
+          }, lang);
+          showNotification(n.title, n.message, 'basic');
+        } else {
+          const n = converterNotification('done', { filename, source: sourceLabel }, lang);
+          showNotification(n.title, n.message, 'basic');
+        }
       }
       logger.info('Tier 1 success:', filename);
 
@@ -208,6 +217,16 @@ class MainConverter {
           tier: CONVERSION_TIER.AR5IV_LOCAL,
           errorCode: 'NETWORK_OFFLINE',
           error: ERROR_MESSAGES.NETWORK_OFFLINE,
+        };
+      }
+
+      // 复制 Markdown 只接受 HTML 正文：没有 HTML 版就没有可复制的文字，退回 PDF 也复制不了
+      if (copyOnly) {
+        return {
+          success: false,
+          tier: CONVERSION_TIER.AR5IV_LOCAL,
+          errorCode: 'COPY_UNAVAILABLE',
+          error: 'No HTML version to copy',
         };
       }
 

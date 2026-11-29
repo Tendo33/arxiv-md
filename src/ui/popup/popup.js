@@ -39,6 +39,7 @@ async function init() {
     window.close();
   });
   $('exportBtn').addEventListener('click', () => runExport('markdown'));
+  $('copyBtn').addEventListener('click', runCopy);
   $('mineruBtn').addEventListener('click', () => runExport('mineru'));
   $('pdfBtn').addEventListener('click', () => runExport('pdf'));
   $('footerVersion').textContent = `v${chrome.runtime.getManifest().version}`;
@@ -139,7 +140,7 @@ function renderContext() {
   $('ctxCard').classList.toggle('hidden', !supported);
   $('unsupported').classList.toggle('hidden', supported);
   const disabled = !supported || ctx.loading || busy;
-  ['exportBtn', 'mineruBtn', 'pdfBtn'].forEach((id) => { $(id).disabled = disabled; });
+  ['exportBtn', 'copyBtn', 'mineruBtn', 'pdfBtn'].forEach((id) => { $(id).disabled = disabled; });
   $('alertInfo').classList.toggle('hidden', !(supported && ctx.loading));
   if (!supported) return;
   $('ctxTitle').textContent = ctx.title;
@@ -324,6 +325,51 @@ async function handleDelete(taskId) {
 async function clearCompleted() {
   if (!(await showConfirm(t().popup_confirm_clear))) return;
   await taskCall({ type: 'CLEAR_COMPLETED_TASKS' }, 'popup_toast_clear_success', 'popup_toast_clear_failed', true);
+}
+
+/** 复制 Markdown：只取 HTML 版正文，不落盘；与 zhihu-md / journal-md 弹窗里的「复制 Markdown」对齐 */
+async function runCopy() {
+  if (busy || !ctx.supported || tabId == null) return;
+  busy = true;
+  hideAlerts();
+  const tr = t();
+  const btn = $('copyBtn');
+  const label = btn.querySelector('.label');
+  const spinner = btn.querySelector('.spinner');
+  const restore = () => {
+    busy = false;
+    btn.removeAttribute('aria-busy');
+    spinner.classList.add('hidden');
+    label.textContent = tr.popup_btn_copy || 'Copy Markdown';
+    renderContext();
+  };
+  btn.setAttribute('aria-busy', 'true');
+  spinner.classList.remove('hidden');
+  label.textContent = tr.popup_copying || 'Copying…';
+  renderContext();
+  let res = null;
+  try {
+    res = await chrome.tabs.sendMessage(tabId, { type: 'TRIGGER_CONVERSION', mode: 'copy', reply: true });
+  } catch (error) {
+    logger.warn('copy conversion failed:', error);
+    res = { ok: false, error: tr.popup_err_unreachable, unreachable: true };
+  }
+  restore();
+  if (res && res.ok && typeof res.markdown === 'string' && res.markdown) {
+    try {
+      await navigator.clipboard.writeText(res.markdown);
+      showOk(res.incomplete ? tr.popup_copied_incomplete : '', tr.popup_copied || 'Copied');
+    } catch (error) {
+      logger.warn('clipboard write failed:', error);
+      showErr(tr.popup_copy_failed || 'Couldn’t copy', '');
+    }
+  } else if (res && !res.ok) {
+    showErr(res.error || tr.popup_err_generic, res.unreachable ? '' : tr.popup_err_generic_hint);
+    showRefresh(!!res.unreachable);
+  } else {
+    showErr(tr.popup_copy_failed || 'Couldn’t copy', '');
+  }
+  renderContext();
 }
 
 function openSettings() {

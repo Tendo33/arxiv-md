@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-29
+
+### 改进
+
+- 弹窗新增「复制 Markdown」：与 Zhihu to Markdown、Journal to Markdown 对齐，直接把 HTML 版正文写进剪贴板，不下载文件。没有 HTML 版的论文会说明「没有可复制的正文」，不再悄悄改存 PDF；正文可能不完整时也会在弹窗里提示。
+- 新增 `clipboardWrite` 权限，用于弹窗里的复制。
+
 ## [1.3.2] - 2026-11-16
 
 ### 修复

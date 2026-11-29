@@ -1,7 +1,7 @@
 // 1.2.2（Simon 决定）：所有权限安装时一次授予。Chrome / Firefox 两套产物权限完全相同，不再有 optional_*
 const { manifestForTarget } = require('../scripts/manifest-target');
 const src = require('../src/manifest.json');
-const BASE = ['storage', 'downloads', 'activeTab', 'notifications', 'alarms', 'contextMenus', 'declarativeNetRequestWithHostAccess'];
+const BASE = ['storage', 'downloads', 'activeTab', 'clipboardWrite', 'notifications', 'alarms', 'contextMenus', 'declarativeNetRequestWithHostAccess'];
 const HOST = ['https://arxiv.org/*', 'https://ar5iv.org/*', 'https://ar5iv.labs.arxiv.org/*', 'https://export.arxiv.org/*', 'https://mineru.net/*', 'https://cdn-mineru.openxlab.org.cn/*', 'https://paddleocr.aistudio-app.com/*', 'https://*.bj.bcebos.com/*'];
 
 test.each(['chrome', 'firefox'])('%s 产物：DNR 和 PaddleOCR 域名都是安装时必需，没有 optional_*', (target) => {

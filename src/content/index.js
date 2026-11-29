@@ -153,11 +153,14 @@ async function handleConversionTrigger(type = 'markdown') {
     }
 
     clearHint(hintIndicator);
-    setProgressState({
-      text: t.content_progress_processing,
-      percent: null, // M-1：开始时还没有真实进度
-      state: 'processing',
-    });
+    // 复制是弹窗里的动作：页面在弹窗后面，不闪进度卡，结果只在弹窗里给
+    if (type !== 'copy') {
+      setProgressState({
+        text: t.content_progress_processing,
+        percent: null, // M-1：开始时还没有真实进度
+        state: 'processing',
+      });
+    }
 
     // PDF 下载：直接在 content script 中处理（参考脚本方式）
     if (type === 'pdf') {
@@ -181,6 +184,7 @@ async function handleConversionTrigger(type = 'markdown') {
       ? metadataExtractor.extractFromAbsPage()
       : await fetchMetadataFromAbsPage();
     if (type === 'mineru') metadata.forceMineru = true;
+    if (type === 'copy') metadata.copyOnly = true;
 
     logger.debug('Extracted metadata:', metadata);
 
@@ -268,7 +272,31 @@ async function handleConversionTrigger(type = 'markdown') {
           ? response
           : response?.data?.success === false ? response.data : null;
         if (failure) {
+          // 复制失败只在弹窗里说，不在页面留一张红卡
+          if (type === 'copy') {
+            clearProgressState();
+            notifyOutcome({
+              ok: false,
+              error: failure.errorCode === 'COPY_UNAVAILABLE'
+                ? t.content_copy_no_html
+                : statusCardErrorText(failure, t, 'Conversion failed'),
+            });
+            return;
+          }
           (isCanceledDownload(failure) ? showCanceled : showError)(statusCardErrorText(failure, t, 'Conversion failed'));
+          return;
+        }
+
+        // 复制 Markdown：不落盘，直接把正文回给弹窗写剪贴板；正文可能不完整时一并告诉弹窗
+        if (type === 'copy') {
+          clearProgressState();
+          notifyOutcome({
+            ok: true,
+            filename: response?.data?.filename,
+            markdown: response?.data?.markdown || '',
+            incomplete: !!response?.data?.incomplete,
+            integrity: response?.data?.integrity || null,
+          });
           return;
         }
 
