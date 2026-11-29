@@ -36,7 +36,11 @@ body{min-width:360px}
 .row .badge{padding:1px 6px;flex:none;white-space:nowrap}
 .row .n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row small{color:var(--text-2);flex:none;font-size:var(--fs-xs)}
-@media (max-width:339px){.ft{flex-wrap:wrap;row-gap:2px}.ft .hint{display:none}}
+@media (max-width:319px){.ft{flex-wrap:wrap;row-gap:2px}.ft .hint{display:none}}
+/* 页脚两段各占一侧：不换行、不折行。快捷键一段永不压缩；英文比中文长，放不下时只截右侧菜单提示的尾巴，版本号始终完整 */
+.ft>span{min-width:0;white-space:nowrap}
+.ft>span:first-child{flex:none}
+.ft>span:last-child{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;text-align:right}
 #alertErr .btn-refresh,#alertKey .btn-refresh{margin-top:6px}
 /* R4 合入 A2：「打开设置」单独一行左对齐，不随提示文字长度漂移 */
 #alertKey .btn-refresh{display:block;width:max-content}
@@ -90,6 +94,9 @@ body{min-width:360px}
 .sc-link:hover{background:var(--brand-soft)}
 .sc-link:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 
+/* 提示卡里的次要动作（「打开」）跟随提示色：arXiv 品牌红放在绿色成功卡里会被读成危险操作 */
+.alert .btn-ghost{color:inherit}
+.alert .btn-ghost:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
 /* R4-15：后端名 */
 .backend-label { font-weight: 400; font-size: 12px; color: var(--text-2); }
 /* 设计 D5（AX-09）：4/6/8 网格——.btn-dl 横向 4px，.prov 6px，kbd 2px 6px */

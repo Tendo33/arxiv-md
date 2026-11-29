@@ -97,7 +97,7 @@ export const translations = {
     popup_backend: '({provider})',
     menu_with_shortcut: '{label} ({shortcut})',
     menu_link_download: 'Export linked arXiv paper as Markdown',
-    popup_footer_menu: 'Also in the right-click menu',
+    popup_footer_menu: 'Right-click menu',
     popup_task_list: 'PDF parsing tasks',
     stats_ar5iv: 'From HTML',
     stats_mineru: 'From PDF parsing',
