@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // 审查员 S 增量报告「任务列表最小高度」（C）回归 e2e，是 npm run test:e2e 的第三步。
 // 干净 profile 加载 dist，把当前标签页模拟成 arXiv abs 页，点「PDF 解析」触发缺 Key 提示（列表上方内容最多的状态），
 // 在 320、360、375 宽、600 高（Chrome popup 上限）下，断言首行需重试任务的按钮完整处在 #taskList 的可见区域内，按钮折行时也一样。

@@ -65,12 +65,10 @@ export async function injectConvertButton() {
   style.textContent = PAGE_BUTTON_STYLES;
   document.head.appendChild(style);
 
-  // 创建按钮容器
   const container = document.createElement('div');
   container.className = 'arxiv-md-btn-container';
   container.dataset.theme = detectPageTheme();
 
-  // 创建 Markdown 按钮
   const mdButton = document.createElement('button');
   mdButton.className = 'arxiv-md-convert-btn arxiv-md-btn arxiv-md-btn-primary';
   mdButton.setAttribute('aria-label', t.content_btn_markdown);
@@ -79,7 +77,6 @@ export async function injectConvertButton() {
     h(document, 'span', { class: 'arxiv-md-btn-sub' }, modeLabel));
   mdButton.addEventListener('click', () => startConversion('markdown'));
 
-  // 创建 PDF 按钮
   const pdfButton = document.createElement('button');
   pdfButton.className = 'arxiv-pdf-download-btn arxiv-md-btn arxiv-md-btn-secondary';
   // release-polish 设计：可见文字只有「PDF（标题）」，完整含义放在 title 和 aria-label 里
@@ -94,7 +91,6 @@ export async function injectConvertButton() {
   citeButton.setAttribute('aria-label', t.content_btn_bibtex);
   citeButton.textContent = t.content_btn_bibtex;
 
-  // 创建进度指示器
   const progressIndicator = document.createElement('div');
   progressIndicator.className = 'arxiv-md-progress';
   progressIndicator.setAttribute('role', 'status');

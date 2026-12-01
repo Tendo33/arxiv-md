@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // abs-buttons v2 回归 e2e（design-abs-buttons-2026-10-29 R05）：干净 profile 加载 dist，
 // 把 https://arxiv.org/abs/2401.00001 路由到离线 fixture（tests/fixtures/abs），其余请求一律拦下并计数。
 // R05：状态行在每种状态（进行中 / 已提交 / 完成 / 失败 / 警告 / 已取消）下显示时，按钮行位移必须为 0。

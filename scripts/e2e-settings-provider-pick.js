@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // 1.2.2（Simon 决定：使用时零确认、零运行时授权）：设置页点后端卡片 → 直接保存，
 // 不出现数据说明面板、授权 / 撤销按钮，也不调用 chrome.permissions.request / contains / remove。
 // zh / en × 1280 / 375 × 两个后端各测一次。运行条件同 e2e-shortcut.js。

@@ -101,7 +101,6 @@ export function preprocessAr5ivElements(doc, options = {}) {
         const rows = Array.from(tabular.querySelectorAll(':scope > .ltx_tr'));
         if (rows.length === 0) return;
 
-        // 创建标准 HTML table
         const table = doc.createElement('table');
         const tbody = doc.createElement('tbody');
 
@@ -213,7 +212,6 @@ export function preprocessAr5ivElements(doc, options = {}) {
       }
 
       if (steps.length > 0) {
-        // 创建代码块
         const pre = doc.createElement('pre');
         const code = doc.createElement('code');
         code.textContent = `${captionText}\n${'─'.repeat(40)}\n${steps.join('\n')}`;

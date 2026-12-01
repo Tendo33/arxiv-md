@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // QA L-07 / AX-01：getComputedStyle 实测——亮/暗 × arxiv/zhihu 品牌下 --focus 都是蓝色且 ≠ --brand；
 // popup 按钮 focus-visible 的 outline 颜色等于 --focus、不是品牌红。用法：CHROME_PATH=… E2E_PLAYWRIGHT_DIR=… xvfb-run -a node scripts/e2e-focus-tokens.js
 const fs = require('fs');

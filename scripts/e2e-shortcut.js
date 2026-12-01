@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // 回归 e2e：干净 profile 加载 dist，断言 commands.getAll() 里 convert-current-paper 的快捷键非空且等于 manifest 建议键。
 // 本地脚本（npm run test:e2e）：需要 Playwright + Chromium，且扩展需要有界面的浏览器（Linux 无显示器时用 xvfb-run）。
 // 仓库不新增 playwright 依赖：优先用本仓库 node_modules，否则用 E2E_PLAYWRIGHT_DIR；CHROME_PATH 必填。

@@ -37,12 +37,52 @@
           "error"
         ]
       }
+    ],
+    "no-warning-comments": [
+      "error",
+      {
+        "terms": [
+          "fixme",
+          "hack",
+          "xxx",
+          "workaround",
+          "临时方案",
+          "权宜"
+        ],
+        "location": "start"
+      }
+    ],
+    "@eslint-community/eslint-comments/no-unlimited-disable": "error",
+    "@eslint-community/eslint-comments/require-description": [
+      "error",
+      {
+        "ignore": [
+          "eslint-enable",
+          "eslint-env",
+          "exported",
+          "global",
+          "globals"
+        ]
+      }
     ]
   },
   "globals": {
     "chrome": "readonly"
   },
   "overrides": [
+    {
+      "files": [
+        "scripts/**",
+        "tests/**",
+        "e2e/**"
+      ],
+      "env": {
+        "node": true
+      },
+      "rules": {
+        "no-console": "off"
+      }
+    },
     {
       "files": [
         "packages/pdf-parse-core/**/*.js"
@@ -73,5 +113,8 @@
         ]
       }
     }
+  ],
+  "plugins": [
+    "@eslint-community/eslint-comments"
   ]
 }

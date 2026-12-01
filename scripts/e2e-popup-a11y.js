@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // 设计增量验收 N1 回归 e2e（npm run test:e2e 的第二步）：干净 profile 加载 dist，播种三条任务，
 // 在 360 和 320 宽下打开 popup，用 Playwright 的 ariaSnapshot（可访问性树）逐行断言：
 // 每一行都能读到后端名，且只读一次；.prov 不能是 display:none。

@@ -37,24 +37,19 @@ async function init() {
   currentLang = savedLang;
   updateLanguage(currentLang);
 
-  // 检查是否是首次安装
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('welcome') === 'true') {
     document.getElementById('welcomeBanner').style.display = 'block';
   }
 
-  // 加载设置
   await loadSettings();
 
-  // 加载统计
   await loadStatistics();
 
-  // 设置版本号
   const manifest = chrome.runtime.getManifest();
   document.getElementById('versionDisplay').textContent = `v${manifest.version}`;
   document.getElementById('aboutVersion').textContent = `v${manifest.version}`;
 
-  // 绑定事件
   bindEvents();
 }
 
@@ -62,7 +57,6 @@ function updateLanguage(lang) {
   currentLang = lang;
   const t = translations[lang];
 
-  // 更新所有带 data-i18n 属性的元素
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (t[key]) {
@@ -71,7 +65,6 @@ function updateLanguage(lang) {
     }
   });
 
-  // 更新 placeholder
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
     const key = el.getAttribute('data-i18n-placeholder');
     if (t[key]) {
@@ -79,7 +72,6 @@ function updateLanguage(lang) {
     }
   });
 
-  // 更新 title 属性
   document.querySelectorAll('[data-i18n-title]').forEach((el) => {
     const key = el.getAttribute('data-i18n-title');
     if (t[key]) {
@@ -87,7 +79,6 @@ function updateLanguage(lang) {
     }
   });
 
-  // 更新 aria-label
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
     const key = el.getAttribute('data-i18n-aria');
     if (t[key]) {

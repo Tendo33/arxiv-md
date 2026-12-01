@@ -133,7 +133,6 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
       return false;
     },
     replacement: (content, node) => {
-      // 获取定理类型
       let type = '';
       if (node.classList.contains('ltx_theorem')) type = '**Theorem**';
       else if (node.classList.contains('ltx_proof')) type = '**Proof**';

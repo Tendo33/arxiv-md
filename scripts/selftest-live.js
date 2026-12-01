@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // batch8 ③：原 tools/selftest-arxiv.mjs 移入仓库。在线冒烟：干净 profile 加载 dist，访问真实 arxiv.org，
 // 断言 ① 快捷键已注册 ② abs 页按钮转换 + 复制得到带引用/脚注的 Markdown ③ 断网时卡片给出错误文字
 // ④ PDF 页内容脚本能收到 TRIGGER_CONVERSION（只查消息送达；旧 selftest 在这里也从没下载出文件，不作断言）⑤ popup 能打开且有内容。

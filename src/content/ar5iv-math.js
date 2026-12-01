@@ -58,7 +58,6 @@ export function preprocessMathElements(doc) {
       : `MATHINLINESTART${id}MATHINLINEEND`;
   };
 
-  // 处理所有 <math> 标签
   doc.querySelectorAll('math').forEach((mathEl) => {
     const alttext = mathEl.getAttribute('alttext');
 

@@ -214,5 +214,4 @@ export function yearFromArxivId(arxivId) {
   return 2000 + Number(match[1]);
 }
 
-// 导出单例
 export default new MetadataExtractor();

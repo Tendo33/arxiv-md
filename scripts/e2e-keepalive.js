@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // QA P1-KA 回归：popup「PDF 解析」/ abs 按钮走 CONVERT_PAPER（forceMineru），任务建好后 keepAlive alarm 必须在；
 // 然后用 CDP ServiceWorker.stopAllWorkers 强停 SW，等 alarm 周期（0.4 min）内 SW 被叫醒、任务被续上（SW 重新出现）。
 // 网络请求全部被 route 挂起（不出网，模拟 hang 模式），所以任务停在处理中。

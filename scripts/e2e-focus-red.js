@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // 设计复验 15fe0f9 R07 扩展回归：所有 primary / confirm 按钮键盘聚焦后，在 0/50/150/350ms
 // 采样 computed outline 和 box-shadow，都不能含品牌红 rgb(179,27,27) / rgb(248,113,113)（含过渡中间帧）。
 // 按钮按 class/role 选，不按文案选。（1.2.2 起没有数据说明面板，不再测 .pd-ok / .pd-cancel）

@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // 设计附录 D（popup 部分）回归 e2e：干净 profile 加载 dist，当前标签页模拟成 arXiv abs 页。
 // AX-03：7 个状态 × zh/en × 亮/暗 × 320/360，主按钮 top 相对空闲态位移必须为 0。
 // 运行条件同 e2e-popup-tasklist.js（CHROME_PATH、playwright）。E2E_ADDENDUM_OUT=<file> 写出测量 JSON。

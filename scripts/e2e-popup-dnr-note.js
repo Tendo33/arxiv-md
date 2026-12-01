@@ -1,5 +1,4 @@
 /* eslint-env node */
-/* eslint-disable no-console */
 // 设计裁定 R-2：P2-DNR 等待说明在同一任务行内、标题和状态/元信息之下，是行内最后一个文字元素。
 // zh/en × light/dark × 320/360/375：断言 DOM 顺序（.row-note 是 .row 的最后一个子元素）、视觉顺序（note.top ≥ 标题/徽标/操作的 bottom），
 // margin-top 4px、左缘 = 标题文字 .n 的左缘（≤0.5px）、.nw 不拆、不横向溢出；操作区 y 与无提示的同一行一致（≤1px）。
