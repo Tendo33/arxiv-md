@@ -12,16 +12,23 @@ export function defaultPageOf(src) { const m = PAGE_RE.exec(src); return m ? Num
  */
 export function normalizeImages(md, { pageOf = defaultPageOf, rename: custom } = {}) {
   const map = new Map(); const perPage = new Map(); const images = [];
+  const usedNames = new Set();
   const rename = (src) => {
     if (/^(data:|https?:)/i.test(src)) return src; // 远程/内联图不改
     if (map.has(src)) return map.get(src);
     const named = custom && custom(src);
-    if (named) { map.set(src, named); if (!images.some((i) => i.to === named)) images.push({ from: src, to: named }); return named; }
+    if (named) {
+      map.set(src, named);
+      if (!usedNames.has(named)) images.push({ from: src, to: named });
+      usedNames.add(named);
+      return named;
+    }
     const page = Math.max(1, Number(pageOf(src)) || 1);
     const n = (perPage.get(page) || 0) + 1; perPage.set(page, n);
     const ext = ((/\.([a-z0-9]{2,5})(?:[?#].*)?$/i.exec(src) || [])[1] || 'png').toLowerCase();
     const to = `figures/fig-${page}-${n}.${ext}`;
     map.set(src, to); images.push({ from: src, to });
+    usedNames.add(to);
     return to;
   };
   const markdown = withCodeProtected(md, (s) => s

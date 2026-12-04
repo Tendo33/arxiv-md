@@ -67,12 +67,18 @@ export function preprocessNotes(doc) {
   const notes = Array.from(doc.querySelectorAll('.ltx_note'))
     .filter((note) => !note.parentElement?.closest('.ltx_note'));
 
+  const textCache = new Map();
   const noteText = (note) => {
+    if (textCache.has(note)) return textCache.get(note);
     const contentEl = note.querySelector('.ltx_note_content');
-    if (!contentEl) return '';
-    const clone = contentEl.cloneNode(true);
-    clone.querySelectorAll('.ltx_note_mark, .ltx_note_type, .ltx_tag_note').forEach((el) => el.remove());
-    return collapse(clone.textContent);
+    let text = '';
+    if (contentEl) {
+      const clone = contentEl.cloneNode(true);
+      clone.querySelectorAll('.ltx_note_mark, .ltx_note_type, .ltx_tag_note').forEach((el) => el.remove());
+      text = collapse(clone.textContent);
+    }
+    textCache.set(note, text);
+    return text;
   };
   const markOf = (note) => {
     const markEl = note.querySelector('.ltx_note_mark');
