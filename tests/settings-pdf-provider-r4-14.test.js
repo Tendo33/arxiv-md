@@ -142,7 +142,7 @@ describe('R4-14 设置页：后端选择 + Key', () => {
 });
 
 describe('设计建议：连接测试失败', () => {
-  test('Key 无效：带 ❌、不说「未填写」，并附「获取 PaddleOCR Key」链接', async () => {
+  test('Key 无效：带错误图标（SVG，不是 emoji）、不说「未填写」，并附「获取 PaddleOCR Key」链接', async () => {
     const h = setup({ keys: { paddleocr: 'abcdefghijklmnop' }, lang: 'zh' });
     await h.sec.init();
     const orig = h.registry.get.bind(h.registry);
@@ -150,21 +150,26 @@ describe('设计建议：连接测试失败', () => {
     h.registry.get = (id) => (id === 'paddleocr' ? fake : orig(id));
     await h.sec.onTest();
     const st = h.document.getElementById('tokenStatus');
-    expect(st.textContent).toMatch(/^❌ Key 无效或已过期/);
+    expect(st.textContent).toMatch(/^Key 无效或已过期/);
+    expect(st.className).toBe('token-status error');
+    expect(st.querySelector('svg')).not.toBeNull();
+    expect(st.textContent).not.toMatch(/[✅❌⏳]/u);
     expect(st.textContent).not.toMatch(/未填写/);
     const a = st.querySelector('a.token-status-link');
     expect(a.firstChild.textContent).toBe('获取 PaddleOCR Key');
     expect(a.querySelector('.sr-only').textContent).toBe('（在新标签页打开）');
     expect(a.getAttribute('href')).toBe('https://aistudio.baidu.com/account/accessToken');
   });
-  test('其他失败也带 ❌', async () => {
+  test('其他失败也带错误图标（SVG，不是 emoji）', async () => {
     const h = setup({ keys: { paddleocr: 'abcdefghijklmnop' }, lang: 'zh' });
     await h.sec.init();
     const orig = h.registry.get.bind(h.registry);
     const fake = { ...orig('paddleocr'), testConnection: jest.fn(async () => ({ ok: false, error: { code: 'RATE_LIMITED' } })) };
     h.registry.get = (id) => (id === 'paddleocr' ? fake : orig(id));
     await h.sec.onTest();
-    expect(h.document.getElementById('tokenStatus').textContent.startsWith('❌')).toBe(true);
+    const st = h.document.getElementById('tokenStatus');
+    expect(st.querySelector('svg')).not.toBeNull();
+    expect(st.textContent).not.toMatch(/[✅❌⏳]/u);
   });
   test('§2.4：测试连接是描边次按钮，不再有 on-success 覆盖和 border:none !important', () => {
     const css = fs.readFileSync(path.join(__dirname, '../src/ui/settings/settings.css'), 'utf8');

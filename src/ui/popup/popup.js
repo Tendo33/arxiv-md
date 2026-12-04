@@ -12,6 +12,8 @@ import { bindListScroll, fitListToHalfRow, refitOnResize } from './list-scroll';
 import { pageContext, recentTasks } from './page-context';
 import { renderShortcutGuide } from './shortcut-guide';
 import { providerLabel } from '@config/pdf-providers';
+import { svg } from '@utils/dom';
+import { STATUS_ICONS, splitStatusEmoji } from '../shared/status-icons';
 
 let currentTasks = [];
 let currentLang = 'en';
@@ -336,15 +338,18 @@ async function runCopy() {
   const btn = $('copyBtn');
   const label = btn.querySelector('.label');
   const spinner = btn.querySelector('.spinner');
+  const icon = btn.querySelector('.btn-icon');
   const restore = () => {
     busy = false;
     btn.removeAttribute('aria-busy');
     spinner.classList.add('hidden');
+    icon?.classList.remove('hidden');
     label.textContent = tr.popup_btn_copy || 'Copy Markdown';
     renderContext();
   };
   btn.setAttribute('aria-busy', 'true');
   spinner.classList.remove('hidden');
+  icon?.classList.add('hidden');
   label.textContent = tr.popup_copying || 'Copying…';
   renderContext();
   let res = null;
@@ -378,9 +383,14 @@ function openSettings() {
 }
 
 function showToast(message) {
+  // 文案里的 ✅ / ❌ 换成单色 SVG（与设置页保存状态同一套画法）
+  const { kind, text } = splitStatusEmoji(message);
   const toast = document.createElement('div');
   toast.className = 'toast';
-  toast.textContent = message;
+  if (kind) toast.append(svg(document, STATUS_ICONS[kind]));
+  const label = document.createElement('span');
+  label.textContent = text;
+  toast.append(label);
   toast.setAttribute('role', 'status');
   toast.setAttribute('aria-live', 'polite');
   toast.setAttribute('aria-atomic', 'true');

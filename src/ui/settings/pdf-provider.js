@@ -2,6 +2,7 @@
 // 1.2.2：所有权限安装时一次授予，选后端不再弹数据说明、不再申请 / 撤销权限，选中即保存。
 import { shortErrorText } from '../popup/task-error-text';
 import { STORAGE_KEYS, TASK_STATUS } from '@config/constants';
+import { showTokenStatus, clearTokenStatus } from './token-status';
 
 /** 与 background/paddle-origin-rule.js 的 PADDLE_ORIGIN_RULE_ID 相同（tests/reinit-check-p3-3 核对）；设置页只读规则，不写 */
 export const UI_PADDLE_RULE_ID = 4001;
@@ -67,6 +68,9 @@ export function createPdfProviderSection({ doc, storage, registry, t, toast = ()
     if (reinit) { reinit.hidden = p.id !== 'paddleocr'; reinit.textContent = tr.pdf_reinit_btn; reinit.title = tr.pdf_reinit_hint; }
     const row = $('reinitRow');
     if (row) row.hidden = p.id !== 'paddleocr';
+    // 重新初始化收在折叠的「故障排查」里（<details>）；只有 PaddleOCR 需要网络规则，其余后端整块不显示
+    const details = $('reinitDetails');
+    if (details) details.hidden = p.id !== 'paddleocr';
   }
 
   async function init() {
@@ -80,7 +84,7 @@ export function createPdfProviderSection({ doc, storage, registry, t, toast = ()
     if (!next || nextId === state.current) return render();
     state.current = nextId;
     await storage.setPdfProvider(nextId);
-    $('tokenStatus').style.display = 'none';
+    clearTokenStatus(doc);
     toast(t().toast_saved, 'success');
     await render();
     return true;
@@ -123,24 +127,22 @@ export function createPdfProviderSection({ doc, storage, registry, t, toast = ()
     const p = registry.get(state.current);
     const token = $('providerKey').value.trim();
     const status = $('tokenStatus');
-    status.style.display = '';
-    if (!token) { status.className = 'token-status error'; status.textContent = tr.token_empty_error; return { ok: false }; }
-    status.className = 'token-status testing';
-    status.textContent = tr.token_testing;
+    // 状态图标是单色 SVG（token-status.js）；tested 标记让输入框失焦时的格式检查不覆盖测试结果
+    if (!token) { showTokenStatus(doc, 'error', tr.token_empty_error, { tested: true }); return { ok: false }; }
+    showTokenStatus(doc, 'testing', tr.token_testing, { tested: true });
     const r = p.testConnection ? await p.testConnection({ token }, {}) : { ok: true };
     if (r.ok) {
-      status.className = 'token-status success'; status.textContent = tr.token_api_valid;
+      showTokenStatus(doc, 'success', tr.token_api_valid, { tested: true });
     } else {
       const e = r.error || {};
       // rp2b（设计 ①②）：「{provider} 解析失败：」前缀已带后端名，{reason} 用不带后端名的短文案
       // 带 code 的错误 message 是 "paddleocr: PROVIDER_FAILED" 这类原始码，只进日志，不给用户看
       const reason = shortErrorText({ code: e.code, reason: e.reason, host: hostOf(p) }, tr) || (e.code ? '' : e.message) || tr.err_short_failed_plain;
-      status.className = 'token-status error';
-      // 设计建议：已经填了 Key 时不说「未填写」；失败一律带 ❌，Key 问题附「获取 Key」链接
+      // 设计建议：已经填了 Key 时不说「未填写」；失败一律带错误图标，Key 问题附「获取 Key」链接
       const msg = e.code === 'AUTH_INVALID'
         ? tr.token_api_invalid
         : fmt(tr[`err_${e.code}`] || tr.token_test_error, { provider: p.label, host: hostOf(p), reason });
-      status.textContent = msg.startsWith('❌') ? msg : `❌ ${msg}`;
+      showTokenStatus(doc, 'error', msg, { tested: true });
       if (e.code === 'AUTH_INVALID') {
         const a = doc.createElement('a');
         a.href = KEY_LINKS[p.id] || '#';

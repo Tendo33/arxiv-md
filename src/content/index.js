@@ -147,9 +147,7 @@ async function handleConversionTrigger(type = 'markdown') {
     const activeButton = type === 'pdf' ? pdfButton : mdButton;
 
     if (activeButton) {
-      activeButton.disabled = true;
-      activeButton.style.opacity = '0.5';
-      activeButton.style.cursor = 'not-allowed';
+      activeButton.disabled = true; // 变暗和光标交给 CSS :disabled，不再叠 inline 样式
     }
 
     clearHint(hintIndicator);
@@ -172,8 +170,6 @@ async function handleConversionTrigger(type = 'markdown') {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       if (activeButton) {
         activeButton.disabled = false;
-        activeButton.style.opacity = '1';
-        activeButton.style.cursor = 'pointer';
       }
       showError(t.content_error_offline);
       return;
@@ -200,8 +196,6 @@ async function handleConversionTrigger(type = 'markdown') {
           // Restore button state
           if (activeButton) {
             activeButton.disabled = false;
-            activeButton.style.opacity = '1';
-            activeButton.style.cursor = 'pointer';
           }
           showError(t.content_error_extension_reloaded);
           return;
@@ -232,8 +226,6 @@ async function handleConversionTrigger(type = 'markdown') {
               (forceResponse) => {
                 if (activeButton) {
                   activeButton.disabled = false;
-                  activeButton.style.opacity = '1';
-                  activeButton.style.cursor = 'pointer';
                 }
                 clearProgressState();
                 notifyOutcome({ ok: !!(forceResponse && forceResponse.success), background: true });
@@ -253,8 +245,6 @@ async function handleConversionTrigger(type = 'markdown') {
             reportShortcutClear();
             if (activeButton) {
               activeButton.disabled = false;
-              activeButton.style.opacity = '1';
-              activeButton.style.cursor = 'pointer';
             }
             clearProgressState();
           }
@@ -263,8 +253,6 @@ async function handleConversionTrigger(type = 'markdown') {
 
         if (activeButton) {
           activeButton.disabled = false;
-          activeButton.style.opacity = '1';
-          activeButton.style.cursor = 'pointer';
         }
 
         // 后台把转换结果包在 data 里：data.success === false 同样是失败
@@ -331,8 +319,6 @@ async function handleConversionTrigger(type = 'markdown') {
         : document.querySelector('.arxiv-md-convert-btn');
     if (activeButton) {
       activeButton.disabled = false;
-      activeButton.style.opacity = '1';
-      activeButton.style.cursor = 'pointer';
     }
 
     const progressIndicator = document.querySelector('.arxiv-md-progress');
@@ -344,8 +330,6 @@ async function handlePdfDownloadDirect(button) {
   const restoreButton = () => {
     if (button) {
       button.disabled = false;
-      button.style.opacity = '1';
-      button.style.cursor = 'pointer';
       setChildren(button, ...pdfButtonContent(t)); // AR-04
       button.removeAttribute('aria-busy');
     }

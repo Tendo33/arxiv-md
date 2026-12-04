@@ -163,6 +163,8 @@ export const PAGE_BUTTON_STYLES = `
     @keyframes amd-indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
     @media (prefers-reduced-motion: reduce) {
       .progress-bar.indeterminate .progress-fill { animation: none; transform: none; width: 30%; }
+      .arxiv-md-btn, .arxiv-md-result-btn, .arxiv-md-auto-btn { transition: none; }
+      .animate-spin { animation: none; }
     }
 
     .progress-detail {
@@ -331,8 +333,4 @@ export const PAGE_BUTTON_STYLES = `
     .arxiv-md-auto { border-radius: 10px; }
     .arxiv-md-auto-btn { border-radius: 8px; }
 
-    @media (prefers-reduced-motion: reduce) {
-      .arxiv-md-btn, .arxiv-md-result-btn, .arxiv-md-auto-btn { transition: none; }
-      .animate-spin { animation: none; }
-    }
   `;

@@ -113,11 +113,11 @@ describe.each(['zh', 'en'])('设置页错误行 %s：后端名最多出现一次
   test('没有 reason 的 PROVIDER_FAILED 不把原始码 "paddleocr: PROVIDER_FAILED" 给用户看', async () => {
     const s = await settingsRow(lang, new ParseError('PROVIDER_FAILED', { provider: 'paddleocr' }));
     const t = translations[lang];
-    expect(s).toBe(`❌ ${t.err_PROVIDER_FAILED.replace('{provider}', 'PaddleOCR').replace('{reason}', t.err_short_failed_plain)}`);
+    expect(s).toBe(t.err_PROVIDER_FAILED.replace('{provider}', 'PaddleOCR').replace('{reason}', t.err_short_failed_plain)); // 前缀 ❌ 改成 SVG 图标，textContent 不再带 emoji
   });
   test('forbidden_empty：「{provider} 解析失败：」+ 不带后端名的短文案', async () => {
     const s = await settingsRow(lang, new ParseError('PROVIDER_FAILED', { provider: 'paddleocr', reason: 'forbidden_empty' }));
     const t = translations[lang];
-    expect(s).toBe(`❌ ${t.err_PROVIDER_FAILED.replace('{provider}', 'PaddleOCR').replace('{reason}', t.err_short_reason_forbidden_empty)}`);
+    expect(s).toBe(t.err_PROVIDER_FAILED.replace('{provider}', 'PaddleOCR').replace('{reason}', t.err_short_reason_forbidden_empty));
   });
 });

@@ -12,6 +12,8 @@ import { createDefaultRegistry } from '@pdf-core/providers/index';
 import { createPdfProviderSection } from './pdf-provider';
 import { renderCopyrightYear } from './copyright';
 import { createSaveStatus } from './save-status';
+import { showConfirm } from '../popup/confirm-dialog';
+import { showTokenStatus, clearTokenStatus, hasTestedResult } from './token-status';
 
 const showSaveStatus = createSaveStatus({ doc: document, t: () => translations[currentLang] });
 
@@ -34,12 +36,11 @@ async function init() {
 
   // 加载语言设置
   const savedLang = await storage.getLanguage();
-  currentLang = savedLang;
-  updateLanguage(currentLang);
+  updateLanguage(savedLang); // 只渲染，不回写：打开页面不该再写一次 storage
 
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('welcome') === 'true') {
-    document.getElementById('welcomeBanner').style.display = 'block';
+    document.getElementById('welcomeBanner').hidden = false;
   }
 
   await loadSettings();
@@ -48,8 +49,6 @@ async function init() {
 
   const manifest = chrome.runtime.getManifest();
   document.getElementById('versionDisplay').textContent = `v${manifest.version}`;
-  document.getElementById('aboutVersion').textContent = `v${manifest.version}`;
-
   bindEvents();
 }
 
@@ -89,8 +88,7 @@ function updateLanguage(lang) {
   // 语言分段选择（系列统一：放在设置分组里，不在页头）
   document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => { r.checked = r.value === lang; });
 
-  // 保存语言设置
-  storage.setLanguage(lang);
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'; // 读屏和断字按界面语言走，不再停在 html 里写死的 zh-CN
 }
 
 async function loadSettings() {
@@ -141,6 +139,8 @@ function bindEvents() {
   document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => r.addEventListener('change', () => {
     if (!r.checked || r.value === currentLang) return;
     updateLanguage(r.value);
+    // 只在用户切换时写入
+    Promise.resolve(storage.setLanguage(r.value)).catch((error) => logger.error('Failed to save language:', error));
     pdfSection.render();
   }));
 
@@ -177,12 +177,13 @@ function bindEvents() {
   document.getElementById('providerKey').addEventListener('input', (e) => {
     const hint = document.getElementById('keyHereHint');
     if (hint && e.target.value.trim()) { hint.hidden = true; hint.textContent = ''; }
+    if (hasTestedResult(document)) clearTokenStatus(document); // 改了 Key，旧的测试结果作废
   });
 }
 
 async function resetSettings() {
   const t = translations[currentLang];
-  if (!confirm(t.confirm_reset)) return;
+  if (!(await showConfirm(t.confirm_reset, { okLabel: t.btn_reset }))) return;
 
   try {
     // 恢复默认模式 (FAST)
@@ -194,7 +195,7 @@ async function resetSettings() {
     // R4-06：清除全部 Key（只在 storage.local）
     document.getElementById('providerKey').value = '';
     await storage.clearProviderKeys();
-    document.getElementById('tokenStatus').style.display = 'none';
+    clearTokenStatus(document);
     await pdfSection.render();
 
     // 重置高级选项
@@ -239,34 +240,25 @@ function toggleTokenVisibility() {
   }
 }
 
-async function validateToken() {
-  const token = document.getElementById('providerKey').value.trim();
-  const statusEl = document.getElementById('tokenStatus');
+function validateToken() {
+  // 已有连接测试结果（Key 可用 / 无效 / 失败）时，失焦不覆盖它；改动 Key 时会清掉旧结果（见 input 监听）
+  if (hasTestedResult(document)) return;
 
+  const token = document.getElementById('providerKey').value.trim();
   if (!token) {
-    statusEl.style.display = 'none';
+    clearTokenStatus(document);
     return;
   }
 
   const t = translations[currentLang];
-
   // 简单的格式验证
-  if (token.length < 10) {
-    statusEl.style.display = '';
-    statusEl.className = 'token-status error';
-    statusEl.textContent = t.token_invalid;
-    return;
-  }
-
-  // 格式检查通过，显示提示
-  statusEl.style.display = 'block';
-  statusEl.className = 'token-status success';
-  statusEl.textContent = t.token_valid;
+  if (token.length < 10) showTokenStatus(document, 'error', t.token_invalid);
+  else showTokenStatus(document, 'success', t.token_valid);
 }
 
 async function resetStatistics() {
   const t = translations[currentLang];
-  if (!confirm(t.confirm_stats_reset)) return;
+  if (!(await showConfirm(t.confirm_stats_reset, { okLabel: t.stats_reset }))) return;
 
   try {
     await storage.set('statistics', {

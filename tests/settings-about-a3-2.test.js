@@ -9,12 +9,13 @@ describe('A3-2 设置页「关于」', () => {
   test('总转换次数在「关于」区内，没有删掉', () => {
     const about = html.slice(html.indexOf('id="aboutSection"'), html.indexOf('<!-- Actions -->'));
     expect(about).toContain('id="totalConversions"');
-    expect(about).toContain('id="aboutVersion"');
+    expect(about).not.toContain('id="aboutVersion"'); // 版本号只在页头 #versionDisplay 显示一处，关于区不再重复
+    expect(html).toContain('id="versionDisplay"');
     expect(about).toContain('id="resetStatsBtn"');
   });
   test('不再写死 v1.0.0，版本从 manifest 读', () => {
     expect(html).not.toContain('v1.0.0');
-    expect(js).toMatch(/aboutVersion'\)\.textContent = `v\$\{manifest\.version\}`/);
+    expect(js).toMatch(/versionDisplay'\)\.textContent = `v\$\{manifest\.version\}`/);
   });
   test('文案：中英齐全；英文统计区句首大写一致（设计复验建议 2）', () => {
     expect(translations.zh.about_title).toBe('关于');
