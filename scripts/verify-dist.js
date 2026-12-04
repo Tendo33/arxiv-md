@@ -18,7 +18,13 @@ if (!fs.existsSync(manifestPath)) {
   console.error(`verify:dist 失败：找不到 ${manifestPath}，请先构建`);
   process.exit(1);
 }
-const errors = verifyBackground(JSON.parse(fs.readFileSync(manifestPath, 'utf8')), target);
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const errors = verifyBackground(manifest, target);
+if (target === 'chrome' && Array.isArray(manifest.permissions) && manifest.permissions.includes('offscreen')) {
+  for (const rel of ['offscreen.html', 'offscreen.js']) {
+    if (!fs.existsSync(path.join(dist, rel))) errors.push(`Chrome 产物声明了 offscreen 权限，但缺少 ${rel}`);
+  }
+}
 if (errors.length) {
   console.error(`verify:dist 失败：background 有 ${errors.length} 个问题（target: ${target}）`);
   errors.forEach((m) => console.error('  - ' + m));

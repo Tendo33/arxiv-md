@@ -105,6 +105,7 @@ Parsing providers are third parties, and their own terms govern how they process
 | --- | --- |
 | `storage` | Save settings, statistics, and task state |
 | `downloads` | Save Markdown, PDF, and PDF parsing results |
+| `offscreen` | Chrome / Edge only: open a hidden local extension page to trigger Blob downloads with their intended filenames so other extensions cannot reset exported filenames to `download.md` |
 | `activeTab` | Read metadata from the current arXiv page |
 | `clipboardWrite` | Copy the paper's Markdown to the clipboard when you click Copy Markdown in the popup |
 | `notifications` | Show optional task and completion notifications |

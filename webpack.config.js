@@ -36,6 +36,7 @@ module.exports = (env, argv) => {
       content: "./src/content/index.js",
       popup: "./src/ui/popup/popup.js",
       settings: "./src/ui/settings/settings.js",
+      ...(target === "chrome" ? { offscreen: "./src/offscreen/offscreen.js" } : {}),
     },
     output: {
       path: path.resolve(__dirname, target === "firefox" ? "dist-firefox" : "dist"),
@@ -85,6 +86,7 @@ module.exports = (env, argv) => {
           { from: "src/ui/popup/popup.css", to: "popup.css" },
           { from: "src/ui/settings/settings.html", to: "settings.html" },
           { from: "src/ui/settings/settings.css", to: "settings.css" },
+          ...(target === "chrome" ? [{ from: "src/offscreen/offscreen.html", to: "offscreen.html" }] : []),
           { from: "src/ui/shared/ui-v2.css", to: "ui-v2.css" },
           { from: "src/ui/shared/series.css", to: "series.css" },
           // R3 perf：只拷扩展实际用到的资源，README 截图（paper-page.png / popup.png）不进包；

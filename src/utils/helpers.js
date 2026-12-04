@@ -1,5 +1,6 @@
 import { toDownloadUrl } from '@pdf-core/output/save';
 import { REGEX, STORAGE_KEYS } from '@config/constants';
+import { getSharedBlobDownloader } from '../background/blob-download';
 
 export function extractArxivId(text) {
   if (typeof text !== 'string') return null;
@@ -229,8 +230,7 @@ export function downloadBlob(blob, filename) {
     .replace(/_+/g, '_')
     .replace(/^_+|_+$/g, '');
 
-  // R4-10：Chrome SW 用 data URL；有 URL.createObjectURL 的环境（Firefox 后台/页面）用 blob URL
-  return toDownloadUrl(blob).then(({ url, revoke, kind }) => {
+  const viaApi = () => toDownloadUrl(blob).then(({ url, revoke, kind }) => new Promise((resolve) => {
     chrome.downloads.download(
       {
         url,
@@ -249,10 +249,17 @@ export function downloadBlob(blob, filename) {
           });
         }
         if (kind === 'blob') setTimeout(revoke, 60000);
-        return downloadId;
+        resolve(downloadId);
       },
     );
-  });
+  }));
+
+  const bd = getSharedBlobDownloader();
+  if (bd.canUseOffscreen()) {
+    return bd.downloadBlob(blob, cleanFilename, viaApi);
+  }
+  // R4-10：Chrome SW 用 data URL；有 URL.createObjectURL 的环境（Firefox 后台/页面）用 blob URL
+  return viaApi();
 }
 
 export async function showNotification(title, message, type = 'basic') {

@@ -41,13 +41,20 @@ export function buildDeliverable(result, baseName) {
 }
 
 /** download: (opts:{url,filename,saveAs,conflictAction}) => Promise<id>，由插件侧注入 chrome.downloads.download */
-export async function saveDeliverable(result, baseName, { download, env = globalThis } = {}) {
+export async function saveDeliverable(result, baseName, { download, downloadBlob = null, env = globalThis } = {}) {
   const { blob, filename } = buildDeliverable(result, baseName);
-  const { url, revoke, kind } = await toDownloadUrl(blob, env);
-  try {
-    const id = await download({ url, filename, saveAs: false, conflictAction: 'uniquify' });
-    return { id, filename, kind };
-  } finally {
-    if (kind === 'blob') setTimeout(revoke, 60000);
+  const viaDownloadApi = async () => {
+    const { url, revoke, kind } = await toDownloadUrl(blob, env);
+    try {
+      const id = await download({ url, filename, saveAs: false, conflictAction: 'uniquify' });
+      return { id, filename, kind };
+    } finally {
+      if (kind === 'blob') setTimeout(revoke, 60000);
+    }
+  };
+  if (typeof downloadBlob === 'function') {
+    const id = await downloadBlob(blob, filename, () => viaDownloadApi().then((r) => r.id));
+    return { id, filename, kind: 'offscreen' };
   }
+  return viaDownloadApi();
 }

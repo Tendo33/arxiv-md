@@ -11,6 +11,7 @@ import { saveDeliverable } from '@pdf-core/output/save';
 import { createParseTaskRunner } from './parse-task-runner';
 import { taskNotificationText } from './task-notification-text';
 import { requirePaddleOriginRule } from './paddle-origin-rule';
+import { getSharedBlobDownloader } from './blob-download';
 
 export const deletedTaskGuard = createDeletedTaskGuard(chrome.storage.local);
 export const providerRegistry = createDefaultRegistry();
@@ -45,7 +46,13 @@ export const parseTaskRunner = createParseTaskRunner({
   storage,
   guard: deletedTaskGuard,
   downloadUrl: downloadZip,
-  saveDeliverable: (result, base) => saveDeliverable(result, base, { download: downloadViaChrome }),
+  saveDeliverable: (result, base) => {
+    const bd = getSharedBlobDownloader(logger);
+    const downloadBlob = bd.canUseOffscreen()
+      ? (blob, filename, fallback) => bd.downloadBlob(blob, filename, fallback)
+      : null;
+    return saveDeliverable(result, base, { download: downloadViaChrome, downloadBlob });
+  },
   makeFilename: (meta, ext) => generateFilename(meta, ext),
   notify: showTaskNotification,
   // R4-02 / R5-01：PaddleOCR 提交前确认 DNR 规则 4001 已装（只在 background），5 s 内没就绪 → 任务失败（dnr_not_ready）

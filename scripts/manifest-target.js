@@ -44,7 +44,12 @@ function manifestForTarget(manifest, target) {
     if (out.background) delete out.background.scripts;
     delete out.browser_specific_settings;
   }
-  if (t === 'firefox' && out.background) delete out.background.service_worker;
+  if (t === 'firefox') {
+    if (out.background) delete out.background.service_worker;
+    if (Array.isArray(out.permissions)) {
+      out.permissions = out.permissions.filter((p) => p !== 'offscreen');
+    }
+  }
   return out;
 }
 
@@ -55,6 +60,9 @@ function verifyBackground(manifest, target) {
   if (t === 'firefox') {
     if (!Array.isArray(scripts) || !scripts.length) errors.push('Firefox 产物缺少 background.scripts（Firefox 包只用 background.scripts）');
     if (manifest.background && manifest.background.service_worker) errors.push('Firefox 产物不能有 background.service_worker（Firefox 包只用 background.scripts）');
+    if (Array.isArray(manifest.permissions) && manifest.permissions.includes('offscreen')) {
+      errors.push('Firefox 产物不能声明 offscreen 权限（Firefox 不支持 chrome.offscreen）');
+    }
   } else {
     if (scripts !== undefined) errors.push('Chrome/Edge 产物不能有 background.scripts（MV3 下 Chrome 会报错）');
     if (!(manifest.background && manifest.background.service_worker)) errors.push('Chrome/Edge 产物缺少 background.service_worker');

@@ -28,7 +28,10 @@ test('firefox：去掉 service_worker，保留 scripts 和 gecko 设置', () => 
   expect(m.background).toEqual(firefoxBackground);
   expect(m.browser_specific_settings).toEqual(src.browser_specific_settings);
   expect(verifyBackground(m, 'firefox')).toEqual([]);
-  expect(verifyBackground(src, 'firefox')).toEqual(['Firefox 产物不能有 background.service_worker（Firefox 包只用 background.scripts）']);
+  expect(verifyBackground(src, 'firefox')).toEqual([
+    'Firefox 产物不能有 background.service_worker（Firefox 包只用 background.scripts）',
+    'Firefox 产物不能声明 offscreen 权限（Firefox 不支持 chrome.offscreen）',
+  ]);
 });
 
 test('verifyBackground 的失败情况', () => {
@@ -66,6 +69,8 @@ test('verify-dist CLI：Chrome 产物带 scripts 时以 1 退出，Firefox 源�
   expect(r.status).toBe(0);
   expect(r.stdout).toMatch(/verify:dist 通过（target: firefox）/);
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifestForTarget(src, 'chrome')));
+  fs.writeFileSync(path.join(dir, 'offscreen.html'), '<!doctype html>');
+  fs.writeFileSync(path.join(dir, 'offscreen.js'), '// ok');
   r = run();
   expect(r.status).toBe(0);
   expect(r.stdout).toMatch(/verify:dist 通过（target: chrome）/);

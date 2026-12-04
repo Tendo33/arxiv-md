@@ -15,6 +15,7 @@
   "permissions": [
     "storage",
     "downloads",
+    "offscreen",
     "activeTab",
     "clipboardWrite",
     "notifications",
