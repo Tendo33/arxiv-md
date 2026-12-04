@@ -1,6 +1,6 @@
 {
   "name": "arxiv-md",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "arXiv to Markdown — browser extension that saves arXiv papers as clean Markdown, with math, tables and references intact.",
   "author": "SimonSun",
   "license": "MIT",

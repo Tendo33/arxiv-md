@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-04
+
+### 修复
+
+- 修复 Chrome / Edge 下当浏览器中安装了其他监听 `downloads.onDeterminingFilename` 的扩展时，PDF 解析结果与本地 Blob 导出文件名被重置为 `下载.md`（或 `download.md`）的问题：改用本地离屏页 Blob 下载保留完整文件名。
+- 修复弹窗与设置页交互细节，统一卡片与对话框样式。
+
+### 改进
+
+- 优化图片与脚注规范化性能，收拢设置页冗余 CSS。
+
 ## [1.4.1] - 2026-11-29
 
 ### 修复
