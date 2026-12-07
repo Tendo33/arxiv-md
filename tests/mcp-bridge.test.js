@@ -259,4 +259,44 @@ describe('MCP Bridge protocol, offline converter, file writer, and loopback WS e
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test('Direct Vault Save via WS bridge writes Markdown safely and blocks path traversal', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'arxiv-md-vault-test-'));
+    const vaultRoot = path.join(tmpDir, 'ResearchVault');
+    const token = generateMcpToken();
+    const wsServer = createWsBridgeServer({ port: 0, token, vaultDir: vaultRoot, requestTimeoutMs: 5000 });
+    let extBridge = null;
+
+    try {
+      const addr = await wsServer.start();
+      extBridge = createMcpBridge({
+        storage: { local: { get: async () => ({ mcpEnabled: true, mcpPort: addr.port, mcpToken: token }) } },
+        runtime: { getManifest: () => ({ version: '1.4.2' }) },
+        WebSocketImpl: globalThis.WebSocket,
+        heartbeatMs: 60000,
+      });
+
+      await extBridge.start();
+      const deadline = Date.now() + 3000;
+      while ((!wsServer.isConnected() || extBridge.getStatus().state !== 'connected') && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      expect(extBridge.getStatus().vaultEnabled).toBe(true);
+      expect(extBridge.getStatus().vaultDirName).toBe('ResearchVault');
+
+      const saved = await extBridge.saveToVault({
+        filename: 'Vaswani2017-Attention.md',
+        content: '# Attention Is All You Need\n',
+        subdir: '../../Papers/arXiv',
+      });
+      expect(saved.vaultDirName).toBe('ResearchVault');
+      expect(saved.markdownPath.startsWith(vaultRoot + path.sep)).toBe(true);
+      expect(saved.relativePath).toBe(path.join('Papers', 'arXiv', 'Vaswani2017-Attention.md'));
+      expect(await fs.readFile(saved.markdownPath, 'utf8')).toContain('# Attention Is All You Need');
+    } finally {
+      if (extBridge) extBridge.stop();
+      await wsServer.stop();
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

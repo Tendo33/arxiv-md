@@ -232,6 +232,8 @@ body{min-width:360px}
 .acts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .acts #exportBtn{grid-column:1/-1;min-height:38px}
 .acts #copyBtn{grid-column:1/-1;min-height:36px}
+.acts #vaultBtn{grid-column:1/-1;min-height:36px;color:var(--brand-text);border-color:color-mix(in srgb,var(--brand) 32%,var(--border));background:color-mix(in srgb,var(--brand) 6%,var(--surface))}
+.acts #vaultBtn:hover:not(:disabled){background:color-mix(in srgb,var(--brand) 11%,var(--surface));border-color:color-mix(in srgb,var(--brand) 48%,var(--border))}
 .acts .btn{min-width:0}
 .acts .btn>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acts .btn>span{line-height:1.3}

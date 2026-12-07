@@ -21,6 +21,7 @@ let currentLang = 'en';
 let reloadTimer = null;
 let ctx = { supported: false };
 let tabId = null;
+let tabUrl = '';
 let showAll = false;
 let busy = false;
 let lastMode = 'markdown';
@@ -62,6 +63,7 @@ async function init() {
   $('copyBtn').addEventListener('click', runCopy);
   $('mineruBtn').addEventListener('click', () => runExport('mineru'));
   $('pdfBtn').addEventListener('click', () => runExport('pdf'));
+  $('vaultBtn')?.addEventListener('click', runVaultSave);
   $('footerVersion').textContent = `v${chrome.runtime.getManifest().version}`;
   bindTaskActions();
   loadShortcut();
@@ -70,6 +72,7 @@ async function init() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     tabId = tab?.id ?? null;
+    tabUrl = tab?.url || '';
     ctx = pageContext(tab);
   } catch (error) {
     logger.warn('tabs.query failed:', error);
@@ -166,7 +169,10 @@ function renderContext() {
   $('ctxCard').classList.toggle('hidden', !supported);
   $('unsupported').classList.toggle('hidden', supported);
   const disabled = !supported || ctx.loading || busy;
-  ['exportBtn', 'copyBtn', 'mineruBtn', 'pdfBtn'].forEach((id) => { $(id).disabled = disabled; });
+  ['exportBtn', 'copyBtn', 'mineruBtn', 'pdfBtn', 'vaultBtn'].forEach((id) => {
+    const el = $(id);
+    if (el) el.disabled = disabled;
+  });
   $('alertInfo').classList.toggle('hidden', !(supported && ctx.loading));
   if (!supported) return;
   $('ctxTitle').textContent = ctx.title;
@@ -401,6 +407,53 @@ async function runCopy() {
   renderContext();
 }
 
+async function runVaultSave() {
+  if (busy || !ctx.supported || !ctx.arxivId) return;
+  busy = true;
+  hideAlerts();
+  const tr = t();
+  const btn = $('vaultBtn');
+  const label = btn?.querySelector('.label');
+  const spinner = btn?.querySelector('.spinner');
+  const icon = btn?.querySelector('.btn-icon');
+  const restore = () => {
+    busy = false;
+    btn?.removeAttribute('aria-busy');
+    spinner?.classList.add('hidden');
+    icon?.classList.remove('hidden');
+    if (label) label.textContent = tr.popup_btn_vault || 'Save to Vault';
+    renderContext();
+  };
+  btn?.setAttribute('aria-busy', 'true');
+  spinner?.classList.remove('hidden');
+  icon?.classList.add('hidden');
+  if (label) label.textContent = tr.popup_vault_saving || 'Saving to Vault…';
+  renderContext();
+  let res = null;
+  try {
+    res = await chrome.runtime.sendMessage({
+      type: 'mcpSaveToVault',
+      arxivId: ctx.arxivId,
+      url: tabUrl,
+      tabId,
+    });
+  } catch (error) {
+    logger.warn('Direct Vault Save failed:', error);
+    res = { success: false, error: error?.message || '' };
+  }
+  restore();
+  if (res && res.success) {
+    const info = res.result || {};
+    const target = info.vaultDirName && info.relativePath
+      ? `${info.vaultDirName}/${info.relativePath}`
+      : (info.relativePath || '');
+    showOk(target, tr.popup_vault_saved || 'Saved to Vault');
+  } else {
+    showErr(tr.popup_vault_failed || 'Vault save failed', res?.error || '');
+  }
+  renderContext();
+}
+
 async function loadMcpStatus() {
   const pill = $('mcpPill');
   if (!pill || !chrome.runtime?.sendMessage) return;
@@ -418,6 +471,14 @@ async function loadMcpStatus() {
     const tip = labelMap[st] || tr.popup_mcp_title || 'Agent / MCP';
     pill.title = tip;
     pill.setAttribute('aria-label', tip);
+    const vaultBtn = $('vaultBtn');
+    if (vaultBtn) {
+      const vaultReady = st === 'connected' && Boolean(res?.status?.vaultEnabled);
+      vaultBtn.classList.toggle('hidden', !vaultReady);
+      if (vaultReady && res?.status?.vaultDirName) {
+        vaultBtn.title = (tr.popup_btn_vault_title || 'Save directly to {dir}').replace('{dir}', res.status.vaultDirName);
+      }
+    }
   } catch { /* background not ready */ }
 }
 

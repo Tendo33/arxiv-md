@@ -7,8 +7,32 @@
 
 import http from 'node:http';
 import crypto from 'node:crypto';
+import path from 'node:path';
 import { DEFAULT_MCP_PORT, MCP_PROTOCOL_VERSION } from '../src/utils/mcp-protocol.js';
 import { FrameParser, OPCODE, computeAcceptKey, encodeCloseFrame, encodeServerFrame } from './ws-frame.js';
+import { saveMarkdownToDisk } from './file-writer.js';
+
+function stripControlChars(str) {
+  let out = '';
+  for (let i = 0; i < str.length; i += 1) {
+    if (str.charCodeAt(i) >= 32) out += str[i];
+  }
+  return out;
+}
+
+function resolveSafeVaultSubdir(vaultRoot, subdir) {
+  if (!subdir || typeof subdir !== 'string') return vaultRoot;
+  const parts = subdir
+    .split(/[\\/]+/)
+    .map((p) => stripControlChars(p.trim()).replace(/[<>:"|?*]/g, '_'))
+    .filter((p) => p && p !== '.' && p !== '..');
+  if (!parts.length) return vaultRoot;
+  const target = path.resolve(vaultRoot, ...parts);
+  if (target !== vaultRoot && !target.startsWith(vaultRoot + path.sep)) {
+    throw new Error('Refusing to write outside configured vault_dir');
+  }
+  return target;
+}
 
 function timingSafeEquals(a, b) {
   const bufA = Buffer.from(String(a || ''), 'utf8');
@@ -29,14 +53,39 @@ export function createWsBridgeServer({
   port = DEFAULT_MCP_PORT,
   token = '',
   host = '127.0.0.1',
+  vaultDir = '',
   requestTimeoutMs = 90000,
   logger = { info() {}, warn() {}, error() {} },
 } = {}) {
+  const resolvedVaultDir = vaultDir && typeof vaultDir === 'string' && vaultDir.trim()
+    ? path.resolve(vaultDir.trim())
+    : '';
+  const vaultEnabled = Boolean(resolvedVaultDir);
+  const vaultDirName = vaultEnabled ? (path.basename(resolvedVaultDir) || resolvedVaultDir) : '';
   let server = null;
   let activeSocket = null;
   let extensionInfo = null;
   let nextReqId = 1;
   const pending = new Map();
+
+  async function handleVaultSave(msg) {
+    if (!vaultEnabled) {
+      throw new Error('Direct Vault Save is disabled on this MCP server. Start mcp/bin.js with --vault-dir or ARXIV_MD_VAULT_DIR.');
+    }
+    const targetDir = resolveSafeVaultSubdir(resolvedVaultDir, msg.subdir);
+    const saved = await saveMarkdownToDisk({
+      outputDir: targetDir,
+      filename: msg.filename || 'arxiv-paper.md',
+      content: msg.content || '',
+      overwrite: Boolean(msg.overwrite),
+    });
+    const rel = path.relative(resolvedVaultDir, saved.markdownPath);
+    return {
+      markdownPath: saved.markdownPath,
+      relativePath: rel,
+      vaultDirName,
+    };
+  }
 
   function sendJson(socket, obj) {
     if (!socket || socket.destroyed) return false;
@@ -143,7 +192,12 @@ export function createWsBridgeServer({
               capabilities: Array.isArray(msg.capabilities) ? msg.capabilities : [],
               connectedAt: Date.now(),
             };
-            sendJson(socket, { type: 'welcome', serverVersion: MCP_PROTOCOL_VERSION });
+            sendJson(socket, {
+              type: 'welcome',
+              serverVersion: MCP_PROTOCOL_VERSION,
+              vaultEnabled,
+              vaultDirName,
+            });
             logger.info('arXiv to Markdown extension connected, v' + extensionInfo.extensionVersion);
           } else {
             clearTimeout(authTimer);
@@ -160,6 +214,22 @@ export function createWsBridgeServer({
           continue;
         }
         if (msg.type === 'pong') continue;
+
+        if (msg.type === 'vault_save' && msg.id != null) {
+          handleVaultSave(msg)
+            .then((result) => {
+              sendJson(socket, { type: 'vault_save_result', id: msg.id, ok: true, result });
+            })
+            .catch((err) => {
+              sendJson(socket, {
+                type: 'vault_save_result',
+                id: msg.id,
+                ok: false,
+                error: err?.message || 'Failed to save to vault',
+              });
+            });
+          continue;
+        }
 
         if (msg.type === 'response' && msg.id != null) {
           const entry = pending.get(msg.id);
@@ -195,6 +265,8 @@ export function createWsBridgeServer({
       res.end(JSON.stringify({
         service: 'arxiv-md-mcp-bridge',
         connected: Boolean(activeSocket),
+        vaultEnabled,
+        vaultDirName,
         extension: extensionInfo,
       }));
     });

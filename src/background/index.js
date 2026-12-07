@@ -135,6 +135,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true, status: mcpBridge.getStatus() });
     return false;
 
+  case 'mcpSaveToVault':
+    handleMcpSaveToVault(message, sender, sendResponse);
+    return true;
+
   default:
     if (message.action === 'mcpGetStatus') {
       sendResponse({ success: true, status: mcpBridge.getStatus() });
@@ -144,6 +148,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       mcpBridge.connect();
       sendResponse({ success: true, status: mcpBridge.getStatus() });
       return false;
+    }
+    if (message.action === 'mcpSaveToVault') {
+      handleMcpSaveToVault(message, sender, sendResponse);
+      return true;
     }
     logger.warn('Unknown message type:', message.type);
     sendResponse({ success: false, error: 'Unknown message type' });
@@ -565,6 +573,36 @@ async function exportPaperForMcp({ arxivId, url, tabId = null, options = {} }) {
     if (createdTabId != null && chrome.tabs && typeof chrome.tabs.remove === 'function') {
       Promise.resolve(chrome.tabs.remove(createdTabId)).catch(() => {});
     }
+  }
+}
+
+async function handleMcpSaveToVault(message, sender, sendResponse) {
+  if (!sender || sender.id !== chrome.runtime.id || sender.tab) {
+    sendResponse({ success: false, error: 'Untrusted sender' });
+    return;
+  }
+  try {
+    let payload = message.payload;
+    if (!payload || !payload.content) {
+      if (!message.arxivId || !isValidArxivId(message.arxivId)) {
+        throw new Error('Invalid arXiv ID');
+      }
+      const exported = await exportPaperForMcp({
+        arxivId: message.arxivId,
+        url: message.url || `https://arxiv.org/abs/${message.arxivId}`,
+        tabId: message.tabId ?? null,
+      });
+      payload = {
+        filename: exported.filename,
+        content: exported.content,
+        overwrite: false,
+      };
+    }
+    const result = await mcpBridge.saveToVault(payload);
+    sendResponse({ success: true, result });
+  } catch (error) {
+    logger.warn('Direct Vault Save failed:', error);
+    sendResponse({ success: false, error: error?.message || 'Vault save failed' });
   }
 }
 

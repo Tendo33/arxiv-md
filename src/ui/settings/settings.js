@@ -189,7 +189,10 @@ function renderMcpStatus(status) {
 
   if (st === 'connected') {
     titleEl.textContent = t.mcp_status_connected;
-    descEl.textContent = `ws://127.0.0.1:${status.port || DEFAULT_MCP_PORT}`;
+    const baseDesc = `ws://127.0.0.1:${status.port || DEFAULT_MCP_PORT}`;
+    descEl.textContent = status.vaultEnabled && status.vaultDirName
+      ? `${baseDesc} · ${(t.mcp_vault_label || 'Vault: {dir}').replace('{dir}', status.vaultDirName)}`
+      : baseDesc;
   } else if (st === 'connecting') {
     titleEl.textContent = t.mcp_status_connecting;
     descEl.textContent = `ws://127.0.0.1:${status.port || DEFAULT_MCP_PORT}`;
