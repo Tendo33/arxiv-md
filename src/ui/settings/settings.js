@@ -14,6 +14,7 @@ import { createSaveStatus } from './save-status';
 import { showConfirm } from '../popup/confirm-dialog';
 import { showTokenStatus, clearTokenStatus, hasTestedResult } from './token-status';
 import {
+  applyThemePreference,
   buildFrontMatter,
   normalizeFilenameTemplate,
   normalizeFrontMatterStyle,
@@ -322,6 +323,13 @@ async function loadSettings() {
     const tagsEl = document.getElementById('customTags');
     if (tagsEl) tagsEl.value = exportOpts.customTags || '';
 
+    if (chrome.storage?.sync?.get) {
+      const got = await chrome.storage.sync.get({ themePreference: 'auto' });
+      const themePref = applyThemePreference(got?.themePreference);
+      const themeRadio = document.querySelector(`input[name="themePreference"][value="${themePref}"]`);
+      if (themeRadio) themeRadio.checked = true;
+    }
+
     logger.info('Settings loaded');
   } catch (error) {
     logger.error('Failed to load settings:', error);
@@ -348,6 +356,19 @@ function bindEvents() {
     updateLanguage(r.value);
     Promise.resolve(storage.setLanguage(r.value)).catch((error) => logger.error('Failed to save language:', error));
     pdfSection.render();
+  }));
+
+  document.querySelectorAll('input[name="themePreference"]').forEach((r) => r.addEventListener('change', async () => {
+    if (!r.checked) return;
+    const pref = applyThemePreference(r.value);
+    if (chrome.storage?.sync?.set) {
+      try {
+        await chrome.storage.sync.set({ themePreference: pref });
+        showSaveStatus(translations[currentLang].toast_saved, 'success');
+      } catch (error) {
+        showSaveStatus(`${translations[currentLang].toast_save_failed} ${error.message}`, 'error');
+      }
+    }
   }));
 
   pdfSection.bind();

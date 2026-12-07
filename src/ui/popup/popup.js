@@ -13,6 +13,7 @@ import { pageContext, recentTasks } from './page-context';
 import { renderShortcutGuide } from './shortcut-guide';
 import { providerLabel } from '@config/pdf-providers';
 import { svg } from '@utils/dom';
+import { applyThemePreference } from '@core/export-options';
 import { STATUS_ICONS, splitStatusEmoji } from '../shared/status-icons';
 
 let currentTasks = [];
@@ -34,6 +35,22 @@ async function init() {
   await initLanguage();
   $('settingsBtn').addEventListener('click', () => openSettings());
   $('mcpPill')?.addEventListener('click', () => openSettings('mcp'));
+  $('obsidianPill')?.addEventListener('click', () => {
+    const btn = $('obsidianPill');
+    if (!btn) return;
+    const next = btn.getAttribute('aria-pressed') !== 'true';
+    btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+    if (chrome.storage?.sync?.set) {
+      chrome.storage.sync.set({ frontMatterStyle: next ? 'obsidian' : 'standard' });
+    }
+  });
+  if (chrome.storage?.sync?.get) {
+    chrome.storage.sync.get({ themePreference: 'auto', frontMatterStyle: 'standard' }, (s) => {
+      applyThemePreference(s?.themePreference);
+      const btn = $('obsidianPill');
+      if (btn) btn.setAttribute('aria-pressed', s?.frontMatterStyle === 'obsidian' ? 'true' : 'false');
+    });
+  }
   $('keySettingsBtn').addEventListener('click', () => openSettings('export'));
   $('clearCompletedBtn').addEventListener('click', clearCompleted);
   $('recentAll').addEventListener('click', () => { showAll = !showAll; renderRecent(); });
@@ -65,6 +82,10 @@ async function init() {
     if (area === 'local' && changes.mineruTasks) scheduleLoadTasks();
     if (area === 'local' && (changes.mcpEnabled || changes.mcpPort || changes.mcpToken)) loadMcpStatus();
     if (area === 'sync' && changes.language) updateLanguage(changes.language.newValue);
+    if (area === 'sync' && changes.themePreference) applyThemePreference(changes.themePreference.newValue);
+    if (area === 'sync' && changes.frontMatterStyle && $('obsidianPill')) {
+      $('obsidianPill').setAttribute('aria-pressed', changes.frontMatterStyle.newValue === 'obsidian' ? 'true' : 'false');
+    }
     if ((area === 'sync' && changes.pdfProvider) || (area === 'local' && changes.providerKeys)) loadActiveProvider();
   });
 }

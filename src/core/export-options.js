@@ -5,12 +5,65 @@
 
 export const DEFAULT_FILENAME_TEMPLATE = '{title}';
 export const DEFAULT_FRONT_MATTER_STYLE = 'standard'; // 'standard' | 'obsidian'
+export const DEFAULT_THEME_PREFERENCE = 'auto'; // 'auto' | 'light' | 'dark'
 
 export const DEFAULT_EXPORT_OPTIONS = Object.freeze({
   filenameTemplate: '',
   frontMatterStyle: DEFAULT_FRONT_MATTER_STYLE,
   customTags: '',
 });
+
+const CITEKEY_STOP_WORDS = new Set([
+  'a', 'an', 'the', 'of', 'on', 'in', 'for', 'to', 'and', 'or', 'by', 'with', 'from', 'at', 'as', 'into', 'via', 'using', 'towards', 'toward',
+]);
+
+function asciiSlug(text) {
+  return String(text || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Build a Zotero / Better-BibTeX-style citekey like `vaswani2017attention`.
+ * @param {object} [meta]
+ * @returns {string}
+ */
+export function buildCitekey(meta = {}) {
+  const first = meta.author || firstAuthorName(meta.authors);
+  const rawAuthor = String(first || '').trim();
+  const lastPart = rawAuthor.includes(',') ? rawAuthor.split(',')[0] : rawAuthor.split(/\s+/).pop();
+  const author = asciiSlug(lastPart).replace(/\s+/g, '');
+  const yearSrc = meta.year || meta.date || '';
+  const yearMatch = String(yearSrc).match(/\b(19|20)\d{2}\b/);
+  const year = yearMatch ? yearMatch[0] : '';
+  const words = asciiSlug(meta.title).split(/\s+/).filter(Boolean);
+  const word = words.find((w) => w.length >= 3 && /[a-z]/.test(w) && !CITEKEY_STOP_WORDS.has(w))
+    || words.find((w) => /[a-z]/.test(w))
+    || words[0]
+    || '';
+  const key = `${author}${year}${word}`.slice(0, 48);
+  if (key) return key;
+  const fallback = asciiSlug(meta.id || meta.arxivId || '').replace(/\s+/g, '');
+  return fallback ? `arxiv${fallback}` : 'paper';
+}
+
+export function normalizeThemePreference(raw) {
+  if (raw === 'light' || raw === 'dark') return raw;
+  return DEFAULT_THEME_PREFERENCE;
+}
+
+export function applyThemePreference(raw, doc = typeof document !== 'undefined' ? document : null) {
+  const pref = normalizeThemePreference(raw);
+  const root = doc?.documentElement;
+  if (root) {
+    if (pref === 'auto') root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', pref);
+  }
+  return pref;
+}
 
 const FILENAME_TEMPLATE_MAX_LEN = 120;
 
@@ -80,14 +133,20 @@ export function renderFilename(template, meta = {}, extension = 'md') {
   const authorRaw = meta.author || firstAuthorName(meta.authors);
   const fallbackTitle = arxivId ? `arxiv_${arxivId}` : 'arxiv-paper';
 
+  const yearMatch = String(meta.year || meta.date || '').match(/\b(19|20)\d{2}\b/);
+  const yearStr = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
+  const citekey = buildCitekey({ ...meta, author: authorRaw, year: yearStr });
+
   const replacements = {
     title: sanitizeFilenameSegment(meta.title || fallbackTitle, 90) || fallbackTitle,
     id: sanitizeFilenameSegment(arxivId || 'unknown', 40) || 'unknown',
     author: sanitizeFilenameSegment(authorRaw || 'unknown', 40) || 'unknown',
     date: sanitizeFilenameSegment(dateStr, 20) || dateStr,
+    year: yearStr,
+    citekey: sanitizeFilenameSegment(citekey, 48) || 'paper',
   };
 
-  let rendered = safeTemplate.replace(/\{(title|id|author|date)\}/gi, (_, key) => {
+  let rendered = safeTemplate.replace(/\{(title|id|author|date|year|citekey)\}/gi, (_, key) => {
     return replacements[key.toLowerCase()] || '';
   });
 

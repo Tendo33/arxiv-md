@@ -1,8 +1,11 @@
 import {
   DEFAULT_FILENAME_TEMPLATE,
+  applyThemePreference,
+  buildCitekey,
   buildFrontMatter,
   normalizeFilenameTemplate,
   normalizeFrontMatterStyle,
+  normalizeThemePreference,
   parseCustomTags,
   renderFilename,
 } from '../src/core/export-options';
@@ -42,6 +45,32 @@ describe('export-options: filename template & sanitization', () => {
       'md',
       { filenameTemplate: '{id}-{title}' },
     )).toBe('1706.03762-Attention.md');
+  });
+
+  test('supports Zotero {citekey} and {year} placeholders and theme preferences', () => {
+    expect(buildCitekey({
+      title: 'Attention Is All You Need',
+      authors: ['Ashish Vaswani'],
+      year: 2017,
+    })).toBe('vaswani2017attention');
+    expect(renderFilename('{citekey}-{year}-{title}', {
+      title: 'Attention Is All You Need',
+      authors: ['Ashish Vaswani'],
+      year: 2017,
+    })).toBe('vaswani2017attention-2017-Attention_Is_All_You_Need.md');
+    expect(normalizeThemePreference('dark')).toBe('dark');
+    expect(normalizeThemePreference('unknown')).toBe('auto');
+    const attrs = new Map();
+    const fakeDoc = {
+      documentElement: {
+        setAttribute: (k, v) => attrs.set(k, v),
+        removeAttribute: (k) => attrs.delete(k),
+      },
+    };
+    applyThemePreference('dark', fakeDoc);
+    expect(attrs.get('data-theme')).toBe('dark');
+    applyThemePreference('auto', fakeDoc);
+    expect(attrs.has('data-theme')).toBe(false);
   });
 });
 

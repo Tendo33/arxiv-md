@@ -102,6 +102,14 @@
               </fieldset>
             </div>
             <div class="it">
+              <div class="tx"><span class="lbl" id="themePrefLabel" data-i18n="theme_label">Appearance</span></div>
+              <fieldset class="segmented" id="themePreference" aria-labelledby="themePrefLabel">
+                <label><input type="radio" name="themePreference" value="auto" checked /><span data-i18n="theme_auto">System</span></label>
+                <label><input type="radio" name="themePreference" value="light" /><span data-i18n="theme_light">Light</span></label>
+                <label><input type="radio" name="themePreference" value="dark" /><span data-i18n="theme_dark">Dark</span></label>
+              </fieldset>
+            </div>
+            <div class="it">
               <div class="tx"><label class="lbl" for="autoConvert" data-i18n="advanced_auto">Ask whether to export when a paper opens</label></div>
               <span class="switch"><input type="checkbox" role="switch" id="autoConvert" /><span class="slider" aria-hidden="true"></span></span>
             </div>
@@ -224,6 +232,7 @@
               <div class="preset-row">
                 <button type="button" class="preset-chip" data-tpl="">Default</button>
                 <button type="button" class="preset-chip" data-tpl="{title}">{title}</button>
+                <button type="button" class="preset-chip" data-tpl="{citekey}-{title}">{citekey}-{title}</button>
                 <button type="button" class="preset-chip" data-tpl="{id}-{title}">{id}-{title}</button>
                 <button type="button" class="preset-chip" data-tpl="{date}-{title}">{date}-{title}</button>
                 <button type="button" class="preset-chip" data-tpl="{author}-{id}-{title}">{author}-{id}-{title}</button>
