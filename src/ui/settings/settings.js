@@ -1,11 +1,10 @@
-// Settings 页面逻辑
+// Settings v3 页面逻辑
 
 import { NW_ZH, setNwText, nwNodes } from './nw-segments';
 import { svg, setChildren } from '@utils/dom';
 import storage from '@utils/storage';
 import { CONVERSION_MODE } from '@config/constants';
 import logger from '@utils/logger';
-
 import { translations } from '@config/locales';
 import { bindInstantSave } from './instant-save';
 import { createDefaultRegistry } from '@pdf-core/providers/index';
@@ -14,6 +13,19 @@ import { renderCopyrightYear } from './copyright';
 import { createSaveStatus } from './save-status';
 import { showConfirm } from '../popup/confirm-dialog';
 import { showTokenStatus, clearTokenStatus, hasTestedResult } from './token-status';
+import {
+  buildFrontMatter,
+  normalizeFilenameTemplate,
+  normalizeFrontMatterStyle,
+  renderFilename,
+} from '@core/export-options';
+import {
+  DEFAULT_MCP_PORT,
+  MCP_STORAGE_DEFAULTS,
+  buildMcpClientConfig,
+  generateMcpToken,
+  normalizeMcpPort,
+} from '@utils/mcp-protocol';
 
 const showSaveStatus = createSaveStatus({ doc: document, t: () => translations[currentLang] });
 
@@ -26,7 +38,8 @@ const pdfSection = createPdfProviderSection({
   toast: (m, type) => showSaveStatus(m, type),
 });
 
-let currentLang = 'en'; // init() 中会换成已保存的语言，未保存时跟随浏览器（storage.getLanguage）
+let currentLang = 'en';
+let lastMcpStatus = null;
 
 document.addEventListener('DOMContentLoaded', init);
 
@@ -34,22 +47,54 @@ async function init() {
   logger.debug('Settings page initialized');
   renderCopyrightYear(document);
 
-  // 加载语言设置
   const savedLang = await storage.getLanguage();
-  updateLanguage(savedLang); // 只渲染，不回写：打开页面不该再写一次 storage
+  updateLanguage(savedLang);
 
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('welcome') === 'true') {
     document.getElementById('welcomeBanner').hidden = false;
   }
 
+  initTabs();
   await loadSettings();
-
+  await loadMcpSettings();
   await loadStatistics();
 
   const manifest = chrome.runtime.getManifest();
   document.getElementById('versionDisplay').textContent = `v${manifest.version}`;
   bindEvents();
+  updateLivePreviews();
+  updateMcpConfigPreview();
+}
+
+function activateTab(tabName) {
+  const valid = ['general', 'export', 'mcp', 'about'];
+  const target = valid.includes(tabName) ? tabName : 'general';
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    const active = btn.dataset.tab === target;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.querySelectorAll('.panel').forEach((panel) => {
+    panel.classList.toggle('is-active', panel.dataset.panel === target);
+  });
+  if (target === 'mcp') pollMcpStatus();
+}
+
+function initTabs() {
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab;
+      activateTab(tab);
+      try { window.history.replaceState(null, '', `#${tab}`); } catch { /* ignore */ }
+    });
+  });
+  const syncFromHash = () => {
+    const hash = String(window.location.hash || '').replace(/^#/, '');
+    if (hash) activateTab(hash);
+  };
+  window.addEventListener('hashchange', syncFromHash);
+  syncFromHash();
 }
 
 function updateLanguage(lang) {
@@ -59,36 +104,192 @@ function updateLanguage(lang) {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (t[key]) {
-      if (NW_ZH[key]) setNwText(el, key, t[key], lang); // R09：中文按短语断行
+      if (NW_ZH[key]) setNwText(el, key, t[key], lang);
       else el.textContent = t[key];
     }
   });
 
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
     const key = el.getAttribute('data-i18n-placeholder');
-    if (t[key]) {
-      el.placeholder = t[key];
-    }
+    if (t[key]) el.placeholder = t[key];
   });
 
   document.querySelectorAll('[data-i18n-title]').forEach((el) => {
     const key = el.getAttribute('data-i18n-title');
-    if (t[key]) {
-      el.title = t[key];
-    }
+    if (t[key]) el.title = t[key];
   });
 
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
     const key = el.getAttribute('data-i18n-aria');
-    if (t[key]) {
-      el.setAttribute('aria-label', t[key]);
-    }
+    if (t[key]) el.setAttribute('aria-label', t[key]);
   });
 
-  // 语言分段选择（系列统一：放在设置分组里，不在页头）
   document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => { r.checked = r.value === lang; });
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
 
-  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'; // 读屏和断字按界面语言走，不再停在 html 里写死的 zh-CN
+  if (lastMcpStatus) renderMcpStatus(lastMcpStatus);
+}
+
+function getSelectedFrontMatterStyle() {
+  const checked = document.querySelector('input[name="frontMatterStyle"]:checked');
+  return normalizeFrontMatterStyle(checked?.value);
+}
+
+function updateLivePreviews() {
+  const fnEl = document.getElementById('filenamePreview');
+  const tplInput = document.getElementById('filenameTemplate');
+  if (fnEl && tplInput) {
+    const raw = tplInput.value.trim();
+    fnEl.textContent = raw
+      ? renderFilename(raw, {
+        title: 'Attention Is All You Need',
+        id: '1706.03762',
+        author: 'Ashish Vaswani',
+        date: '2017-06-12',
+      }, 'md')
+      : 'Attention Is All You Need (2017).md';
+  }
+
+  const fmEl = document.getElementById('frontmatterPreview');
+  if (fmEl) {
+    const style = getSelectedFrontMatterStyle();
+    const customTags = document.getElementById('customTags')?.value || '';
+    fmEl.textContent = buildFrontMatter({
+      title: 'Attention Is All You Need',
+      arxivId: '1706.03762',
+      source: 'arxiv-html',
+      authors: ['Ashish Vaswani', 'Noam Shazeer'],
+      year: '2017',
+      url: 'https://arxiv.org/abs/1706.03762',
+      categories: ['cs.CL'],
+    }, { frontMatterStyle: style, customTags, savedAt: '2026-12-06T00:00:00.000Z' }).trim();
+  }
+}
+
+function updateMcpConfigPreview() {
+  const codeEl = document.getElementById('mcpConfigJson');
+  if (!codeEl) return;
+  const port = normalizeMcpPort(document.getElementById('mcpPort')?.value).port;
+  const token = document.getElementById('mcpToken')?.value || '';
+  codeEl.textContent = buildMcpClientConfig({ port, token });
+}
+
+function renderMcpStatus(status) {
+  lastMcpStatus = status;
+  const t = translations[currentLang];
+  const st = status?.state || 'disabled';
+  const banner = document.getElementById('mcpStatusBanner');
+  const titleEl = document.getElementById('mcpStatusTitle');
+  const descEl = document.getElementById('mcpStatusDesc');
+  const dot = document.getElementById('sidebarMcpDot');
+  if (banner) banner.dataset.state = st;
+  if (dot) dot.dataset.state = st;
+  if (!titleEl || !descEl) return;
+
+  if (st === 'connected') {
+    titleEl.textContent = t.mcp_status_connected;
+    descEl.textContent = `ws://127.0.0.1:${status.port || DEFAULT_MCP_PORT}`;
+  } else if (st === 'connecting') {
+    titleEl.textContent = t.mcp_status_connecting;
+    descEl.textContent = `ws://127.0.0.1:${status.port || DEFAULT_MCP_PORT}`;
+  } else if (st === 'error') {
+    titleEl.textContent = t.mcp_status_error;
+    descEl.textContent = status.lastError || t.mcp_status_error_desc;
+  } else {
+    titleEl.textContent = t.mcp_status_disabled;
+    descEl.textContent = t.mcp_status_disabled_desc;
+  }
+}
+
+function pollMcpStatus() {
+  if (!chrome.runtime?.sendMessage) return;
+  Promise.resolve(chrome.runtime.sendMessage({ type: 'mcpGetStatus' }))
+    .then((res) => { if (res?.status) renderMcpStatus(res.status); })
+    .catch(() => {});
+}
+
+async function loadMcpSettings() {
+  if (!chrome.storage?.local?.get) return;
+  try {
+    const items = await chrome.storage.local.get({ ...MCP_STORAGE_DEFAULTS });
+    const enabledEl = document.getElementById('mcpEnabled');
+    const portEl = document.getElementById('mcpPort');
+    const tokenEl = document.getElementById('mcpToken');
+    if (enabledEl) enabledEl.checked = Boolean(items.mcpEnabled);
+    if (portEl) portEl.value = normalizeMcpPort(items.mcpPort).port;
+    let token = items.mcpToken || '';
+    if (!token) {
+      token = generateMcpToken();
+      await chrome.storage.local.set({ mcpToken: token });
+    }
+    if (tokenEl) tokenEl.value = token;
+    updateMcpConfigPreview();
+    pollMcpStatus();
+  } catch (error) {
+    logger.warn('Failed to load MCP settings:', error);
+  }
+}
+
+async function saveMcpSettings({ regenToken = false } = {}) {
+  if (!chrome.storage?.local?.set) return;
+  const t = translations[currentLang];
+  const enabled = Boolean(document.getElementById('mcpEnabled')?.checked);
+  const portEl = document.getElementById('mcpPort');
+  const noteEl = document.getElementById('noteMcpPort');
+  const tokenEl = document.getElementById('mcpToken');
+  const parsed = normalizeMcpPort(portEl?.value);
+  if (noteEl) noteEl.textContent = parsed.error ? t.mcp_port_err : '';
+  if (portEl) portEl.value = parsed.port;
+
+  let token = tokenEl?.value?.trim() || '';
+  if (regenToken || (enabled && !token)) {
+    token = generateMcpToken();
+    if (tokenEl) tokenEl.value = token;
+  }
+
+  updateMcpConfigPreview();
+  try {
+    await chrome.storage.local.set({
+      mcpEnabled: enabled,
+      mcpPort: parsed.port,
+      mcpToken: token,
+    });
+    showSaveStatus(t.toast_saved, 'success');
+    setTimeout(pollMcpStatus, 250);
+  } catch (error) {
+    logger.error('Failed to save MCP settings:', error);
+    showSaveStatus(`${t.toast_save_failed} ${error.message}`, 'error');
+  }
+}
+
+async function saveFilenameTemplate() {
+  const t = translations[currentLang];
+  const input = document.getElementById('filenameTemplate');
+  const note = document.getElementById('noteFilenameTemplate');
+  if (!input) return;
+  const raw = input.value.trim();
+  if (!raw) {
+    input.classList.remove('is-invalid');
+    if (note) note.textContent = '';
+    updateLivePreviews();
+    await storage.setFilenameTemplate('');
+    showSaveStatus(t.toast_saved, 'success');
+    return;
+  }
+  const res = normalizeFilenameTemplate(raw);
+  if (res.error) {
+    const errMsg = res.error === 'slash' ? t.export_tpl_err_slash : t.export_tpl_err_long;
+    if (note) note.textContent = errMsg;
+    input.classList.add('is-invalid');
+    showSaveStatus(errMsg, 'error');
+    return;
+  }
+  input.classList.remove('is-invalid');
+  if (note) note.textContent = '';
+  input.value = res.template;
+  updateLivePreviews();
+  await storage.setFilenameTemplate(res.template);
+  showSaveStatus(t.toast_saved, 'success');
 }
 
 async function loadSettings() {
@@ -111,6 +312,16 @@ async function loadSettings() {
 
     document.getElementById('showPdfFab').checked = await storage.getShowPdfFab();
 
+    const exportOpts = typeof storage.getExportOptions === 'function'
+      ? await storage.getExportOptions()
+      : { filenameTemplate: '', frontMatterStyle: 'standard', customTags: '' };
+    const tplEl = document.getElementById('filenameTemplate');
+    if (tplEl) tplEl.value = exportOpts.filenameTemplate || '';
+    const fmRadio = document.querySelector(`input[name="frontMatterStyle"][value="${normalizeFrontMatterStyle(exportOpts.frontMatterStyle)}"]`);
+    if (fmRadio) fmRadio.checked = true;
+    const tagsEl = document.getElementById('customTags');
+    if (tagsEl) tagsEl.value = exportOpts.customTags || '';
+
     logger.info('Settings loaded');
   } catch (error) {
     logger.error('Failed to load settings:', error);
@@ -122,12 +333,9 @@ async function loadStatistics() {
   try {
     const stats = await storage.getStatistics();
 
-    document.getElementById('totalConversions').textContent =
-      stats.totalConversions || 0;
-    document.getElementById('ar5ivSuccess').textContent =
-      stats.ar5ivSuccess || 0;
-    document.getElementById('mineruSuccess').textContent =
-      stats.mineruSuccess || 0;
+    document.getElementById('totalConversions').textContent = stats.totalConversions || 0;
+    document.getElementById('ar5ivSuccess').textContent = stats.ar5ivSuccess || 0;
+    document.getElementById('mineruSuccess').textContent = stats.mineruSuccess || 0;
     document.getElementById('pdfFallback').textContent = stats.pdfFallback || 0;
   } catch (error) {
     logger.error('Failed to load statistics:', error);
@@ -135,19 +343,15 @@ async function loadStatistics() {
 }
 
 function bindEvents() {
-  // 语言切换
   document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => r.addEventListener('change', () => {
     if (!r.checked || r.value === currentLang) return;
     updateLanguage(r.value);
-    // 只在用户切换时写入
     Promise.resolve(storage.setLanguage(r.value)).catch((error) => logger.error('Failed to save language:', error));
     pdfSection.render();
   }));
 
-  // R4-14：后端选择 / 重新初始化 / 测试连接
   pdfSection.bind();
 
-  // 即时保存（A3-3）：每项改动立刻写入，不再有「保存」按钮
   bindInstantSave(document, storage, {
     onSaved: () => showSaveStatus(translations[currentLang].toast_saved, 'success'),
     onError: (error) => {
@@ -156,28 +360,80 @@ function bindEvents() {
     },
   });
 
-  // 恢复默认
+  // Output formatting events
+  const tplInput = document.getElementById('filenameTemplate');
+  if (tplInput) {
+    tplInput.addEventListener('input', updateLivePreviews);
+    tplInput.addEventListener('change', () => { saveFilenameTemplate(); });
+  }
+  document.querySelectorAll('.preset-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!tplInput) return;
+      tplInput.value = btn.dataset.tpl || '';
+      saveFilenameTemplate();
+    });
+  });
+  document.querySelectorAll('input[name="frontMatterStyle"]').forEach((r) => {
+    r.addEventListener('change', async () => {
+      if (!r.checked) return;
+      updateLivePreviews();
+      try {
+        await storage.setFrontMatterStyle(r.value);
+        showSaveStatus(translations[currentLang].toast_saved, 'success');
+      } catch (error) {
+        showSaveStatus(`${translations[currentLang].toast_save_failed} ${error.message}`, 'error');
+      }
+    });
+  });
+  const tagsInput = document.getElementById('customTags');
+  if (tagsInput) {
+    tagsInput.addEventListener('input', updateLivePreviews);
+    tagsInput.addEventListener('change', async () => {
+      updateLivePreviews();
+      try {
+        await storage.setCustomTags(tagsInput.value);
+        showSaveStatus(translations[currentLang].toast_saved, 'success');
+      } catch (error) {
+        showSaveStatus(`${translations[currentLang].toast_save_failed} ${error.message}`, 'error');
+      }
+    });
+  }
+
+  // MCP Bridge events
+  document.getElementById('mcpEnabled')?.addEventListener('change', () => saveMcpSettings());
+  document.getElementById('mcpPort')?.addEventListener('change', () => saveMcpSettings());
+  document.getElementById('mcpRegenToken')?.addEventListener('click', () => saveMcpSettings({ regenToken: true }));
+  document.getElementById('mcpCopyToken')?.addEventListener('click', async () => {
+    const val = document.getElementById('mcpToken')?.value || '';
+    if (!val) return;
+    try {
+      await navigator.clipboard.writeText(val);
+      showSaveStatus(translations[currentLang].toast_copied, 'success');
+    } catch { /* ignore */ }
+  });
+  document.getElementById('mcpCopyConfig')?.addEventListener('click', async () => {
+    const text = document.getElementById('mcpConfigJson')?.textContent || '';
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      showSaveStatus(translations[currentLang].toast_copied, 'success');
+    } catch { /* ignore */ }
+  });
+  document.getElementById('mcpReconnectBtn')?.addEventListener('click', () => {
+    if (!chrome.runtime?.sendMessage) return;
+    Promise.resolve(chrome.runtime.sendMessage({ type: 'mcpReconnect' }))
+      .then((res) => { if (res?.status) renderMcpStatus(res.status); })
+      .catch(() => {});
+  });
+
   document.getElementById('resetBtn').addEventListener('click', resetSettings);
-
-  // Toggle Token 可见性
-  document
-    .getElementById('toggleTokenBtn')
-    .addEventListener('click', toggleTokenVisibility);
-
-  // 重置统计
-  document
-    .getElementById('resetStatsBtn')
-    .addEventListener('click', resetStatistics);
-
-  // Key 输入格式提示
-  document
-    .getElementById('providerKey')
-    .addEventListener('blur', validateToken);
-  // 开始填 Key 后，“请在本设备重新填写”提示就不需要了
+  document.getElementById('toggleTokenBtn').addEventListener('click', toggleTokenVisibility);
+  document.getElementById('resetStatsBtn').addEventListener('click', resetStatistics);
+  document.getElementById('providerKey').addEventListener('blur', validateToken);
   document.getElementById('providerKey').addEventListener('input', (e) => {
     const hint = document.getElementById('keyHereHint');
     if (hint && e.target.value.trim()) { hint.hidden = true; hint.textContent = ''; }
-    if (hasTestedResult(document)) clearTokenStatus(document); // 改了 Key，旧的测试结果作废
+    if (hasTestedResult(document)) clearTokenStatus(document);
   });
 }
 
@@ -186,19 +442,16 @@ async function resetSettings() {
   if (!(await showConfirm(t.confirm_reset, { okLabel: t.btn_reset }))) return;
 
   try {
-    // 恢复默认模式 (FAST)
     await storage.setConversionMode(CONVERSION_MODE.FAST);
     document.querySelector(
       `input[name="conversionMode"][value="${CONVERSION_MODE.FAST}"]`,
     ).checked = true;
 
-    // R4-06：清除全部 Key（只在 storage.local）
     document.getElementById('providerKey').value = '';
     await storage.clearProviderKeys();
     clearTokenStatus(document);
     await pdfSection.render();
 
-    // 重置高级选项
     document.getElementById('autoConvert').checked = false;
     await storage.setAutoConvert(false);
 
@@ -208,6 +461,17 @@ async function resetSettings() {
     document.getElementById('showPdfFab').checked = true;
     await storage.setShowPdfFab(true);
 
+    const tplEl = document.getElementById('filenameTemplate');
+    if (tplEl) tplEl.value = '';
+    await storage.setFilenameTemplate('');
+    const stdFm = document.querySelector('input[name="frontMatterStyle"][value="standard"]');
+    if (stdFm) stdFm.checked = true;
+    await storage.setFrontMatterStyle('standard');
+    const tagsEl = document.getElementById('customTags');
+    if (tagsEl) tagsEl.value = '';
+    await storage.setCustomTags('');
+    updateLivePreviews();
+
     showSaveStatus(t.toast_reset, 'success');
   } catch (error) {
     logger.error('Failed to reset settings:', error);
@@ -215,7 +479,6 @@ async function resetSettings() {
   }
 }
 
-// AR-04：显示 / 隐藏 Key 的眼睛图标，用 DOM API 构建
 const EYE_ATTRS = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'aria-hidden': 'true' };
 const EYE_OFF = ['svg', EYE_ATTRS, [
   ['path', { d: 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24' }],
@@ -233,15 +496,14 @@ function toggleTokenVisibility() {
 
   if (input.type === 'password') {
     input.type = 'text';
-    setChildren(btn, svg(document, EYE_OFF)); // AR-04
+    setChildren(btn, svg(document, EYE_OFF));
   } else {
     input.type = 'password';
-    setChildren(btn, svg(document, EYE)); // AR-04
+    setChildren(btn, svg(document, EYE));
   }
 }
 
 function validateToken() {
-  // 已有连接测试结果（Key 可用 / 无效 / 失败）时，失焦不覆盖它；改动 Key 时会清掉旧结果（见 input 监听）
   if (hasTestedResult(document)) return;
 
   const token = document.getElementById('providerKey').value.trim();
@@ -251,7 +513,6 @@ function validateToken() {
   }
 
   const t = translations[currentLang];
-  // 简单的格式验证
   if (token.length < 10) showTokenStatus(document, 'error', t.token_invalid);
   else showTokenStatus(document, 'success', t.token_valid);
 }

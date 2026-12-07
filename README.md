@@ -37,10 +37,11 @@
 ## 核心亮点
 
 - **官方 HTML 优先回退** — 在 arXiv 摘要页 `Submission history` 下方注入 `Markdown`、`PDF`、`BibTeX` 按钮。标准模式优先转换官方 HTML，缺失时回退至 ar5iv；两者均不可用时下载 PDF 并按论文标题命名（如 `Attention Is All You Need (2017).pdf`）。
-- **公式、表格与学术结构保留** — LaTeX 公式保留为 `$...$` / `$$...$$`，简单表格转为 GFM，含合并单元格的表格保留 HTML；正文引用链接到参考文献，脚注转为 `[^n]`。支持可选 YAML frontmatter（`title`、`arxiv_id`、`source`、`authors`、`year`）与 BibTeX 一键复制。
+- **公式、表格与学术结构保留** — LaTeX 公式保留为 `$...$` / `$$...$$`，简单表格转为 GFM，含合并单元格的表格保留 HTML；正文引用链接到参考文献，脚注转为 `[^n]`。支持自定义文件名模板（`{title}`、`{id}`、`{author}`、`{date}`）、可选 YAML frontmatter（**标准** / **Obsidian** 预设，支持自定义标签）与 BibTeX 一键复制。
 - **直接复制给 AI 或笔记工具** — 工具栏弹窗与导出后的页面结果卡片均提供「复制 Markdown」，无需落盘即可粘贴进 Obsidian、Logseq、Zotero 或大模型对话。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（悬停或聚焦时暂停计时）。
+- **Agent / MCP 本地桥接（可选，零新增权限）** — 默认关闭；开启后通过本机回环 `ws://127.0.0.1:17390` + Pairing Token 与 `node mcp/bin.js` 通信，让 Claude Code、Cursor、Claude Desktop 直接读取/保存论文或离线转换 HTML（详见 [mcp/README.md](./mcp/README.md)）。
 - **可选 PDF 解析（PaddleOCR / MinerU）** — 针对没有 HTML 版本的论文，填入自有 API Key 即可后台解析 PDF，支持默认 PaddleOCR（含免费额度）或 MinerU。PaddleOCR 结果保存为与 MinerU 同样结构的 ZIP 包（`full.md` + `images/`），弹窗实时追踪任务进度。
-- **多入口与双语深浅主题** — 覆盖页面按钮、工具栏弹窗、右键菜单、快捷键 `Alt+Shift+M` 以及 `arxiv.org/pdf/*` 右下角悬浮按钮。原生支持中英文界面，自适应浅色与深色模式。
+- **v3 精炼工具界面与多入口** — 双栏侧边栏设置工作台（带文件名与 Front Matter 实时预览）、弹窗内 MCP 状态胶囊、页面按钮、右键菜单、快捷键 `Alt+Shift+M` 以及 `arxiv.org/pdf/*` 右下角悬浮按钮。原生支持中英文界面，浅色与深色模式均通过 WCAG AA 对比度校验。
 - **本地运行与零自建服务器** — 无后端服务、无统计埋点。标准模式完全在浏览器本地执行，仅访问 arXiv 与 ar5iv；第三方解析服务的 API Key 仅存在本机 `chrome.storage.local`，不跨设备同步。
 
 ---

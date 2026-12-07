@@ -6,6 +6,7 @@ import { isNetworkError, offlineError } from '@utils/network-error';
 import { measureSource, measureMarkdown, assessIntegrity } from './integrity';
 import { assertSavableMarkdown, isEmptyResultError } from '@pdf-core/output/pre-save';
 import { HTML_PAPER_SOURCES, loadHtmlPaper, selectConversionSource } from '../html-paper';
+import { buildFrontMatter, escapeYamlString } from '../export-options';
 
 class Ar5ivConverter {
   constructor() {}
@@ -190,7 +191,9 @@ class Ar5ivConverter {
             source: paper.source,
             authors: paperInfo.authors,
             year: paperInfo.year,
-          })
+            url: paperInfo.url,
+            categories: paperInfo.categories,
+          }, options.exportOptions)
           : markdown;
 
         logger.info(`HTML conversion successful for ${arxivId} via ${paper.source}`);
@@ -230,41 +233,16 @@ class Ar5ivConverter {
    * @private
    */
   _escapeYamlString(str) {
-    if (!str) return str;
-    const value = String(str);
-    if (/[:#[\]{}&*!|>'"%@`]/.test(value) || /[\n\r\t]/.test(value) || value.trim() !== value) {
-      const escaped = value
-        .replace(/\\/g, '\\\\')
-        .replace(/"/g, '\\"')
-        .replace(/\r\n|\r|\n/g, '\\n')
-        .replace(/\t/g, '\\t');
-      return `"${escaped}"`;
-    }
-    return value;
+    return escapeYamlString(str);
   }
 
   /**
    * 添加 YAML frontmatter 元数据
    * @private
    */
-  _addMetadata(markdown, metadata) {
-    const authorsRaw =
-      Array.isArray(metadata.authors) && metadata.authors.length > 0
-        ? metadata.authors.join(', ')
-        : '';
-    const authors = authorsRaw ? this._escapeYamlString(authorsRaw) : '';
-    const title = this._escapeYamlString(metadata.title);
-    const year = metadata.year ? metadata.year : '';
-
-    return `---
-title: ${title}
-arxiv_id: ${metadata.arxivId}
-source: ${metadata.source}
-${authors ? `authors: ${authors}` : ''}
-${year ? `year: ${year}` : ''}
----
-
-${markdown}`;
+  _addMetadata(markdown, metadata, exportOptions = {}) {
+    const fm = buildFrontMatter(metadata, exportOptions || {});
+    return `${fm}${markdown}`;
   }
 }
 

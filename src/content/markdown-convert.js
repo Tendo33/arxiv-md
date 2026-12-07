@@ -1,6 +1,6 @@
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
-import logger from '@utils/logger';
+import logger from '../utils/logger.js';
 import {
   preprocessAuthorsAndMetadata,
   preprocessMathElements,
@@ -10,8 +10,8 @@ import {
   removeMathMLArtifacts,
   restoreMathPlaceholders,
   postProcessMarkdown,
-} from './ar5iv-preprocess';
-import { addAr5ivTurndownRules } from './ar5iv-turndown-rules';
+} from './ar5iv-preprocess.js';
+import { addAr5ivTurndownRules } from './ar5iv-turndown-rules.js';
 import {
   appendFootnotes,
   convertImageObjects,
@@ -19,7 +19,7 @@ import {
   fixEmptyMailto,
   preprocessNotes,
   preprocessReferences,
-} from './ar5iv-references';
+} from './ar5iv-references.js';
 
 /**
  * 把已经解析好的 ar5iv 文档转成 Markdown。

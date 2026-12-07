@@ -32,7 +32,7 @@ describe('R4-14 设置页：后端选择 + Key', () => {
     expect(document.querySelector('#pdfProviderGroup > legend').getAttribute('data-i18n')).toBe('pdf_provider_label');
     expect(opts).toEqual(['paddleocr', 'mineru']);
     expect(UI_PROVIDERS).toEqual(['paddleocr', 'mineru']);
-    expect(html).not.toMatch(/localhost|127\.0\.0\.1/);
+    expect(document.getElementById('pdfProviderSection').innerHTML).not.toMatch(/localhost|127\.0\.0\.1/);
   });
 
   test('每个控件都有 label；Key 是 password 输入框', () => {

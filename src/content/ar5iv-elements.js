@@ -1,6 +1,6 @@
-import { copyChildren } from '@utils/dom';
-import logger from '@utils/logger';
-import { resolvePaperAssetUrl } from './paper-assets';
+import { copyChildren } from '../utils/dom.js';
+import logger from '../utils/logger.js';
+import { resolvePaperAssetUrl } from './paper-assets.js';
 
 /**
  * 预处理：清理 ar5iv 特有元素

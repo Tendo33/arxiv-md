@@ -29,6 +29,9 @@ export const STORAGE_KEYS = {
   SHOW_NOTIFICATIONS: 'showNotifications',
   SHOW_PDF_FAB: 'showPdfFab',
   LANGUAGE: 'language',
+  FILENAME_TEMPLATE: 'filenameTemplate',
+  FRONT_MATTER_STYLE: 'frontMatterStyle',
+  CUSTOM_TAGS: 'customTags',
 };
 
 /**

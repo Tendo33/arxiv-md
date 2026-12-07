@@ -32,8 +32,9 @@ document.addEventListener('DOMContentLoaded', init);
 
 async function init() {
   await initLanguage();
-  $('settingsBtn').addEventListener('click', openSettings);
-  $('keySettingsBtn').addEventListener('click', openSettings);
+  $('settingsBtn').addEventListener('click', () => openSettings());
+  $('mcpPill')?.addEventListener('click', () => openSettings('mcp'));
+  $('keySettingsBtn').addEventListener('click', () => openSettings('export'));
   $('clearCompletedBtn').addEventListener('click', clearCompleted);
   $('recentAll').addEventListener('click', () => { showAll = !showAll; renderRecent(); });
   $('refreshBtn').addEventListener('click', () => {
@@ -47,6 +48,7 @@ async function init() {
   $('footerVersion').textContent = `v${chrome.runtime.getManifest().version}`;
   bindTaskActions();
   loadShortcut();
+  loadMcpStatus();
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -61,6 +63,7 @@ async function init() {
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.mineruTasks) scheduleLoadTasks();
+    if (area === 'local' && (changes.mcpEnabled || changes.mcpPort || changes.mcpToken)) loadMcpStatus();
     if (area === 'sync' && changes.language) updateLanguage(changes.language.newValue);
     if ((area === 'sync' && changes.pdfProvider) || (area === 'local' && changes.providerKeys)) loadActiveProvider();
   });
@@ -377,8 +380,32 @@ async function runCopy() {
   renderContext();
 }
 
-function openSettings() {
-  chrome.runtime.openOptionsPage();
+async function loadMcpStatus() {
+  const pill = $('mcpPill');
+  if (!pill || !chrome.runtime?.sendMessage) return;
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'mcpGetStatus' });
+    const st = res?.status?.state || 'disabled';
+    pill.dataset.state = st;
+    const tr = t();
+    const labelMap = {
+      connected: tr.popup_mcp_connected || 'MCP connected',
+      connecting: tr.popup_mcp_connecting || 'MCP connecting…',
+      error: tr.popup_mcp_error || 'MCP server offline',
+      disabled: tr.popup_mcp_disabled || 'MCP disabled',
+    };
+    const tip = labelMap[st] || tr.popup_mcp_title || 'Agent / MCP';
+    pill.title = tip;
+    pill.setAttribute('aria-label', tip);
+  } catch { /* background not ready */ }
+}
+
+function openSettings(tab = '') {
+  if (tab && chrome.runtime?.getURL && chrome.tabs?.create) {
+    chrome.tabs.create({ url: chrome.runtime.getURL(`settings.html#${tab}`) });
+  } else {
+    chrome.runtime.openOptionsPage();
+  }
   window.close();
 }
 

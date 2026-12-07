@@ -62,10 +62,10 @@ describe('C-2 文案与结构', () => {
       expect(translations.en[k]).not.toMatch(/[\u4e00-\u9fff]/);
     }
   });
-  test('popup.html 先引 ui-v2.css 再引 popup.css，三个动作与最近区存在，统计区已移出', () => {
+  test('popup.html 先引 ui-v3.css 再引 popup.css，三个动作与最近区存在，统计区已移出', () => {
     const html = read('src/ui/popup/popup.html');
-    expect(html.indexOf('ui-v2.css')).toBeGreaterThan(-1);
-    expect(html.indexOf('ui-v2.css')).toBeLessThan(html.indexOf('popup.css'));
+    expect(html.indexOf('ui-v3.css')).toBeGreaterThan(-1);
+    expect(html.indexOf('ui-v3.css')).toBeLessThan(html.indexOf('popup.css'));
     for (const id of ['exportBtn', 'mineruBtn', 'pdfBtn', 'ctxCard', 'unsupported', 'alertErr', 'alertOk', 'recent', 'taskList', 'confirmOverlay']) {
       expect(html).toContain(`id="${id}"`);
     }

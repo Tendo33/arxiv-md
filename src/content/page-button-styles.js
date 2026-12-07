@@ -315,21 +315,24 @@ export const PAGE_BUTTON_STYLES = `
     .arxiv-md-hint { padding: 0; border: 0; background: none; font-size: 13px; }
     .arxiv-md-btn-container .nw { white-space: nowrap; }
 
-    /* ===== 系列视觉 v3（同弹窗和设置页）：中性色更新；8px 圆角；次按钮是无边浅色块，主按钮纯色 ===== */
+    /* ===== 系列视觉 v3（Linear / Raycast 精炼表面）：中性色对齐 ui-v3.css；8px 圆角；深色高对比品牌红 ===== */
     .arxiv-md-btn-container {
-      --amd-surface-2: #f1f1f4; --amd-border: #e8e8ec; --amd-border-strong: #d2d3d9; --amd-text: #17181c; --amd-text-2: #5c6370;
-      --amd-fill: rgb(17 18 22 / .06); --amd-fill-hover: rgb(17 18 22 / .1); --amd-fill-press: rgb(17 18 22 / .14);
+      --amd-surface: #ffffff; --amd-surface-2: #f4f5f8; --amd-border: #e4e6ec; --amd-border-strong: #cdd2dc;
+      --amd-text: #0f172a; --amd-text-2: #475569; --amd-focus: #2563eb;
+      --amd-fill: rgba(15, 23, 42, 0.055); --amd-fill-hover: rgba(15, 23, 42, 0.095); --amd-fill-press: rgba(15, 23, 42, 0.14);
     }
     .arxiv-md-btn-container[data-theme="dark"] {
-      --amd-surface: #141518; --amd-surface-2: #202227; --amd-border: #2b2d33; --amd-border-strong: #42454d; --amd-text: #ecedf0; --amd-text-2: #a4aab5;
-      --amd-fill: rgb(236 237 240 / .08); --amd-fill-hover: rgb(236 237 240 / .13); --amd-fill-press: rgb(236 237 240 / .18);
+      --amd-brand: #dc3535; --amd-brand-hover: #e54848; --amd-brand-press: #c42828; --amd-brand-on: #ffffff;
+      --amd-surface: #14171f; --amd-surface-2: #1a1e28; --amd-border: #272c3a; --amd-border-strong: #3a4154;
+      --amd-text: #f1f5f9; --amd-text-2: #9aa4b6; --amd-focus: #93c5fd;
+      --amd-fill: rgba(255, 255, 255, 0.07); --amd-fill-hover: rgba(255, 255, 255, 0.12); --amd-fill-press: rgba(255, 255, 255, 0.17);
     }
     .arxiv-md-btn { border-radius: 8px; font-weight: 500; }
-    .arxiv-md-btn-primary { font-weight: 600; }
+    .arxiv-md-btn-primary { font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(15, 23, 42, 0.14); }
     .arxiv-md-btn-secondary, .arxiv-md-btn-quiet { background: var(--amd-fill); border-color: transparent; }
     .arxiv-md-btn-secondary:not(:disabled):hover, .arxiv-md-btn-quiet:not(:disabled):hover { background: var(--amd-fill-hover); }
     .arxiv-md-btn-secondary:not(:disabled):active, .arxiv-md-btn-quiet:not(:disabled):active { background: var(--amd-fill-press); }
-    .arxiv-md-btn:disabled { background: var(--amd-fill); border-color: transparent; }
+    .arxiv-md-btn:disabled { background: var(--amd-fill); border-color: transparent; box-shadow: none; }
     .arxiv-md-auto { border-radius: 10px; }
     .arxiv-md-auto-btn { border-radius: 8px; }
 

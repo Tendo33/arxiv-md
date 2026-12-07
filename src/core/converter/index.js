@@ -111,6 +111,10 @@ class MainConverter {
     // R4-01：按当前选中的后端判断是否已配置（以前只看 MinerU token，PaddleOCR 用户四个入口全部失效）
     const { ready: pdfReady, provider } = await storage.getPdfParseReadiness();
     const includeMetadata = await storage.getIncludeMetadata();
+    const storedExportOptions = typeof storage.getExportOptions === 'function'
+      ? await storage.getExportOptions().catch(() => ({}))
+      : {};
+    const exportOptions = { ...storedExportOptions, ...(paperInfo.exportOptions || {}) };
 
     // popup「PDF 解析」按钮（C-2）带 forceMineru：当前后端有 Key 就直接走 PDF 解析
     if (!copyOnly && (mode === CONVERSION_MODE.ALWAYS_MINERU || paperInfo.forceMineru) && pdfReady) {
@@ -125,6 +129,7 @@ class MainConverter {
       tabId,
       includeMetadata,
       copyOnly,
+      exportOptions,
     );
   }
 
@@ -136,6 +141,7 @@ class MainConverter {
     tabId,
     includeMetadata,
     copyOnly = false,
+    exportOptions = {},
   ) {
     const { arxivId, title } = paperInfo;
 
@@ -148,18 +154,21 @@ class MainConverter {
       const result = await ar5ivConverter.convert(arxivId, tabId, {
         includeMetadata,
         paperInfo,
+        exportOptions,
       });
       // AR-02：空正文不算转换成功，退回 PDF
       assertSavableMarkdown(result?.markdown, { provider: result?.metadata?.source || 'html' });
-      const filename = generateFilename(
-        {
-          title: result.title || title,
-          authors: paperInfo.authors,
-          year: paperInfo.year,
-          arxivId: arxivId,
-        },
-        'md',
-      );
+      const fileMeta = {
+        title: result.title || title,
+        authors: paperInfo.authors,
+        year: paperInfo.year,
+        arxivId: arxivId,
+      };
+      const hasCustomTemplate = typeof exportOptions?.filenameTemplate === 'string'
+        && exportOptions.filenameTemplate.trim().length > 0;
+      const filename = hasCustomTemplate
+        ? generateFilename(fileMeta, 'md', exportOptions)
+        : generateFilename(fileMeta, 'md');
 
       if (!copyOnly) {
         await this._downloadViaContentScript(result.markdown, filename, tabId);

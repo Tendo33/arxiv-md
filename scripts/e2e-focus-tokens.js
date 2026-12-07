@@ -17,7 +17,7 @@ const REDS = ['rgb(179, 27, 27)', 'rgb(248, 113, 113)'];
 
 (async () => {
   const { chromium } = loadPlaywright();
-  const css = fs.readFileSync(path.join(root, 'src/ui/shared/ui-v2.css'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'src/ui/shared/ui-v3.css'), 'utf8');
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
   const page = await browser.newPage();
   let fail = 0;

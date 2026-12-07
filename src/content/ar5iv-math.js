@@ -1,4 +1,4 @@
-import logger from '@utils/logger';
+import logger from '../utils/logger.js';
 
 export function isBlockFormula(mathEl, latex) {
   // 1. 显式 display="block" 属性

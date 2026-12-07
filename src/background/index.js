@@ -14,6 +14,9 @@ import { isTrustedArxivSender, isValidArxivId, triggerConversionInActiveTab } fr
 import { createActionBadge, handleShortcutResult, conversionBadgeState } from './action-badge';
 import { createContextMenus } from './context-menu';
 import { runMigrations } from '@utils/migrations';
+import metadataExtractor from '@core/metadata-extractor';
+import { generateFilename } from '@utils/helpers';
+import { buildAbstractFallbackMarkdown, createMcpBridge } from './mcp-bridge';
 
 const actionBadge = createActionBadge(chrome.action);
 if (chrome.tabs && chrome.tabs.onUpdated) {
@@ -123,7 +126,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true, message: 'pong' });
     return false;
 
+  case 'mcpGetStatus':
+    sendResponse({ success: true, status: mcpBridge.getStatus() });
+    return false;
+
+  case 'mcpReconnect':
+    mcpBridge.connect();
+    sendResponse({ success: true, status: mcpBridge.getStatus() });
+    return false;
+
   default:
+    if (message.action === 'mcpGetStatus') {
+      sendResponse({ success: true, status: mcpBridge.getStatus() });
+      return false;
+    }
+    if (message.action === 'mcpReconnect') {
+      mcpBridge.connect();
+      sendResponse({ success: true, status: mcpBridge.getStatus() });
+      return false;
+    }
     logger.warn('Unknown message type:', message.type);
     sendResponse({ success: false, error: 'Unknown message type' });
     return false;
@@ -438,4 +459,123 @@ resumeAndRefresh();
 // DNR 权限安装时已授予：后台启动时装好星河 Origin 规则
 installPaddleOriginRule();
 
-export { processMinerUTaskInBackground };
+// ============================================
+// Local MCP WebSocket Bridge (opt-in, 127.0.0.1 only)
+// ============================================
+
+function openTabAndWait(props, timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    if (!chrome.tabs || typeof chrome.tabs.create !== 'function') {
+      reject(new Error('chrome.tabs.create unavailable'));
+      return;
+    }
+    chrome.tabs.create(props, (tab) => {
+      if (chrome.runtime?.lastError || !tab) {
+        reject(new Error(chrome.runtime?.lastError?.message || 'Failed to open tab'));
+        return;
+      }
+      if (tab.status === 'complete') {
+        resolve(tab);
+        return;
+      }
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        chrome.tabs.onUpdated?.removeListener(onUpdated);
+        resolve(val);
+      };
+      const onUpdated = (id, info, updatedTab) => {
+        if (id === tab.id && info.status === 'complete') {
+          done(updatedTab || tab);
+        }
+      };
+      const timer = setTimeout(() => done({ ...tab, timedOut: true }), timeoutMs);
+      chrome.tabs.onUpdated?.addListener(onUpdated);
+    });
+  });
+}
+
+async function exportPaperForMcp({ arxivId, url, tabId = null, options = {} }) {
+  const storedOpts = typeof storage.getExportOptions === 'function'
+    ? await storage.getExportOptions().catch(() => ({}))
+    : {};
+  const includeMetadata = options.includeMetadata !== undefined
+    ? Boolean(options.includeMetadata)
+    : await storage.getIncludeMetadata().catch(() => true);
+  const exportOptions = { ...storedOpts, ...options, includeMetadata };
+
+  let meta = { arxivId, title: `arXiv:${arxivId}`, authors: [], year: '', url: url || `https://arxiv.org/abs/${arxivId}` };
+  try {
+    const apiMeta = await metadataExtractor.fetchMetadataFromApi(arxivId);
+    if (apiMeta) meta = { ...meta, ...apiMeta };
+  } catch (err) {
+    logger.debug('MCP metadata fetch fallback:', err?.message || err);
+  }
+
+  let workerTabId = tabId;
+  let createdTabId = null;
+  try {
+    if (workerTabId == null && chrome.tabs && typeof chrome.tabs.query === 'function') {
+      const existing = await chrome.tabs.query({ url: 'https://arxiv.org/*' }).catch(() => []);
+      if (Array.isArray(existing) && existing.length > 0 && existing[0].id != null) {
+        workerTabId = existing[0].id;
+      }
+    }
+    if (workerTabId == null) {
+      const opened = await openTabAndWait({ url: `https://arxiv.org/abs/${arxivId}`, active: false });
+      if (opened && !opened.timedOut && opened.id != null) {
+        workerTabId = opened.id;
+        createdTabId = opened.id;
+      }
+    }
+
+    if (workerTabId != null) {
+      try {
+        const result = await ar5ivConverter.convert(arxivId, workerTabId, {
+          includeMetadata,
+          paperInfo: meta,
+          exportOptions,
+        });
+        const fileMeta = {
+          title: result.title || meta.title,
+          authors: meta.authors,
+          year: meta.year,
+          arxivId,
+        };
+        const filename = generateFilename(fileMeta, 'md', exportOptions.filenameTemplate ? exportOptions : null);
+        return {
+          filename,
+          title: result.title || meta.title,
+          authors: meta.authors || [],
+          year: meta.year ? String(meta.year) : '',
+          arxivId,
+          url: meta.url || `https://arxiv.org/abs/${arxivId}`,
+          source: result.metadata?.source || 'arxiv-html',
+          content: result.markdown,
+          incomplete: Boolean(result.integrity && result.integrity.complete === false),
+        };
+      } catch (htmlErr) {
+        logger.debug('MCP HTML conversion fell back to abstract:', htmlErr?.message || htmlErr);
+      }
+    }
+    return buildAbstractFallbackMarkdown(meta, exportOptions);
+  } finally {
+    if (createdTabId != null && chrome.tabs && typeof chrome.tabs.remove === 'function') {
+      Promise.resolve(chrome.tabs.remove(createdTabId)).catch(() => {});
+    }
+  }
+}
+
+const mcpBridge = createMcpBridge({
+  logger,
+  tabs: chrome.tabs,
+  storage: chrome.storage,
+  runtime: chrome.runtime,
+  openAndWaitFn: openTabAndWait,
+  exportPaperFn: exportPaperForMcp,
+});
+mcpBridge.start();
+
+export { processMinerUTaskInBackground, mcpBridge };

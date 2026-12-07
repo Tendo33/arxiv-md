@@ -1,28 +1,53 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-brand="arxiv">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title data-i18n="settings_page_title">arXiv to Markdown Settings</title>
-    <link rel="stylesheet" href="ui-v2.css" />
-    <link rel="stylesheet" href="series.css" />
+    <link rel="stylesheet" href="ui-v3.css" />
     <link rel="stylesheet" href="settings.css" />
   </head>
-  <body class="sp-body">
-    <div class="sp settings-container">
-      <!-- 系列外壳（series.css）：图标 + 产品名 + 「设置」，右侧语言和版本号 -->
-      <header class="sp-hd header">
-        <img src="assets/icon-128.png" alt="" width="40" height="40" />
-        <div class="sp-ttl">
-          <h1>arXiv to Markdown</h1>
-          <p data-i18n="settings_subtitle">Settings</p>
-        </div>
-        <div class="sp-acts header-actions">
-            <span class="chip version" id="versionDisplay">v</span>
-        </div>
-      </header>
+  <body class="opt-body sp-body">
+    <div class="opt-shell sp settings-container">
+      <aside class="opt-sidebar" aria-label="Settings navigation">
+        <header class="sidebar-hd sp-hd header">
+          <img class="brand-logo" src="assets/icon-128.png" alt="" width="34" height="34" />
+          <div class="brand-text sp-ttl">
+            <h1>arXiv to Markdown</h1>
+            <div class="brand-meta">
+              <span class="brand-sub" data-i18n="settings_subtitle">Settings</span>
+              <span class="chip version" id="versionDisplay">v</span>
+            </div>
+          </div>
+        </header>
 
-      <main class="main-content">
+        <nav class="sidebar-nav" role="tablist" aria-label="Settings sections">
+          <button class="nav-item is-active" type="button" role="tab" aria-selected="true" data-tab="general" id="tab-general">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/></svg>
+            <span data-i18n="nav_general">General &amp; Behavior</span>
+          </button>
+          <button class="nav-item" type="button" role="tab" aria-selected="false" data-tab="export" id="tab-export">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+            <span data-i18n="nav_export">PDF &amp; Formatting</span>
+          </button>
+          <button class="nav-item" type="button" role="tab" aria-selected="false" data-tab="mcp" id="tab-mcp">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m6.8 14-3.5 2"/><path d="m20.7 16-3.5-2"/><path d="M6.8 10 3.3 8"/><path d="m20.7 8-3.5 2"/><circle cx="12" cy="12" r="4"/><path d="M12 18v4"/></svg>
+            <span data-i18n="nav_mcp">Agent / MCP</span>
+            <span id="sidebarMcpDot" class="nav-dot" aria-hidden="true"></span>
+          </button>
+          <button class="nav-item" type="button" role="tab" aria-selected="false" data-tab="about" id="tab-about">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            <span data-i18n="nav_about">About &amp; Series</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-ft">
+          <span class="autosave-note" id="saveStatus" role="status" aria-live="polite" aria-atomic="true"><span data-i18n="autosave_note">Changes save automatically</span></span>
+          <span class="sr-only" id="saveAlert" role="alert"></span>
+        </div>
+      </aside>
+
+      <main class="opt-main main-content">
         <!-- Welcome Message (shown on first install) -->
         <div class="welcome" id="welcomeBanner" hidden>
           <h2 data-i18n="welcome_title">Welcome to arXiv to Markdown</h2>
@@ -31,221 +56,329 @@
           </p>
         </div>
 
-        <!-- Conversion mode Section -->
-        <section class="settings-section">
-          <h2 data-i18n="mode_title">Export mode</h2>
-
-          <div class="mode-cards">
-            <label class="mode-card">
-              <input type="radio" name="conversionMode" value="fast" checked />
-              <div class="mode-content">
-              <div class="mode-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"/></svg></div>
-                <div class="mode-title" data-i18n="mode_standard_title">
-                  Standard
-                </div>
-                <div class="mode-description" data-i18n="mode_standard_desc">
-                  Converts the HTML version (arXiv, then ar5iv). Saves the PDF if there is none.
-                </div>
-                <div
-                  class="mode-badge mode-badge-recommended"
-                  data-i18n="mode_recommended"
-                >
-                  Recommended
-                </div>
-              </div>
-            </label>
-
-            <label class="mode-card">
-              <input type="radio" name="conversionMode" value="always" />
-              <div class="mode-content">
-                <div class="mode-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m6 3 6-1 6 1 4 6-10 13L2 9l4-6Z"/><path d="m2 9h20M6 3l6 6 6-6M12 9v12"/></svg></div>
-                <div class="mode-title" data-i18n="mode_mineru_title">
-                  PDF parsing
-                </div>
-                <div class="mode-description" data-i18n="mode_mineru_desc">
-                  Always parses the PDF with the provider below. Slower, but also works for papers without an HTML version.
-                </div>
-                <div class="mode-badge" data-i18n="mode_requires_token">
-                  Needs a key
-                </div>
-              </div>
-            </label>
+        <!-- Panel 1: General & Language -->
+        <div class="panel is-active" data-panel="general">
+          <div class="panel-hd">
+            <h2 data-i18n="sec_general_title">General &amp; Behavior</h2>
+            <p class="panel-sub" data-i18n="sec_general_sub">Export mode, interface language, page controls, and notifications.</p>
           </div>
-        </section>
 
-        <!-- R4-14：PDF 解析（后端选择 + Key） -->
-        <section class="settings-section" id="pdfProviderSection" aria-labelledby="pdfProviderTitle">
-          <h2 id="pdfProviderTitle" data-i18n="pdf_title">PDF parsing</h2>
-          <p class="section-description" data-i18n="pdf_desc">
-            Converts the PDF itself, for papers without an HTML version. Needs a key from the provider. Your key stays on this device and goes only to that provider; PDFs are sent when you export, without asking again.
-          </p>
+          <section class="settings-section">
+            <h2 data-i18n="mode_title">Export mode</h2>
+            <div class="mode-cards">
+              <label class="mode-card">
+                <input type="radio" name="conversionMode" value="fast" checked />
+                <div class="mode-content">
+                  <div class="mode-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"/></svg></div>
+                  <div class="mode-title" data-i18n="mode_standard_title">Standard</div>
+                  <div class="mode-description" data-i18n="mode_standard_desc">
+                    Converts the HTML version (arXiv, then ar5iv). Saves the PDF if there is none.
+                  </div>
+                  <div class="mode-badge mode-badge-recommended" data-i18n="mode_recommended">Recommended</div>
+                </div>
+              </label>
 
-          <div class="form-group">
-            <fieldset class="provider-group" id="pdfProviderGroup">
-              <legend id="pdfProviderLegend" data-i18n="pdf_provider_label">Provider</legend>
-              <label class="provider-card" data-provider="paddleocr">
-                <input type="radio" name="pdfProvider" value="paddleocr" aria-describedby="pcDesc-paddleocr pcNote-paddleocr" />
-                <span class="pc-body">
-                  <span class="pc-head">PaddleOCR <span class="pc-badge free" data-i18n="pdf_badge_default_free">Default · free quota</span> <span class="pc-badge" data-i18n="pdf_badge_needs_key">Needs a key</span></span>
-                  <span class="pc-desc" id="pcDesc-paddleocr"><span data-i18n="pdf_card_paddleocr">Uploads arXiv PDFs (up to 50 MB) to Baidu AI Studio; sends only the link for other PDFs. Free daily quota.</span></span>
-                  <span class="pc-note" id="pcNote-paddleocr" data-i18n="pdf_card_paddleocr_slow">Usually slower than MinerU.</span>
-                </span>
+              <label class="mode-card">
+                <input type="radio" name="conversionMode" value="always" />
+                <div class="mode-content">
+                  <div class="mode-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m6 3 6-1 6 1 4 6-10 13L2 9l4-6Z"/><path d="m2 9h20M6 3l6 6 6-6M12 9v12"/></svg></div>
+                  <div class="mode-title" data-i18n="mode_mineru_title">PDF parsing</div>
+                  <div class="mode-description" data-i18n="mode_mineru_desc">
+                    Always parses the PDF with the provider below. Slower, but also works for papers without an HTML version.
+                  </div>
+                  <div class="mode-badge" data-i18n="mode_requires_token">Needs a key</div>
+                </div>
               </label>
-              <label class="provider-card" data-provider="mineru">
-                <input type="radio" name="pdfProvider" value="mineru" aria-describedby="pcDesc-mineru" />
-                <span class="pc-body">
-                  <span class="pc-head">MinerU <span class="pc-badge" data-i18n="pdf_badge_needs_key">Needs a key</span></span>
-                  <span class="pc-desc" id="pcDesc-mineru"><span data-i18n="pdf_card_mineru">Sends only the PDF link to mineru.net. Free accounts have a daily page limit.</span></span>
-                </span>
-              </label>
-            </fieldset>
-            <p class="form-hint privacy-links" id="pdfPrivacyLinks">
-              <span data-i18n="pdf_privacy_label">Provider privacy policies:</span>
-              <a id="privacyLinkPaddleocr" class="key-link" href="https://www.baidu.com/duty/yinsiquan.html" target="_blank" rel="noopener noreferrer"><span data-i18n="pdf_privacy_link_paddleocr">Baidu privacy policy (in Chinese)</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg><span class="sr-only" data-i18n="link_new_tab">(opens in a new tab)</span></a>
-              <a id="privacyLinkMineru" class="key-link" href="https://sso.openxlab.org.cn/protocol/privacy" target="_blank" rel="noopener noreferrer"><span data-i18n="pdf_privacy_link_mineru">MinerU privacy policy (OpenXLab, in Chinese)</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg><span class="sr-only" data-i18n="link_new_tab">(opens in a new tab)</span></a>
+            </div>
+          </section>
+
+          <section class="settings-section" aria-labelledby="advancedTitle">
+            <h2 id="advancedTitle" data-i18n="advanced_title">Options</h2>
+            <div class="it">
+              <div class="tx"><span class="lbl" id="uiLanguageLabel" data-i18n="lang_label">Language</span></div>
+              <fieldset class="segmented" id="uiLanguage" aria-labelledby="uiLanguageLabel">
+                <label><input type="radio" name="uiLanguage" value="zh" /><span>中文</span></label>
+                <label><input type="radio" name="uiLanguage" value="en" /><span>English</span></label>
+              </fieldset>
+            </div>
+            <div class="it">
+              <div class="tx"><label class="lbl" for="autoConvert" data-i18n="advanced_auto">Ask whether to export when a paper opens</label></div>
+              <span class="switch"><input type="checkbox" role="switch" id="autoConvert" /><span class="slider" aria-hidden="true"></span></span>
+            </div>
+            <div class="it">
+              <div class="tx"><label class="lbl" for="includeMetadata" data-i18n="advanced_metadata">Include metadata in Markdown (title, authors, ID, etc.)</label></div>
+              <span class="switch"><input type="checkbox" role="switch" id="includeMetadata" checked /><span class="slider" aria-hidden="true"></span></span>
+            </div>
+            <div class="it">
+              <div class="tx"><label class="lbl" for="showNotifications" data-i18n="advanced_notifications">Show desktop notifications</label></div>
+              <span class="switch"><input type="checkbox" role="switch" id="showNotifications" checked /><span class="slider" aria-hidden="true"></span></span>
+            </div>
+            <div class="it">
+              <div class="tx"><label class="lbl" for="showPdfFab" data-i18n="advanced_pdf_fab">Show a floating export button on PDF pages</label></div>
+              <span class="switch"><input type="checkbox" role="switch" id="showPdfFab" checked /><span class="slider" aria-hidden="true"></span></span>
+            </div>
+          </section>
+
+          <div class="actions-bar">
+            <button class="btn btn-secondary" type="button" id="resetBtn" data-i18n="btn_reset">Restore defaults</button>
+          </div>
+        </div>
+
+        <!-- Panel 2: PDF & Export Formatting -->
+        <div class="panel" data-panel="export">
+          <div class="panel-hd">
+            <h2 data-i18n="sec_export_title">PDF &amp; Export Formatting</h2>
+            <p class="panel-sub" data-i18n="sec_export_sub">Configure PDF parsing providers, filename templates, and YAML Front Matter.</p>
+          </div>
+
+          <section class="settings-section" id="pdfProviderSection" aria-labelledby="pdfProviderTitle">
+            <h2 id="pdfProviderTitle" data-i18n="pdf_title">PDF parsing</h2>
+            <p class="section-description" data-i18n="pdf_desc">
+              Converts the PDF itself, for papers without an HTML version. Needs a key from the provider. Your key stays on this device and goes only to that provider; PDFs are sent when you export, without asking again.
             </p>
-            <details class="troubleshoot" id="reinitDetails" hidden>
-              <summary data-i18n="pdf_troubleshoot">Troubleshooting</summary>
-              <p class="form-hint" data-i18n="pdf_reinit_hint">Use this if PDF parsing says the network rule isn’t ready. It reloads the extension; your tasks are kept and can be retried from the popup.</p>
-              <div class="reinit-row" id="reinitRow" hidden>
-                <button type="button" id="reinitBtn" class="btn btn-ghost" data-i18n="pdf_reinit_btn" hidden>Reinitialize network rule</button>
-              </div>
-            </details>
-          </div>
 
-          <div class="form-group">
-            <label for="providerKey" id="providerKeyLabel" data-i18n="pdf_key_label">{provider} API key</label>
-            <div class="input-group">
-              <div class="key-field">
-                <input
-                  type="password"
-                  id="providerKey"
-                  data-provider="paddleocr"
-                  autocomplete="off"
-                  spellcheck="false"
-                  data-i18n-placeholder="pdf_key_placeholder"
-                  placeholder="Paste your key"
-                  class="input-field"
-                  aria-describedby="keyHereHint tokenStatus getKeyHint"
-                />
-                <button type="button" id="toggleTokenBtn" class="btn-icon" data-i18n-title="token_toggle" data-i18n-aria="token_toggle" title="Show or hide key" aria-label="Show or hide key" aria-pressed="false">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
+            <div class="form-group">
+              <fieldset class="provider-group" id="pdfProviderGroup">
+                <legend id="pdfProviderLegend" data-i18n="pdf_provider_label">Provider</legend>
+                <label class="provider-card" data-provider="paddleocr">
+                  <input type="radio" name="pdfProvider" value="paddleocr" aria-describedby="pcDesc-paddleocr pcNote-paddleocr" />
+                  <span class="pc-body">
+                    <span class="pc-head">PaddleOCR <span class="pc-badge free" data-i18n="pdf_badge_default_free">Default · free quota</span> <span class="pc-badge" data-i18n="pdf_badge_needs_key">Needs a key</span></span>
+                    <span class="pc-desc" id="pcDesc-paddleocr"><span data-i18n="pdf_card_paddleocr">Uploads arXiv PDFs (up to 50 MB) to Baidu AI Studio; sends only the link for other PDFs. Free daily quota.</span></span>
+                    <span class="pc-note" id="pcNote-paddleocr" data-i18n="pdf_card_paddleocr_slow">Usually slower than MinerU.</span>
+                  </span>
+                </label>
+                <label class="provider-card" data-provider="mineru">
+                  <input type="radio" name="pdfProvider" value="mineru" aria-describedby="pcDesc-mineru" />
+                  <span class="pc-body">
+                    <span class="pc-head">MinerU <span class="pc-badge" data-i18n="pdf_badge_needs_key">Needs a key</span></span>
+                    <span class="pc-desc" id="pcDesc-mineru"><span data-i18n="pdf_card_mineru">Sends only the PDF link to mineru.net. Free accounts have a daily page limit.</span></span>
+                  </span>
+                </label>
+              </fieldset>
+              <p class="form-hint privacy-links" id="pdfPrivacyLinks">
+                <span data-i18n="pdf_privacy_label">Provider privacy policies:</span>
+                <a id="privacyLinkPaddleocr" class="key-link" href="https://www.baidu.com/duty/yinsiquan.html" target="_blank" rel="noopener noreferrer"><span data-i18n="pdf_privacy_link_paddleocr">Baidu privacy policy (in Chinese)</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg><span class="sr-only" data-i18n="link_new_tab">(opens in a new tab)</span></a>
+                <a id="privacyLinkMineru" class="key-link" href="https://sso.openxlab.org.cn/protocol/privacy" target="_blank" rel="noopener noreferrer"><span data-i18n="pdf_privacy_link_mineru">MinerU privacy policy (OpenXLab, in Chinese)</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg><span class="sr-only" data-i18n="link_new_tab">(opens in a new tab)</span></a>
+              </p>
+              <details class="troubleshoot" id="reinitDetails" hidden>
+                <summary data-i18n="pdf_troubleshoot">Troubleshooting</summary>
+                <p class="form-hint" data-i18n="pdf_reinit_hint">Use this if PDF parsing says the network rule isn’t ready. It reloads the extension; your tasks are kept and can be retried from the popup.</p>
+                <div class="reinit-row" id="reinitRow" hidden>
+                  <button type="button" id="reinitBtn" class="btn btn-ghost" data-i18n="pdf_reinit_btn" hidden>Reinitialize network rule</button>
+                </div>
+              </details>
+            </div>
+
+            <div class="form-group">
+              <label for="providerKey" id="providerKeyLabel" data-i18n="pdf_key_label">{provider} API key</label>
+              <div class="input-group">
+                <div class="key-field">
+                  <input
+                    type="password"
+                    id="providerKey"
+                    data-provider="paddleocr"
+                    autocomplete="off"
+                    spellcheck="false"
+                    data-i18n-placeholder="pdf_key_placeholder"
+                    placeholder="Paste your key"
+                    class="input-field"
+                    aria-describedby="keyHereHint tokenStatus getKeyHint"
+                  />
+                  <button type="button" id="toggleTokenBtn" class="btn-icon" data-i18n-title="token_toggle" data-i18n-aria="token_toggle" title="Show or hide key" aria-label="Show or hide key" aria-pressed="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </button>
+                </div>
+                <button type="button" id="testTokenBtn" class="btn btn-test">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M5 12l5 5L20 7" />
                   </svg>
+                  <span data-i18n="mineru_test_btn">Test key</span>
                 </button>
+                <div class="token-status" id="tokenStatus" role="status" aria-live="polite"></div>
               </div>
-              <button type="button" id="testTokenBtn" class="btn btn-test">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M5 12l5 5L20 7" />
-                </svg>
-                <span data-i18n="mineru_test_btn">Test key</span>
-              </button>
-              <div class="token-status" id="tokenStatus" role="status" aria-live="polite"></div>
+              <div class="form-hint" id="getKeyHint">
+                <a id="getKeyLink" class="key-link" href="https://aistudio.baidu.com/account/accessToken" target="_blank" rel="noopener noreferrer"><span id="getKeyText" data-i18n="pdf_get_key">Get a {provider} key</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg><span class="sr-only" data-i18n="link_new_tab">(opens in a new tab)</span></a>
+              </div>
+              <div class="form-hint key-here" id="keyHereHint" role="status" hidden></div>
             </div>
-            <div class="form-hint" id="getKeyHint">
-              <a id="getKeyLink" class="key-link" href="https://aistudio.baidu.com/account/accessToken" target="_blank" rel="noopener noreferrer"><span id="getKeyText" data-i18n="pdf_get_key">Get a {provider} key</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg><span class="sr-only" data-i18n="link_new_tab">(opens in a new tab)</span></a>
-            </div>
-            <div class="form-hint key-here" id="keyHereHint" role="status" hidden></div>
-          </div>
-        </section>
+          </section>
 
-        <!-- Options：开关行（同 zhihu-md / journal-md 设置页） -->
-        <section class="settings-section" aria-labelledby="advancedTitle">
-          <h2 id="advancedTitle" data-i18n="advanced_title">Options</h2>
-          <div class="it">
-            <div class="tx"><span class="lbl" id="uiLanguageLabel" data-i18n="lang_label">Language</span></div>
-            <fieldset class="segmented" id="uiLanguage" aria-labelledby="uiLanguageLabel">
-              <label><input type="radio" name="uiLanguage" value="zh" /><span>中文</span></label>
-              <label><input type="radio" name="uiLanguage" value="en" /><span>English</span></label>
-            </fieldset>
-          </div>
-          <div class="it">
-            <div class="tx"><label class="lbl" for="autoConvert" data-i18n="advanced_auto">Ask whether to export when a paper opens</label></div>
-            <span class="switch"><input type="checkbox" role="switch" id="autoConvert" /><span aria-hidden="true"></span></span>
-          </div>
-          <div class="it">
-            <div class="tx"><label class="lbl" for="includeMetadata" data-i18n="advanced_metadata">Include metadata in Markdown (title, authors, ID, etc.)</label></div>
-            <span class="switch"><input type="checkbox" role="switch" id="includeMetadata" checked /><span aria-hidden="true"></span></span>
-          </div>
-          <div class="it">
-            <div class="tx"><label class="lbl" for="showNotifications" data-i18n="advanced_notifications">Show desktop notifications</label></div>
-            <span class="switch"><input type="checkbox" role="switch" id="showNotifications" checked /><span aria-hidden="true"></span></span>
-          </div>
-          <div class="it">
-            <div class="tx"><label class="lbl" for="showPdfFab" data-i18n="advanced_pdf_fab">Show a floating export button on PDF pages</label></div>
-            <span class="switch"><input type="checkbox" role="switch" id="showPdfFab" checked /><span aria-hidden="true"></span></span>
-          </div>
-        </section>
+          <section class="settings-section grp-flush" aria-labelledby="exportFmtTitle">
+            <div class="grp-title" id="exportFmtTitle" data-i18n="export_fmt_title">Output Formatting</div>
 
-        <!-- About（A3-2：总转换次数等统计从 popup 移到这里） -->
-        <section class="settings-section" id="aboutSection" aria-labelledby="aboutTitle">
-          <h2 id="aboutTitle" data-i18n="about_title">About</h2>
-          <h3 data-i18n="stats_title">Usage</h3>
-
-          <div class="stats-grid">
-            <div class="stat-item">
-              <div class="stat-number" id="totalConversions">0</div>
-              <div class="stat-label" data-i18n="stats_total">
-                Exports
+            <div class="option-item option-item--stack">
+              <div class="option-row-top">
+                <div class="option-content">
+                  <label class="option-label" id="labelFilenameTemplate" for="filenameTemplate" data-i18n="export_tpl_label">Filename template</label>
+                  <div class="option-desc" id="descFilenameTemplate" data-i18n="export_tpl_desc">Leave blank for default Title (Year).md, or use {title}, {id}, {author}, {date}.</div>
+                </div>
+                <div class="field-col">
+                  <input type="text" id="filenameTemplate" name="filenameTemplate" placeholder="{title}" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelFilenameTemplate" aria-describedby="descFilenameTemplate noteFilenameTemplate" />
+                  <div class="field-note" id="noteFilenameTemplate" role="status" aria-live="polite"></div>
+                </div>
+              </div>
+              <div class="preset-row">
+                <button type="button" class="preset-chip" data-tpl="">Default</button>
+                <button type="button" class="preset-chip" data-tpl="{title}">{title}</button>
+                <button type="button" class="preset-chip" data-tpl="{id}-{title}">{id}-{title}</button>
+                <button type="button" class="preset-chip" data-tpl="{date}-{title}">{date}-{title}</button>
+                <button type="button" class="preset-chip" data-tpl="{author}-{id}-{title}">{author}-{id}-{title}</button>
+              </div>
+              <div class="live-preview">
+                <span class="preview-tag" data-i18n="export_preview_label">Preview</span>
+                <code id="filenamePreview">Attention Is All You Need (2017).md</code>
               </div>
             </div>
-            <div class="stat-item">
-              <div class="stat-number" id="ar5ivSuccess">0</div>
-              <div class="stat-label" data-i18n="stats_ar5iv">
-                From HTML
+
+            <div class="option-item option-item--stack">
+              <div class="option-row-top">
+                <div class="option-content">
+                  <div class="option-label" id="labelFrontMatterStyle" data-i18n="export_fm_label">Front Matter style</div>
+                  <div class="option-desc" id="descFrontMatterStyle" data-i18n="export_fm_desc">Standard keeps compact arXiv metadata; Obsidian adds tags, aliases, saved_at, and source: "arxiv".</div>
+                </div>
+                <div class="segmented" role="radiogroup" aria-labelledby="labelFrontMatterStyle">
+                  <label><input type="radio" name="frontMatterStyle" value="standard" checked /><span data-i18n="export_fm_standard">Standard</span></label>
+                  <label><input type="radio" name="frontMatterStyle" value="obsidian" /><span data-i18n="export_fm_obsidian">Obsidian</span></label>
+                </div>
               </div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-number" id="mineruSuccess">0</div>
-              <div class="stat-label" data-i18n="stats_mineru">
-                From PDF parsing
+
+              <div class="option-row-top option-sub-row">
+                <div class="option-content">
+                  <label class="option-label" id="labelCustomTags" for="customTags" data-i18n="export_tags_label">Custom tags</label>
+                  <div class="option-desc" id="descCustomTags" data-i18n="export_tags_desc">Optional comma-separated tags (e.g. ML, reading) written into YAML tags.</div>
+                </div>
+                <input type="text" id="customTags" name="customTags" data-i18n-placeholder="export_tags_placeholder" placeholder="ml, reading" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelCustomTags" aria-describedby="descCustomTags" />
               </div>
+
+              <pre class="code-preview"><code id="frontmatterPreview"></code></pre>
             </div>
-            <div class="stat-item">
-              <div class="stat-number" id="pdfFallback">0</div>
-              <div class="stat-label" data-i18n="stats_pdf">Saved as PDF</div>
-            </div>
+          </section>
+        </div>
+
+        <!-- Panel 3: Agent / MCP Bridge -->
+        <div class="panel" data-panel="mcp">
+          <div class="panel-hd">
+            <h2 data-i18n="sec_mcp_title">Agent / MCP Bridge</h2>
+            <p class="panel-sub" data-i18n="sec_mcp_sub">Let Claude Code, Cursor, or Claude Desktop read or save arXiv papers through your local extension.</p>
           </div>
 
-          <button
-            class="btn btn-secondary"
-            id="resetStatsBtn"
-            data-i18n="stats_reset"
-          >
-            Reset counts
-          </button>
-        </section>
+          <div class="mcp-status-banner" id="mcpStatusBanner" data-state="disabled">
+            <div class="mcp-status-left">
+              <span class="mcp-status-dot" aria-hidden="true"></span>
+              <div>
+                <b id="mcpStatusTitle" data-i18n="mcp_status_disabled">Local bridge disabled</b>
+                <span id="mcpStatusDesc" data-i18n="mcp_status_disabled_desc">Loopback 127.0.0.1 only · zero additional browser permissions</span>
+              </div>
+            </div>
+            <button id="mcpReconnectBtn" class="btn btn-secondary btn-xs" type="button" data-i18n="mcp_reconnect_btn">Reconnect</button>
+          </div>
 
-        <!-- Actions -->
-        <div class="actions-bar">
-          <button class="btn btn-secondary" id="resetBtn" data-i18n="btn_reset">
-            Restore defaults
-          </button>
-          <span class="autosave-note" id="saveStatus" role="status" aria-live="polite" aria-atomic="true"><span data-i18n="autosave_note">Changes save automatically</span></span>
-          <span class="sr-only" id="saveAlert" role="alert"></span>
+          <section class="settings-section grp-flush">
+            <div class="option-item">
+              <div class="option-content">
+                <label class="option-label" id="labelMcpEnabled" for="mcpEnabled" data-i18n="mcp_enable_label">Enable local MCP bridge</label>
+                <div class="option-desc" id="descMcpEnabled" data-i18n="mcp_enable_desc">Connects to ws://127.0.0.1 running mcp/bin.js to serve agent paper read/save requests.</div>
+              </div>
+              <span class="switch">
+                <input type="checkbox" role="switch" id="mcpEnabled" aria-labelledby="labelMcpEnabled" aria-describedby="descMcpEnabled" />
+                <span class="slider" aria-hidden="true"></span>
+              </span>
+            </div>
+
+            <div class="option-item option-item--field">
+              <div class="option-content">
+                <label class="option-label" id="labelMcpPort" for="mcpPort" data-i18n="mcp_port_label">Local bridge port</label>
+                <div class="option-desc" id="descMcpPort" data-i18n="mcp_port_desc">Bound strictly to 127.0.0.1 (1024–65535, default 17390).</div>
+              </div>
+              <div class="field-col">
+                <input type="number" id="mcpPort" name="mcpPort" min="1024" max="65535" value="17390" inputmode="numeric" autocomplete="off" class="field number-input" aria-labelledby="labelMcpPort" aria-describedby="descMcpPort" />
+                <div class="field-note" id="noteMcpPort" role="status" aria-live="polite"></div>
+              </div>
+            </div>
+
+            <div class="option-item option-item--stack">
+              <div class="option-row-top">
+                <div class="option-content">
+                  <label class="option-label" id="labelMcpToken" for="mcpToken" data-i18n="mcp_token_label">Pairing Token</label>
+                  <div class="option-desc" id="descMcpToken" data-i18n="mcp_token_desc">Local auth secret shared with ARXIV_MD_TOKEN in your MCP client config (never synced).</div>
+                </div>
+                <div class="token-actions">
+                  <input type="text" id="mcpToken" name="mcpToken" readonly class="field text-input token-input" aria-labelledby="labelMcpToken" aria-describedby="descMcpToken" />
+                  <button id="mcpCopyToken" class="btn btn-secondary btn-xs" type="button" data-i18n="mcp_copy_btn">Copy</button>
+                  <button id="mcpRegenToken" class="btn btn-ghost btn-xs" type="button" data-i18n="mcp_regen_btn">Regenerate</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-section code-card">
+            <div class="code-card-hd">
+              <div>
+                <b data-i18n="mcp_config_title">MCP Client Config (Claude Code / Cursor / Claude Desktop)</b>
+                <span class="code-card-sub" data-i18n="mcp_config_sub">Replace the path in args with the absolute path to arxiv-md/mcp/bin.js on your machine.</span>
+              </div>
+              <button id="mcpCopyConfig" class="btn btn-primary btn-xs" type="button" data-i18n="mcp_copy_config_btn">Copy config</button>
+            </div>
+            <pre class="code-preview"><code id="mcpConfigJson"></code></pre>
+          </section>
+        </div>
+
+        <!-- Panel 4: About & Series -->
+        <div class="panel" data-panel="about">
+          <div class="panel-hd">
+            <h2 data-i18n="sec_about_title">About &amp; Series</h2>
+            <p class="panel-sub" data-i18n="sec_about_sub">Usage statistics, privacy commitment, and sibling "to Markdown" extensions.</p>
+          </div>
+
+          <section class="settings-section" id="aboutSection" aria-labelledby="aboutTitle">
+            <h2 id="aboutTitle" data-i18n="about_title">About</h2>
+            <h3 data-i18n="stats_title">Usage</h3>
+
+            <div class="stats-grid">
+              <div class="stat-item">
+                <div class="stat-number" id="totalConversions">0</div>
+                <div class="stat-label" data-i18n="stats_total">Exports</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-number" id="ar5ivSuccess">0</div>
+                <div class="stat-label" data-i18n="stats_ar5iv">From HTML</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-number" id="mineruSuccess">0</div>
+                <div class="stat-label" data-i18n="stats_mineru">From PDF parsing</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-number" id="pdfFallback">0</div>
+                <div class="stat-label" data-i18n="stats_pdf">Saved as PDF</div>
+              </div>
+            </div>
+
+            <button class="btn btn-secondary" type="button" id="resetStatsBtn" data-i18n="stats_reset">Reset counts</button>
+          </section>
+
+          <footer class="settings-section about-card sp-ft footer">
+            <nav class="sp-links footer-links" data-i18n-aria="footer_links" aria-label="Links">
+              <a href="https://github.com/Tendo33/arxiv-md" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://github.com/Tendo33/arxiv-md/issues" target="_blank" rel="noopener noreferrer" data-i18n="footer_report_issue">Report an issue</a>
+              <a href="https://github.com/Tendo33/arxiv-md/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_privacy">Privacy</a>
+              <a href="https://github.com/Tendo33/arxiv-md/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_changelog">Changelog</a>
+            </nav>
+            <div class="series">
+              <span data-i18n="footer_series">Also in the series</span>
+              <a data-p="zhihu" href="https://chromewebstore.google.com/detail/zhihu-md/heeilejdelmogpbnbbhdokgfabmhkenh" target="_blank" rel="noopener noreferrer">Zhihu to Markdown</a>
+              <a data-p="journal" href="https://github.com/Tendo33/journal-md" target="_blank" rel="noopener noreferrer">Journal to Markdown</a>
+            </div>
+            <p class="footer-copyright copyright">© <span id="copyrightYears">2025–2026</span> SimonSun</p>
+          </footer>
         </div>
       </main>
-
-      <!-- 页脚（series.css）：链接行 → 同系列 → 版权 -->
-      <footer class="sp-ft footer">
-        <nav class="sp-links footer-links" data-i18n-aria="footer_links" aria-label="Links">
-          <a href="https://github.com/Tendo33/arxiv-md" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://github.com/Tendo33/arxiv-md/issues" target="_blank" rel="noopener noreferrer" data-i18n="footer_report_issue">Report an issue</a>
-          <a href="https://github.com/Tendo33/arxiv-md/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_privacy">Privacy</a>
-          <a href="https://github.com/Tendo33/arxiv-md/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_changelog">Changelog</a>
-        </nav>
-        <div class="series">
-          <span data-i18n="footer_series">Also in the series</span>
-          <a data-p="zhihu" href="https://chromewebstore.google.com/detail/zhihu-md/heeilejdelmogpbnbbhdokgfabmhkenh" target="_blank" rel="noopener noreferrer">Zhihu to Markdown</a>
-          <a data-p="journal" href="https://github.com/Tendo33/journal-md" target="_blank" rel="noopener noreferrer">Journal to Markdown</a>
-        </div>
-        <p class="footer-copyright">© <span id="copyrightYears">2025–2026</span> SimonSun</p>
-      </footer>
     </div>
 
-
-    <!-- 确认对话框（恢复默认 / 重置统计）：与弹窗同一套 showConfirm，不再用原生 confirm() -->
+    <!-- 确认对话框（恢复默认 / 重置统计） -->
     <div class="confirm-overlay" id="confirmOverlay" hidden inert>
       <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmMessage" tabindex="-1">
         <h2 class="confirm-title" id="confirmTitle" hidden></h2>

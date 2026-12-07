@@ -3,11 +3,11 @@ import { h, svg, setChildren } from '@utils/dom';
 const CSS = `
 :host{all:initial}
 .fab{position:fixed;right:24px;bottom:24px;z-index:2147483646;width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;
-  background:var(--brand);color:var(--brand-on);box-shadow:0 0 0 2px #fff,0 4px 12px rgb(0 0 0/.45);cursor:pointer;font:700 14px/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans",sans-serif;letter-spacing:0;
-  --brand:#b31b1b;--brand-on:#fff;--success:#0f7a3d;--danger:#b42318;transition:transform .15s ease}
+  background:var(--brand);color:var(--brand-on);box-shadow:0 0 0 2px #fff,inset 0 1px 0 rgba(255,255,255,.22),0 8px 20px -4px rgba(15,23,42,.48);cursor:pointer;font:700 14px/1 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:-0.01em;
+  --brand:#b31b1b;--brand-hover:#961616;--brand-on:#ffffff;--success:#0d7a3e;--danger:#b91c1c;transition:transform 150ms cubic-bezier(.2,0,0,1),background-color 120ms cubic-bezier(.2,0,0,1),box-shadow 150ms cubic-bezier(.2,0,0,1)}
 /* 设计验收 R3：PDF 查看器槽位固定 #282828、纸面白，不随系统深浅色；统一浅色方案 + 2px 白环 */
-.fab:hover{transform:translateY(-2px)}
-.fab:focus-visible{outline:3px solid #8ab4f8;outline-offset:3px}
+.fab:hover{transform:translateY(-2px);background:var(--brand-hover);box-shadow:0 0 0 2px #fff,inset 0 1px 0 rgba(255,255,255,.22),0 12px 24px -6px rgba(15,23,42,.56)}
+.fab:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
 .fab .ring{position:absolute;inset:-4px;border-radius:50%;border:3px solid transparent;pointer-events:none}
 .fab.run .ring{border-color:var(--brand) transparent transparent transparent;animation:spin 1s linear infinite}
 .fab.ok{background:var(--success)}

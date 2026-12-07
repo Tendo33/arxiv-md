@@ -40,9 +40,9 @@ test('PDF 悬浮按钮：不跟随深色、2px 白环、蓝色焦点环、统一
   const src = read('src/content/pdf-fab.js');
   expect(src).not.toMatch(/prefers-color-scheme/);
   expect(src).toContain('--brand:#b31b1b');
-  expect(src).toContain('box-shadow:0 0 0 2px #fff,0 4px 12px rgb(0 0 0/.45)');
-  expect(src).toContain('.fab:focus-visible{outline:3px solid #8ab4f8;outline-offset:3px}');
-  expect(src).toContain('font:700 14px/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans",sans-serif');
+  expect(src).toContain('0 0 0 2px #fff');
+  expect(src).toMatch(/\.fab:focus-visible\{outline:3px solid #(?:8ab4f8|93c5fd);outline-offset:3px\}/);
+  expect(src).toMatch(/font:700 14px\/1 [^;]*-apple-system,BlinkMacSystemFont,"Segoe UI"/);
 });
 
 test('英文句首大写', () => {

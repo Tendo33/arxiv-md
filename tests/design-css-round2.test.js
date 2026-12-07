@@ -18,11 +18,10 @@ describe('Round 2 设计验收建议（S 级）', () => {
   const settings = read('src/ui/settings/settings.css');
   const popup = read('src/ui/popup/popup.css');
   const { translations } = require('../src/config/locales');
-  test('设置页：h1 20/600，.btn 8/16 + min-height 36，.btn-icon 1px，toast 用 token 且淡入淡出', () => {
-    // 页头 h1 20/600 由系列外壳 series.css 提供
-    expect(fs.readFileSync(path.join(__dirname, '../src/ui/shared/series.css'), 'utf8')).toMatch(/\.sp-ttl h1\{font:600 var\(--fs-xl\)/);
-    expect(rule(settings, '.btn')).toMatch(/padding: 8px 16px/);
-    expect(rule(settings, '.btn')).toMatch(/min-height: 36px/);
+  test('设置页：面板标题 20/600，.btn min-height 36，.btn-icon 1px，无浮层 toast', () => {
+    const uiv3 = read('src/ui/shared/ui-v3.css');
+    expect(settings).toMatch(/\.panel-hd h2\s*\{[^}]*font:\s*600 var\(--fs-xl\)/);
+    expect(rule(uiv3, '.btn')).toMatch(/min-height:\s*36px/);
     expect(rule(settings, '.btn-icon')).toMatch(/border: 1px solid/);
     expect(rule(settings, '.btn-test:hover')).not.toMatch(/rgba\(5, 150, 105/);
     // design-abs-buttons-2026-10-29 B7：浮层 toast 已删除，保存提示在 .autosave-note（见 settings-save-status-b7.test.js）

@@ -1,4 +1,4 @@
-import { resolvePaperAssetUrl } from './paper-assets';
+import { resolvePaperAssetUrl } from './paper-assets.js';
 
 export function addAr5ivTurndownRules(turndownService, options = {}) {
   const assetPageUrl = options.assetPageUrl;

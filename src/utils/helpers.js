@@ -1,5 +1,6 @@
 import { toDownloadUrl } from '@pdf-core/output/save';
 import { REGEX, STORAGE_KEYS } from '@config/constants';
+import { renderFilename } from '@core/export-options';
 import { getSharedBlobDownloader } from '../background/blob-download';
 
 export function extractArxivId(text) {
@@ -21,7 +22,10 @@ export function sanitizeFilename(filename) {
     .substring(0, 200); // 限制长度
 }
 
-export function generateFilename(metadata, extension = 'md') {
+export function generateFilename(metadata, extension = 'md', options = null) {
+  if (options && typeof options.filenameTemplate === 'string' && options.filenameTemplate.trim()) {
+    return renderFilename(options.filenameTemplate, metadata, extension);
+  }
   const { title, year, arxivId } = metadata;
   let filename = '';
 

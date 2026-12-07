@@ -77,10 +77,10 @@ async function init() {
       // popup（C-2）带 mode：markdown | mineru | pdf，并要求回传结果；快捷键不带参数
       if (message.reply) {
         onNextOutcome(sendResponse);
-        handleConversionTrigger(message.mode || 'markdown');
+        handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null);
         return true;
       }
-      handleConversionTrigger(message.mode || 'markdown');
+      handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null);
       break;
 
     case 'PDF_DOWNLOAD_SETTLED':
@@ -136,7 +136,7 @@ async function initLanguage() {
   setProgressText(t);
 }
 
-async function handleConversionTrigger(type = 'markdown') {
+async function handleConversionTrigger(type = 'markdown', exportOptions = null) {
   logger.info(`${type} conversion triggered`);
 
   try {
@@ -181,6 +181,7 @@ async function handleConversionTrigger(type = 'markdown') {
       : await fetchMetadataFromAbsPage();
     if (type === 'mineru') metadata.forceMineru = true;
     if (type === 'copy') metadata.copyOnly = true;
+    if (exportOptions && typeof exportOptions === 'object') metadata.exportOptions = exportOptions;
 
     logger.debug('Extracted metadata:', metadata);
 

@@ -264,6 +264,40 @@ class StorageManager {
   async setLanguage(lang) {
     await this.set(STORAGE_KEYS.LANGUAGE, lang);
   }
+
+  async getFilenameTemplate() {
+    return this.get(STORAGE_KEYS.FILENAME_TEMPLATE, '');
+  }
+
+  async setFilenameTemplate(template) {
+    await this.set(STORAGE_KEYS.FILENAME_TEMPLATE, String(template ?? '').trim());
+  }
+
+  async getFrontMatterStyle() {
+    const v = await this.get(STORAGE_KEYS.FRONT_MATTER_STYLE, 'standard');
+    return v === 'obsidian' ? 'obsidian' : 'standard';
+  }
+
+  async setFrontMatterStyle(style) {
+    await this.set(STORAGE_KEYS.FRONT_MATTER_STYLE, style === 'obsidian' ? 'obsidian' : 'standard');
+  }
+
+  async getCustomTags() {
+    return this.get(STORAGE_KEYS.CUSTOM_TAGS, '');
+  }
+
+  async setCustomTags(tags) {
+    await this.set(STORAGE_KEYS.CUSTOM_TAGS, String(tags ?? '').trim());
+  }
+
+  async getExportOptions() {
+    const [filenameTemplate, frontMatterStyle, customTags] = await Promise.all([
+      this.getFilenameTemplate(),
+      this.getFrontMatterStyle(),
+      this.getCustomTags(),
+    ]);
+    return { filenameTemplate, frontMatterStyle, customTags };
+  }
 }
 
 // AB8-04：纯函数放在 browser-language.js，背景页/右键菜单可以不实例化 StorageManager 直接用
