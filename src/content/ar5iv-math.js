@@ -1,5 +1,11 @@
 import logger from '../utils/logger.js';
 
+const MATHML_CLEANUP_SELECTOR = 'semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation,apply,csymbol,ci,cn';
+const MATHML_ARTIFACT_SELECTOR = 'math,semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation';
+const FONT_SIZE_RE = /\\(?:footnotesize|scriptsize|tiny|small|normalsize|large|Large|LARGE|huge|Huge|bigskip|medskip|smallskip)(?:\s+|(?=\\)|(?=[^a-zA-Z]))/g;
+const FONT_CMD_RE = /\\(?:bm|boldsymbol|mathbf|mathbb|mathcal|mathrm|mathit|mathsf|mathtt|mathfrak|boxed)\s*\{([^{}]*)\}/;
+const FONT_CMD_GLOBAL_RE = /\\(?:bm|boldsymbol|mathbf|mathbb|mathcal|mathrm|mathit|mathsf|mathtt|mathfrak|boxed)\s*\{([^{}]*)\}/g;
+
 export function isBlockFormula(mathEl, latex) {
   // 1. 显式 display="block" 属性
   const displayAttr = mathEl.getAttribute('display');
@@ -106,61 +112,26 @@ export function preprocessMathElements(doc) {
     }
   });
 
-  // 清理残留的 MathML 标签
-  const mathMLTags = [
-    'semantics',
-    'mrow',
-    'mi',
-    'mo',
-    'mn',
-    'msub',
-    'msup',
-    'mfrac',
-    'msqrt',
-    'mtext',
-    'annotation-xml',
-    'annotation',
-    'apply',
-    'csymbol',
-    'ci',
-    'cn',
-  ];
-  mathMLTags.forEach((tag) =>
-    doc.querySelectorAll(tag).forEach((el) => el.remove()),
-  );
+  // 清理残留的 MathML 标签（单次组合选择器扫描替代 16 次全树遍历）
+  doc.querySelectorAll(MATHML_CLEANUP_SELECTOR).forEach((el) => {
+    if (el.parentNode) el.remove();
+  });
 
   logger.debug(`Extracted ${mathCounter} math formulas`);
   return { doc, mathMap };
 }
 /**
- * 移除所有 MathML 相关元素
+ * 移除所有 MathML 相关元素（文档顺序单次扫描，跳过已脱离节点的子树）
  */
 export function removeMathMLArtifacts(doc) {
-  const mathMLSelectors = [
-    'math',
-    'semantics',
-    'mrow',
-    'mi',
-    'mo',
-    'mn',
-    'msub',
-    'msup',
-    'mfrac',
-    'msqrt',
-    'mtext',
-    'annotation-xml',
-    'annotation',
-  ];
-
-  mathMLSelectors.forEach((selector) => {
-    doc.querySelectorAll(selector).forEach((el) => {
-      if (el.textContent && !el.querySelector('annotation')) {
-        const text = el.textContent.trim();
-        text ? el.replaceWith(doc.createTextNode(text)) : el.remove();
-      } else {
-        el.remove();
-      }
-    });
+  doc.querySelectorAll(MATHML_ARTIFACT_SELECTOR).forEach((el) => {
+    if (!el.parentNode) return;
+    if (el.textContent && !el.querySelector('annotation')) {
+      const text = el.textContent.trim();
+      text ? el.replaceWith(doc.createTextNode(text)) : el.remove();
+    } else {
+      el.remove();
+    }
   });
 }
 
@@ -190,31 +161,8 @@ export function cleanLatexFormula(latex) {
   result = result.replace(/\\pgfsetcolor\s*\{[^}]*\}/g, '');
   result = result.replace(/\\pgfsetfillcolor\s*\{[^}]*\}/g, '');
 
-  // 5. 移除字体大小命令
-  const fontSizeCommands = [
-    '\\footnotesize',
-    '\\scriptsize',
-    '\\tiny',
-    '\\small',
-    '\\normalsize',
-    '\\large',
-    '\\Large',
-    '\\LARGE',
-    '\\huge',
-    '\\Huge',
-    '\\bigskip',
-    '\\medskip',
-    '\\smallskip',
-  ];
-  fontSizeCommands.forEach((cmd) => {
-    result = result.replace(
-      new RegExp(
-        cmd.replace(/\\/g, '\\\\') + '(?:\\s+|(?=\\\\)|(?=[^a-zA-Z]))',
-        'g',
-      ),
-      '',
-    );
-  });
+  // 5. 移除字体大小命令（模块级预编译单正则，避免逐公式编译 14 个 RegExp）
+  result = result.replace(FONT_SIZE_RE, '');
 
   // 6. 移除其他不常见的格式命令
   result = result.replace(/\\mbox\s*\{([^}]*)\}/g, '$1'); // \mbox{text} -> text
@@ -325,9 +273,8 @@ function cleanTextGroupContent(inner) {
   if (inner.includes('$')) return inner;
   let out = inner;
   // 字体/数学字体命令可以嵌套，循环剥到不再变化为止（\bm{\bm{x}}）
-  const fontCmd = /\\(?:bm|boldsymbol|mathbf|mathbb|mathcal|mathrm|mathit|mathsf|mathtt|mathfrak|boxed)\s*\{([^{}]*)\}/;
-  for (let guard = 0; guard < 8 && fontCmd.test(out); guard += 1) {
-    out = out.replace(new RegExp(fontCmd.source, 'g'), '$1');
+  for (let guard = 0; guard < 8 && FONT_CMD_RE.test(out); guard += 1) {
+    out = out.replace(FONT_CMD_GLOBAL_RE, '$1');
   }
   return out.replace(/\\([a-zA-Z]+)(?![a-zA-Z])\s*/g, (m, name) => {
     if (TEXT_SYMBOLS[name]) return TEXT_SYMBOLS[name];

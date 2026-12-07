@@ -8,7 +8,7 @@ import { convertAr5ivDocument } from '../src/content/markdown-convert.js';
 import { buildFrontMatter, renderFilename } from '../src/core/export-options.js';
 import { extractPaperIdFromInput } from '../src/background/mcp-bridge.js';
 
-const CHROME_SELECTORS = [
+const CHROME_SELECTOR = [
   '.ltx_page_header',
   '.ltx_page_footer',
   '.ltx_page_logo',
@@ -22,7 +22,7 @@ const CHROME_SELECTORS = [
   '.ltx_role_navigation',
   '[role="navigation"]',
   '.ltx_page_navbar',
-];
+].join(',');
 
 /**
  * Convert raw arXiv / ar5iv HTML to clean Markdown offline.
@@ -90,12 +90,21 @@ export function convertArxivHtml({
     || document.querySelector('main')
     || document.body;
 
-  for (const sel of CHROME_SELECTORS) {
-    mainContent.querySelectorAll(sel).forEach((el) => el.remove());
-  }
+  mainContent.querySelectorAll(CHROME_SELECTOR).forEach((el) => {
+    if (el.parentNode) el.remove();
+  });
 
-  const workDoc = parseHTML(`<!doctype html><html><body>${mainContent.innerHTML}</body></html>`).document;
-  const bodyMarkdown = convertAr5ivDocument(workDoc, {
+  // Move mainContent children into document.body via DocumentFragment: avoids second parseHTML()
+  // while preserving exact parent scoping (e.g. lone <math> not gaining an extra wrapper DIV)
+  if (mainContent !== document.body) {
+    const frag = document.createDocumentFragment();
+    while (mainContent.firstChild) {
+      frag.appendChild(mainContent.firstChild);
+    }
+    document.body.textContent = '';
+    document.body.appendChild(frag);
+  }
+  const bodyMarkdown = convertAr5ivDocument(document, {
     assetPageUrl: url || undefined,
   });
 

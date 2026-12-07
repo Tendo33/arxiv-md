@@ -1,3 +1,14 @@
+const NON_TABLE_TAGS = [
+  'span', 'div', 'p', 'a', 'b', 'i', 'u', 's', 'em', 'strong',
+  'font', 'br', 'hr', 'img', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code',
+  'section', 'article', 'nav', 'aside', 'header', 'footer', 'main',
+  'figure', 'figcaption', 'sup', 'sub', 'mark', 'small', 'big',
+  'center', 'cite', 'q', 'abbr', 'address', 'time', 'label', 'input',
+  'button', 'select', 'option', 'textarea', 'form', 'fieldset', 'legend',
+];
+const NON_TABLE_TAG_RE = new RegExp(`<\\/?(?:${NON_TABLE_TAGS.join('|')})(?=[\\s/>])[^>]*>`, 'gi');
+
 export function postProcessMarkdown(markdown) {
   let result = markdown;
 
@@ -74,30 +85,15 @@ export function postProcessMarkdown(markdown) {
     (_, content) => `\n\n$$\n${content.trim()}\n$$\n\n`,
   );
 
-  // 拆分公式后可能留下只含空格的孤行（"$$a$$ $$b$$" 中间那个空格），清掉。
-  // 代码块内部不动：那里面的空行是内容。
-  result = replaceOutsideProtected(result, (text) => text.replace(/^[ \t]+$/gm, ''));
-
-  // 正文里 Turndown 转义的连字符：$d$\-dimensional / | \-0.60 | 应显示为 "-"。
-  // 行首的 "\-"（列表项转义）必须保留，所以只处理前面不是换行的情况。
+  // 合并非保护区域扫描（空行去空格 + 连字符还原），减少一次完整扫描
   result = replaceOutsideProtected(result, (text) =>
-    text.replace(/(?<![\\\n])\\-/g, '-'));
+    text
+      .replace(/^[ \t]+$/gm, '')
+      .replace(/(?<![\\\n])\\-/g, '-'));
 
-  // 清理多余空行和非表格 HTML 标签残留
-  // 只移除常见的非表格 HTML 标签，保留表格相关标签
-  // 使用明确的标签名称列表避免误删 LaTeX 中的 < 符号
+  // 清理多余空行后，再执行非表格 HTML 标签残留清理（预编译静态正则）
   result = result.replace(/\n{4,}/g, '\n\n\n');
-  const nonTableTags = ['span', 'div', 'p', 'a', 'b', 'i', 'u', 's', 'em', 'strong',
-    'font', 'br', 'hr', 'img', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
-    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code',
-    'section', 'article', 'nav', 'aside', 'header', 'footer', 'main',
-    'figure', 'figcaption', 'sup', 'sub', 'mark', 'small', 'big',
-    'center', 'cite', 'q', 'abbr', 'address', 'time', 'label', 'input',
-    'button', 'select', 'option', 'textarea', 'form', 'fieldset', 'legend'];
-  // AB6-01：标签名后必须是空白、/ 或 >，`<EMAIL>`/`<PASSWORD>`/`<P|N>`/`<String>` 不再被当成 em/p/s 吃掉；
-  // 代码块、行内代码、公式整体跳过，原样保留。
-  const tagPattern = new RegExp(`<\\/?(?:${nonTableTags.join('|')})(?=[\\s/>])[^>]*>`, 'gi');
-  result = replaceOutsideProtected(result, (text) => text.replace(tagPattern, ''));
+  result = replaceOutsideProtected(result, (text) => text.replace(NON_TABLE_TAG_RE, ''));
 
   return result;
 }

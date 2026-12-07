@@ -504,8 +504,9 @@ function showToast(message) {
   toast.setAttribute('aria-live', 'polite');
   toast.setAttribute('aria-atomic', 'true');
   document.body.appendChild(toast);
-  setTimeout(() => toast.classList.add('show'), 10);
-  setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 2000);
+  void toast.offsetWidth;
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 180); }, 2000);
 }
 
 // 设计裁定 R-2：宽度变化后标题位置会变（≤340 换行），重新对齐备注

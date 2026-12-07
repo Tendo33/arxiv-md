@@ -41,11 +41,17 @@ export const PAGE_BUTTON_STYLES = `
       font-weight: 600;
       color: var(--amd-text);
       background: var(--amd-surface);
-      transition: background-color 120ms cubic-bezier(.2,0,0,1), border-color 120ms cubic-bezier(.2,0,0,1);
+      transition: background-color 130ms cubic-bezier(0.22, 1, 0.36, 1), border-color 130ms cubic-bezier(0.22, 1, 0.36, 1), transform 210ms cubic-bezier(0.34, 1.45, 0.64, 1);
       position: relative;
       overflow: hidden;
       text-decoration: none !important;
       line-height: normal;
+    }
+
+    .arxiv-md-btn:not(:disabled):active {
+      transform: scale(0.975);
+      transition-duration: 75ms;
+      transition-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
     }
 
     .arxiv-md-btn:focus-visible,
@@ -94,7 +100,7 @@ export const PAGE_BUTTON_STYLES = `
       to { transform: rotate(360deg); }
     }
     .animate-spin {
-      animation: spin 1s linear infinite;
+      animation: spin 750ms linear infinite;
       margin-right: 6px;
     }
 

@@ -333,6 +333,7 @@ async function loadSettings() {
       if (themeRadio) themeRadio.checked = true;
     }
 
+    syncSegmentedIndicators();
     logger.info('Settings loaded');
   } catch (error) {
     logger.error('Failed to load settings:', error);
@@ -357,6 +358,7 @@ function bindEvents() {
   document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => r.addEventListener('change', () => {
     if (!r.checked || r.value === currentLang) return;
     updateLanguage(r.value);
+    syncSegmentedIndicators();
     Promise.resolve(storage.setLanguage(r.value)).catch((error) => logger.error('Failed to save language:', error));
     pdfSection.render();
   }));
@@ -433,7 +435,9 @@ function bindEvents() {
     try {
       await navigator.clipboard.writeText(val);
       showSaveStatus(translations[currentLang].toast_copied, 'success');
-    } catch { /* ignore */ }
+    } catch {
+      showSaveStatus(translations[currentLang].popup_copy_failed || 'Could not copy', 'error');
+    }
   });
   document.getElementById('mcpCopyConfig')?.addEventListener('click', async () => {
     const text = document.getElementById('mcpConfigJson')?.textContent || '';
@@ -441,7 +445,9 @@ function bindEvents() {
     try {
       await navigator.clipboard.writeText(text);
       showSaveStatus(translations[currentLang].toast_copied, 'success');
-    } catch { /* ignore */ }
+    } catch {
+      showSaveStatus(translations[currentLang].popup_copy_failed || 'Could not copy', 'error');
+    }
   });
   document.getElementById('mcpReconnectBtn')?.addEventListener('click', () => {
     if (!chrome.runtime?.sendMessage) return;
@@ -459,6 +465,32 @@ function bindEvents() {
     if (hint && e.target.value.trim()) { hint.hidden = true; hint.textContent = ''; }
     if (hasTestedResult(document)) clearTokenStatus(document);
   });
+  initSegmentedIndicators();
+}
+
+function syncSegmentedIndicators() {
+  document.querySelectorAll('.segmented').forEach((group) => {
+    const checked = group.querySelector('input:checked');
+    const label = checked?.closest('label');
+    if (!label || !label.offsetWidth) return;
+    group.style.setProperty('--seg-x', `${label.offsetLeft}px`);
+    group.style.setProperty('--seg-w', `${label.offsetWidth}px`);
+    group.classList.add('has-indicator');
+  });
+}
+
+function initSegmentedIndicators() {
+  const groups = document.querySelectorAll('.segmented');
+  if (!groups.length) return;
+  groups.forEach((group) => {
+    group.addEventListener('change', syncSegmentedIndicators);
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(syncSegmentedIndicators).observe(group);
+    }
+  });
+  syncSegmentedIndicators();
+  document.fonts?.ready?.then(syncSegmentedIndicators).catch?.(() => {});
+  setTimeout(syncSegmentedIndicators, 0);
 }
 
 async function resetSettings() {
@@ -495,6 +527,7 @@ async function resetSettings() {
     if (tagsEl) tagsEl.value = '';
     await storage.setCustomTags('');
     updateLivePreviews();
+    syncSegmentedIndicators();
 
     showSaveStatus(t.toast_reset, 'success');
   } catch (error) {
