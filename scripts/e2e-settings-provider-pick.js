@@ -46,6 +46,7 @@ function loadPlaywright() {
             }
           });
           await p.goto(`chrome-extension://${id}/settings.html`);
+          await p.click('#tab-export');
           await p.waitForSelector(`.provider-card[data-provider="${prov}"]`, { timeout: 10000 });
           await p.waitForTimeout(300);
           await p.click(`.provider-card[data-provider="${prov}"]`, { timeout: 5000 });
