@@ -38,7 +38,8 @@ describe('R4-01 pdf-parse-core 包结构', () => {
   });
 
   test('eslint no-restricted-imports 会拦住反向 import', async () => {
-    const eslint = new ESLint({ cwd: ROOT });
+    const config = require(path.join(ROOT, 'eslint.config.js'));
+    const eslint = new ESLint({ cwd: ROOT, overrideConfigFile: true, overrideConfig: config });
     const file = path.join(CORE, 'src/__probe__.js');
     for (const spec of ['@core/converter', '@ui/popup/popup', '@utils/storage', '../../../src/core/task-manager']) {
       const [res] = await eslint.lintText(`import x from '${spec}';\nexport default x;\n`, { filePath: file });

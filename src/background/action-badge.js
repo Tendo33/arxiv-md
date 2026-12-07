@@ -117,7 +117,7 @@ export function createActionBadge(actionApi, timers = defaultTimers, { onError =
      */
     async sweep(tabsApi) {
       if (!actionApi || !tabsApi || typeof tabsApi.query !== 'function') return 0;
-      let tabs = [];
+      let tabs;
       try { tabs = (await tabsApi.query({})) || []; } catch (_) { return 0; }
       for (const t of tabs) if (t && t.id != null && !shortcutTabs.has(t.id)) clear(t.id);
       return tabs.length;

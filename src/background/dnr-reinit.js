@@ -18,7 +18,7 @@ export function scheduleReloadWhenIdle(opts = {}, c = globalThis.chrome, { inter
   if (timer) return true;
   const tick = async () => {
     timer = null;
-    let open = [];
+    let open;
     try { open = c.runtime.getContexts ? await c.runtime.getContexts({ contextTypes: PAGE_CONTEXTS }) : []; } catch { open = []; }
     const busy = hooks.some((h) => typeof h.isIdle === 'function' && !h.isIdle());
     if ((open && open.length) || busy) { timer = setTimeout(tick, intervalMs); return; }

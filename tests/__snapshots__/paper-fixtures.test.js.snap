@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`arXiv HTML 夹具转换 2305.18290.html Markdown 快照 1`] = `
 "# Direct Preference Optimization: Your Language Model is Secretly a Reward Model

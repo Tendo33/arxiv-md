@@ -289,7 +289,7 @@ export function createMcpBridge({
       }
 
       let createdTabId = null;
-      let targetTabId = null;
+      let targetTabId;
       try {
         const existingTabs = typeof tabs.query === 'function'
           ? await tabs.query({ url: `https://arxiv.org/*/${arxivId}*` })
