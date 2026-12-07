@@ -12,7 +12,7 @@ import { convertArxivHtml } from './html-converter.js';
 export const MCP_SPEC_VERSION = '2024-11-05';
 export const SERVER_INFO = Object.freeze({
   name: 'arxiv-md-mcp',
-  version: '1.5.0',
+  version: '1.5.1',
 });
 
 export const MCP_TOOLS = [

@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-07
+
+### 维护与安全
+
+- 升级开发依赖 `eslint` 至 `10.x`（迁移为 flat config `eslint.config.js`）与 `jest` / `babel-jest` 至 `30.x`，并将传递依赖 `glob` 统一至 `14.0.8`、`minimatch` 覆写至 `11.0.10`，彻底消除 Dependabot `#73`（`glob <= 14.0.5`）告警，`npm audit` 归零。
+- 清理 ESLint 10 `no-useless-assignment` 检出的 4 处冗余初始赋值。
+
 ## [1.5.0] - 2026-12-07
 
 ### 新增
