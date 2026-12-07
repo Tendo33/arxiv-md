@@ -8,6 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-07
+
+### 新增
+
+- **v3 界面重构与苹果级统一动效体系**：全新共享 `ui-v3.css` 设计语言，支持浅色 / 深色 / 跟随系统手动切换、弹窗顶部 Obsidian 快捷切换胶囊与 MCP 状态胶囊、双栏侧边导航设置页，统一按压/回弹曲线、开关按压拉伸、分段控件滑动弹簧指示条、确认框缩放上浮与 `prefers-reduced-motion` 适配。
+- **Agent / MCP 本地桥接与直存知识库（Direct Vault Save）**：零额外浏览器权限，通过本机 `ws://127.0.0.1` + 32 位 Pairing Token 供 Claude Code / Cursor / Claude Desktop 读取或保存 arXiv 论文；配置 `--vault-dir`（`ARXIV_MD_VAULT_DIR` / `TO_MD_VAULT_DIR`）后，弹窗一键直存 Markdown 到知识库目录（严格防路径穿越）。
+- **自定义输出格式与 Zotero 兼容**：支持文件名模板（新增 `{citekey}`、`{year}` 占位符）、Obsidian YAML Front Matter 与自定义标签。
+
+### 改进
+
+- **核心转换与通信提速**：`mcp/html-converter.js` 改用 `DocumentFragment` 原位迁移消除双重 `parseHTML`；`ar5iv-math.js` 合并 29 次 MathML `querySelectorAll` 扫描并预编译静态正则；`mcp/ws-frame.js` 升级为零拷贝 $O(N)$ 分片队列 + 32-bit 字级 XOR（8 MB 负载提速 ~89×）。
+- 清理无引用遗留文件 `scripts/generate_icons.html` 及设置页重复样式规则，更新双主题 README 展示。
+
 ## [1.4.2] - 2026-12-04
 
 ### 修复
