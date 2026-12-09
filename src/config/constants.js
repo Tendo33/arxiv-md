@@ -32,6 +32,7 @@ export const STORAGE_KEYS = {
   FILENAME_TEMPLATE: 'filenameTemplate',
   FRONT_MATTER_STYLE: 'frontMatterStyle',
   CUSTOM_TAGS: 'customTags',
+  APPEND_BIBTEX: 'appendBibtex',
 };
 
 /**

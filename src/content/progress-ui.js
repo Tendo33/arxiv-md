@@ -174,7 +174,7 @@ let outcomeWaiters = [];
 export function onNextOutcome(cb) { outcomeWaiters.push(cb); }
 export function notifyOutcome(outcome) {
   const list = outcomeWaiters; outcomeWaiters = [];
-  list.forEach((cb) => { try { cb(outcome); } catch (_) { /* popup 已关闭 */ } });
+  list.forEach((cb) => { try { cb(outcome); } catch { /* popup 已关闭 */ } });
 }
 
 export function showError(message) {
@@ -230,7 +230,7 @@ function sendShortcutResult(extra) {
   try {
     const r = chrome.runtime.sendMessage({ type: 'SHORTCUT_RESULT', ...extra });
     if (r && typeof r.catch === 'function') r.catch(() => {});
-  } catch (_) { /* 扩展已重载，消息发不出去 */ }
+  } catch { /* 扩展已重载，消息发不出去 */ }
 }
 
 /** R5-05：带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起。成功 / 已提交 / 已取消提示至少停留这么久（WCAG 2.2.1：给足阅读时间；rp2c 设计终验 ④：8 秒 → 10 秒），同时提供关闭按钮 */
@@ -298,7 +298,7 @@ function startAutoHide(state) {
   const el = document.querySelector('.arxiv-md-progress');
   autoHideState = { state, remaining: SUCCESS_VISIBLE_MS, startedAt: Date.now() };
   // rp2c 复审 P2：悬停时点「关闭」不会再有 mouseleave，cardHovered 会卡在 true；按指针的真实位置复位
-  try { cardHovered = !!(el && el.matches(':hover')); } catch (_) { cardHovered = false; }
+  try { cardHovered = !!(el && el.matches(':hover')); } catch { cardHovered = false; }
   bindAutoHidePause(el);
   scheduleAutoHide();
 }
@@ -431,7 +431,7 @@ export async function copyTextToClipboard(text, doc = document) {
       await navigator.clipboard.writeText(text);
       return true;
     }
-  } catch (error) {
+  } catch {
     // 页面未聚焦或被策略拒绝时走下方的回退
   }
   try {
@@ -445,7 +445,7 @@ export async function copyTextToClipboard(text, doc = document) {
     const ok = doc.execCommand('copy');
     textarea.remove();
     return ok;
-  } catch (error) {
+  } catch {
     return false;
   }
 }

@@ -70,7 +70,7 @@ export function createContextMenus({ menus, tabs, runtime, commands, storage, is
     try {
       const all = commands && commands.getAll ? await commands.getAll() : [];
       shortcut = (all.find((c) => c.name === 'convert-current-paper') || {}).shortcut || '';
-    } catch (_) { /* 无快捷键 */ }
+    } catch { /* 无快捷键 */ }
     await new Promise((r) => menus.removeAll(() => r()));
     buildMenuItems(lang, { shortcut, hasToken, provider }).forEach((item) => {
       menus.create(item, () => { if (runtime.lastError) log(`menu ${item.id}: ${runtime.lastError.message}`); });

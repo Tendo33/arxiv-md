@@ -29,6 +29,7 @@ class Logger {
     if (level <= this.level) {
       const timestamp = new Date().toISOString();
       const prefix = `[${timestamp}] [${this.namespace}] [${levelName}]`;
+      // eslint-disable-next-line no-console -- Logger intentionally routes leveled output through console methods
       console[levelName.toLowerCase()](prefix, ...args);
     }
   }

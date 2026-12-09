@@ -7,6 +7,7 @@ import { measureSource, measureMarkdown, assessIntegrity } from './integrity';
 import { assertSavableMarkdown, isEmptyResultError } from '@pdf-core/output/pre-save';
 import { HTML_PAPER_SOURCES, loadHtmlPaper, selectConversionSource } from '../html-paper';
 import { buildFrontMatter, escapeYamlString } from '../export-options';
+import { buildArxivBibtex } from '../../content/bibtex';
 
 class Ar5ivConverter {
   constructor() {}
@@ -184,7 +185,7 @@ class Ar5ivConverter {
         if (!integrity.complete) {
           logger.warn(`HTML export may be incomplete for ${arxivId}:`, integrity);
         }
-        const markdownWithMeta = includeMetadata
+        const baseMarkdown = includeMetadata
           ? this._addMetadata(markdown, {
             title: cleaned.title,
             arxivId: arxivId,
@@ -195,6 +196,15 @@ class Ar5ivConverter {
             categories: paperInfo.categories,
           }, options.exportOptions)
           : markdown;
+
+        const markdownWithMeta = options.exportOptions?.appendBibtex
+          ? `${baseMarkdown.trimEnd()}\n\n## BibTeX\n\n\`\`\`bibtex\n${buildArxivBibtex({
+            arxivId,
+            title: cleaned.title || paperInfo.title,
+            authors: paperInfo.authors,
+            year: paperInfo.year,
+          }).trim()}\n\`\`\`\n`
+          : baseMarkdown;
 
         logger.info(`HTML conversion successful for ${arxivId} via ${paper.source}`);
 

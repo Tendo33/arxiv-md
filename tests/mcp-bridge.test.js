@@ -7,7 +7,9 @@ import {
   buildMcpClientConfig,
   generateMcpToken,
   normalizeMcpPort,
+  normalizeVaultSubdir,
 } from '../src/utils/mcp-protocol';
+import { estimateMarkdownStats, formatTokenCount } from '../src/core/export-options';
 import { FrameParser, OPCODE, encodeClientFrame, encodeServerFrame } from '../mcp/ws-frame';
 import { createWsBridgeServer } from '../mcp/ws-bridge';
 import { createMcpServer } from '../mcp/server';
@@ -192,7 +194,37 @@ describe('MCP Bridge protocol, offline converter, file writer, and loopback WS e
         'arxiv_read_paper',
         'arxiv_save_active_tab',
         'arxiv_convert_html',
+        'arxiv_batch_save',
+        'arxiv_bridge_status',
       ]);
+
+      const statusRes = await mcp.handleJsonRpc({
+        jsonrpc: '2.0',
+        id: 21,
+        method: 'tools/call',
+        params: { name: 'arxiv_bridge_status', arguments: {} },
+      });
+      const statusPayload = JSON.parse(statusRes.result.content[0].text);
+      expect(statusPayload.connected).toBe(true);
+      expect(statusPayload.service).toBe('arxiv-md-mcp-bridge');
+
+      const batchRes = await mcp.handleJsonRpc({
+        jsonrpc: '2.0',
+        id: 22,
+        method: 'tools/call',
+        params: {
+          name: 'arxiv_batch_save',
+          arguments: {
+            papers: ['1706.03762', 'invalid-paper-id'],
+            output_dir: path.join(tmpDir, 'batch-out'),
+          },
+        },
+      });
+      const batchSummary = JSON.parse(batchRes.result.content[0].text);
+      expect(batchSummary.total).toBe(2);
+      expect(batchSummary.succeeded).toBe(1);
+      expect(batchSummary.failed).toBe(1);
+      expect(batchSummary.total_estimated_tokens).toBeGreaterThan(0);
 
       // arxiv_save_paper
       const saveRes = await mcp.handleJsonRpc({
@@ -298,5 +330,30 @@ describe('MCP Bridge protocol, offline converter, file writer, and loopback WS e
       await wsServer.stop();
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  test('validates vault subdir, estimates CJK/EN tokens, and prevents duplicate storage listeners on reconnect', async () => {
+    expect(normalizeVaultSubdir('Papers/arXiv')).toEqual({ subdir: 'Papers/arXiv', error: '' });
+    expect(normalizeVaultSubdir('../escape').error).toBe('traversal');
+    expect(normalizeVaultSubdir('/abs/path').error).toBe('absolute');
+
+    const stats = estimateMarkdownStats('Hello world attention mechanism 中文测试内容');
+    expect(stats.words).toBeGreaterThan(5);
+    expect(stats.estimatedTokens).toBeGreaterThan(5);
+    expect(formatTokenCount(4200)).toBe('~4.2k tokens');
+    expect(formatTokenCount(12400)).toBe('~12k tokens');
+
+    let listenerCount = 0;
+    const bridge = createMcpBridge({
+      storage: {
+        local: { get: async () => ({ mcpEnabled: false }) },
+        onChanged: { addListener: () => { listenerCount += 1; } },
+      },
+    });
+    await bridge.start();
+    await bridge.start();
+    await bridge.start();
+    expect(listenerCount).toBe(1);
+    bridge.stop();
   });
 });

@@ -322,7 +322,6 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null) 
       activeButton.disabled = false;
     }
 
-    const progressIndicator = document.querySelector('.arxiv-md-progress');
     showError(statusCardErrorText(error, t, 'Conversion trigger failed'));
   }
 }

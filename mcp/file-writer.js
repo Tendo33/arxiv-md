@@ -4,7 +4,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { sanitizeFilenameSegment } from '../src/core/export-options.js';
+import { estimateMarkdownStats, sanitizeFilenameSegment } from '../src/core/export-options.js';
 
 function safeMarkdownName(filename) {
   const base = path.basename(String(filename || 'arxiv-paper.md'));
@@ -60,6 +60,13 @@ export async function saveMarkdownToDisk({
     throw new Error('Refusing to write outside output_dir');
   }
 
-  await fs.writeFile(markdownPath, String(content ?? ''), 'utf8');
-  return { markdownPath };
+  const text = String(content ?? '');
+  await fs.writeFile(markdownPath, text, 'utf8');
+  const stats = estimateMarkdownStats(text);
+  return {
+    markdownPath,
+    bytes: Buffer.byteLength(text, 'utf8'),
+    estimatedTokens: stats.estimatedTokens,
+    readingMinutes: stats.readingMinutes,
+  };
 }

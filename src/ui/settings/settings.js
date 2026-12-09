@@ -26,6 +26,7 @@ import {
   buildMcpClientConfig,
   generateMcpToken,
   normalizeMcpPort,
+  normalizeVaultSubdir,
 } from '@utils/mcp-protocol';
 
 const showSaveStatus = createSaveStatus({ doc: document, t: () => translations[currentLang] });
@@ -75,19 +76,40 @@ function activateTab(tabName) {
     const active = btn.dataset.tab === target;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    btn.setAttribute('tabindex', active ? '0' : '-1');
   });
   document.querySelectorAll('.panel').forEach((panel) => {
     panel.classList.toggle('is-active', panel.dataset.panel === target);
   });
   if (target === 'mcp') pollMcpStatus();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(syncSegmentedIndicators);
+  } else {
+    syncSegmentedIndicators();
+  }
 }
 
 function initTabs() {
-  document.querySelectorAll('.nav-item').forEach((btn) => {
+  const tabs = Array.from(document.querySelectorAll('.nav-item'));
+  tabs.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab;
       activateTab(tab);
       try { window.history.replaceState(null, '', `#${tab}`); } catch { /* ignore */ }
+    });
+    btn.addEventListener('keydown', (e) => {
+      let nextIdx = -1;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = tabs.length - 1;
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        const targetBtn = tabs[nextIdx];
+        activateTab(targetBtn.dataset.tab);
+        targetBtn.focus();
+        try { window.history.replaceState(null, '', `#${targetBtn.dataset.tab}`); } catch { /* ignore */ }
+      }
     });
   });
   const syncFromHash = () => {
@@ -219,8 +241,10 @@ async function loadMcpSettings() {
     const enabledEl = document.getElementById('mcpEnabled');
     const portEl = document.getElementById('mcpPort');
     const tokenEl = document.getElementById('mcpToken');
+    const subdirEl = document.getElementById('mcpVaultSubdir');
     if (enabledEl) enabledEl.checked = Boolean(items.mcpEnabled);
     if (portEl) portEl.value = normalizeMcpPort(items.mcpPort).port;
+    if (subdirEl) subdirEl.value = normalizeVaultSubdir(items.mcpVaultSubdir).subdir;
     let token = items.mcpToken || '';
     if (!token) {
       token = generateMcpToken();
@@ -241,9 +265,17 @@ async function saveMcpSettings({ regenToken = false } = {}) {
   const portEl = document.getElementById('mcpPort');
   const noteEl = document.getElementById('noteMcpPort');
   const tokenEl = document.getElementById('mcpToken');
+  const subdirEl = document.getElementById('mcpVaultSubdir');
+  const subdirNoteEl = document.getElementById('noteMcpVaultSubdir');
   const parsed = normalizeMcpPort(portEl?.value);
   if (noteEl) noteEl.textContent = parsed.error ? t.mcp_port_err : '';
   if (portEl) portEl.value = parsed.port;
+  const parsedSubdir = normalizeVaultSubdir(subdirEl?.value);
+  if (subdirNoteEl) subdirNoteEl.textContent = parsedSubdir.error ? (t.mcp_vault_subdir_err || 'Invalid subfolder') : '';
+  if (subdirEl) {
+    subdirEl.classList.toggle('is-invalid', Boolean(parsedSubdir.error));
+    if (!parsedSubdir.error) subdirEl.value = parsedSubdir.subdir;
+  }
 
   let token = tokenEl?.value?.trim() || '';
   if (regenToken || (enabled && !token)) {
@@ -257,6 +289,7 @@ async function saveMcpSettings({ regenToken = false } = {}) {
       mcpEnabled: enabled,
       mcpPort: parsed.port,
       mcpToken: token,
+      ...(parsedSubdir.error ? {} : { mcpVaultSubdir: parsedSubdir.subdir }),
     });
     showSaveStatus(t.toast_saved, 'success');
     setTimeout(pollMcpStatus, 250);
@@ -325,6 +358,8 @@ async function loadSettings() {
     if (fmRadio) fmRadio.checked = true;
     const tagsEl = document.getElementById('customTags');
     if (tagsEl) tagsEl.value = exportOpts.customTags || '';
+    const bibEl = document.getElementById('appendBibtex');
+    if (bibEl) bibEl.checked = Boolean(exportOpts.appendBibtex);
 
     if (chrome.storage?.sync?.get) {
       const got = await chrome.storage.sync.get({ themePreference: 'auto' });
@@ -425,9 +460,22 @@ function bindEvents() {
     });
   }
 
+  const bibEl = document.getElementById('appendBibtex');
+  if (bibEl) {
+    bibEl.addEventListener('change', async () => {
+      try {
+        await storage.setAppendBibtex(bibEl.checked);
+        showSaveStatus(translations[currentLang].toast_saved, 'success');
+      } catch (error) {
+        showSaveStatus(`${translations[currentLang].toast_save_failed} ${error.message}`, 'error');
+      }
+    });
+  }
+
   // MCP Bridge events
   document.getElementById('mcpEnabled')?.addEventListener('change', () => saveMcpSettings());
   document.getElementById('mcpPort')?.addEventListener('change', () => saveMcpSettings());
+  document.getElementById('mcpVaultSubdir')?.addEventListener('change', () => saveMcpSettings());
   document.getElementById('mcpRegenToken')?.addEventListener('click', () => saveMcpSettings({ regenToken: true }));
   document.getElementById('mcpCopyToken')?.addEventListener('click', async () => {
     const val = document.getElementById('mcpToken')?.value || '';
@@ -490,6 +538,7 @@ function initSegmentedIndicators() {
   });
   syncSegmentedIndicators();
   document.fonts?.ready?.then(syncSegmentedIndicators).catch?.(() => {});
+  window.addEventListener('resize', syncSegmentedIndicators);
   setTimeout(syncSegmentedIndicators, 0);
 }
 
@@ -526,6 +575,9 @@ async function resetSettings() {
     const tagsEl = document.getElementById('customTags');
     if (tagsEl) tagsEl.value = '';
     await storage.setCustomTags('');
+    const bibEl = document.getElementById('appendBibtex');
+    if (bibEl) bibEl.checked = false;
+    await storage.setAppendBibtex(false);
     updateLivePreviews();
     syncSegmentedIndicators();
 

@@ -8,6 +8,7 @@
 
 import { saveMarkdownToDisk } from './file-writer.js';
 import { convertArxivHtml } from './html-converter.js';
+import { estimateMarkdownStats } from '../src/core/export-options.js';
 
 export const MCP_SPEC_VERSION = '2024-11-05';
 export const SERVER_INFO = Object.freeze({
@@ -84,6 +85,36 @@ export const MCP_TOOLS = [
       required: ['html'],
     },
   },
+  {
+    name: 'arxiv_batch_save',
+    description: 'Fetch and save multiple arXiv papers (by ID or URL) to output_dir with bounded concurrency and per-paper error isolation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        papers: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'List of arXiv paper IDs or URLs (max 25 per call)',
+        },
+        output_dir: { type: 'string', description: 'Local directory where the .md files will be written' },
+        concurrency: { type: 'integer', description: 'Parallel fetches (1-4, default: 2)' },
+        filename_template: { type: 'string', description: 'Optional filename template using {title}, {id}, {author}, {date}, {year}, {citekey}' },
+        front_matter_style: { type: 'string', enum: ['standard', 'obsidian'], description: 'YAML Front Matter preset: standard or obsidian' },
+        custom_tags: { type: 'string', description: 'Optional comma-separated YAML tags' },
+        include_metadata: { type: 'boolean', description: 'Include YAML Front Matter metadata block (default: true)' },
+        overwrite: { type: 'boolean', description: 'Overwrite existing files if present (default: true)' },
+      },
+      required: ['papers', 'output_dir'],
+    },
+  },
+  {
+    name: 'arxiv_bridge_status',
+    description: 'Inspect the local arXiv to Markdown browser extension bridge status, connected extension version, capabilities, and Direct Vault Save state.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
 ];
 
 function extractBridgeOptions(args = {}) {
@@ -112,6 +143,7 @@ export function createMcpServer({ bridge }) {
         content: exported.content,
         overwrite: args.overwrite !== false,
       });
+      const stats = estimateMarkdownStats(exported.content);
       const summary = {
         saved: true,
         markdown_path: saved.markdownPath,
@@ -122,6 +154,8 @@ export function createMcpServer({ bridge }) {
         source: exported.source || '',
         url: exported.url || '',
         characters: exported.content.length,
+        estimated_tokens: stats.estimatedTokens,
+        reading_minutes: stats.readingMinutes,
         incomplete: Boolean(exported.incomplete),
         partial: exported.partial || null,
       };
@@ -152,6 +186,7 @@ export function createMcpServer({ bridge }) {
           content: exported.content,
           overwrite: args.overwrite !== false,
         });
+        const stats = estimateMarkdownStats(exported.content);
         const summary = {
           saved: true,
           markdown_path: saved.markdownPath,
@@ -162,6 +197,8 @@ export function createMcpServer({ bridge }) {
           source: exported.source || '',
           url: exported.url || '',
           characters: exported.content.length,
+          estimated_tokens: stats.estimatedTokens,
+          reading_minutes: stats.readingMinutes,
           incomplete: Boolean(exported.incomplete),
           partial: exported.partial || null,
         };
@@ -204,12 +241,86 @@ export function createMcpServer({ bridge }) {
               title: converted.title,
               authors: converted.authors,
               characters: converted.content.length,
+              estimated_tokens: saved.estimatedTokens,
+              reading_minutes: saved.readingMinutes,
             }, null, 2),
           }],
         };
       }
       return {
         content: [{ type: 'text', text: converted.content }],
+      };
+    }
+
+    if (name === 'arxiv_batch_save') {
+      const list = Array.isArray(args.papers) ? args.papers.filter(Boolean).slice(0, 25) : [];
+      if (!list.length) throw new Error('papers must be a non-empty array of arXiv IDs or URLs');
+      if (!args.output_dir) throw new Error('output_dir is required');
+      const concurrency = Math.max(1, Math.min(4, Number(args.concurrency) || 2));
+      const bridgeOpts = extractBridgeOptions(args);
+      const results = new Array(list.length);
+      let cursor = 0;
+
+      const worker = async () => {
+        while (cursor < list.length) {
+          const idx = cursor++;
+          const paper = String(list[idx]);
+          try {
+            const exported = await bridge.call('export_paper', { paper, options: bridgeOpts });
+            const saved = await saveMarkdownToDisk({
+              outputDir: args.output_dir,
+              filename: exported.filename,
+              content: exported.content,
+              overwrite: args.overwrite !== false,
+            });
+            results[idx] = {
+              paper,
+              ok: true,
+              markdown_path: saved.markdownPath,
+              arxiv_id: exported.arxivId || '',
+              title: exported.title || '',
+              characters: exported.content.length,
+              estimated_tokens: saved.estimatedTokens,
+              reading_minutes: saved.readingMinutes,
+            };
+          } catch (err) {
+            results[idx] = {
+              paper,
+              ok: false,
+              error: err?.message || String(err),
+            };
+          }
+        }
+      };
+
+      await Promise.all(Array.from({ length: Math.min(concurrency, list.length) }, worker));
+      const succeeded = results.filter((r) => r.ok);
+      const failed = results.filter((r) => !r.ok);
+      return {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            total: list.length,
+            succeeded: succeeded.length,
+            failed: failed.length,
+            total_estimated_tokens: succeeded.reduce((acc, r) => acc + (r.estimated_tokens || 0), 0),
+            results,
+          }, null, 2),
+        }],
+      };
+    }
+
+    if (name === 'arxiv_bridge_status') {
+      const status = typeof bridge.getStatus === 'function'
+        ? bridge.getStatus()
+        : {
+          service: 'arxiv-md-mcp-bridge',
+          connected: typeof bridge.isConnected === 'function' ? bridge.isConnected() : false,
+          address: typeof bridge.getAddress === 'function' ? bridge.getAddress() : null,
+          extension: typeof bridge.getExtensionInfo === 'function' ? bridge.getExtensionInfo() : null,
+        };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(status, null, 2) }],
       };
     }
 
@@ -292,28 +403,46 @@ export function createMcpServer({ bridge }) {
 
   function attachStdio(input = process.stdin, output = process.stdout) {
     let buffer = '';
+    const safeWrite = (obj) => {
+      try {
+        output.write(JSON.stringify(obj) + '\n');
+      } catch { /* ignore broken pipe */ }
+    };
+    const processLine = (raw) => {
+      const line = raw.trim();
+      if (!line) return;
+      let parsed;
+      try {
+        parsed = JSON.parse(line);
+      } catch {
+        safeWrite({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32700, message: 'Parse error' },
+        });
+        return;
+      }
+      handleJsonRpc(parsed)
+        .then((response) => {
+          if (response) safeWrite(response);
+        })
+        .catch(() => { /* never crash stdio loop */ });
+    };
     input.setEncoding('utf8');
     input.on('data', (chunk) => {
       buffer += chunk;
       let idx;
       while ((idx = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, idx).trim();
+        const raw = buffer.slice(0, idx);
         buffer = buffer.slice(idx + 1);
-        if (!line) continue;
-        let parsed;
-        try {
-          parsed = JSON.parse(line);
-        } catch {
-          output.write(JSON.stringify({
-            jsonrpc: '2.0',
-            id: null,
-            error: { code: -32700, message: 'Parse error' },
-          }) + '\n');
-          continue;
-        }
-        handleJsonRpc(parsed).then((response) => {
-          if (response) output.write(JSON.stringify(response) + '\n');
-        });
+        processLine(raw);
+      }
+    });
+    input.on('end', () => {
+      if (buffer.trim()) {
+        const tail = buffer;
+        buffer = '';
+        processLine(tail);
       }
     });
   }

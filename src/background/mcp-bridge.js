@@ -13,6 +13,7 @@ import {
   MCP_STORAGE_DEFAULTS,
   buildLoopbackWsUrl,
   normalizeMcpPort,
+  normalizeVaultSubdir,
 } from '../utils/mcp-protocol.js';
 import { buildFrontMatter, renderFilename } from '../core/export-options.js';
 
@@ -126,6 +127,8 @@ export function createMcpBridge({
   let retryAttempt = 0;
   let reconnectTimer = null;
   let heartbeatTimer = null;
+  let lastPongAt = 0;
+  let storageListenerAttached = false;
   let stopped = false;
   let nextClientReqId = 1;
   const pendingClientReqs = new Map();
@@ -140,6 +143,7 @@ export function createMcpBridge({
       connectedAt,
       vaultEnabled: state === 'connected' && vaultEnabled,
       vaultDirName: state === 'connected' && vaultEnabled ? vaultDirName : '',
+      vaultSubdir: normalizeVaultSubdir(config.mcpVaultSubdir).subdir,
     };
   }
 
@@ -377,12 +381,18 @@ export function createMcpBridge({
         state = 'connected';
         lastError = '';
         connectedAt = Date.now();
+        lastPongAt = connectedAt;
         vaultEnabled = Boolean(msg.vaultEnabled);
         vaultDirName = typeof msg.vaultDirName === 'string' ? msg.vaultDirName : '';
         retryAttempt = 0;
         logger.info?.('MCP Bridge connected:', wsUrl);
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         heartbeatTimer = setInterval(() => {
+          if (lastPongAt && Date.now() - lastPongAt > heartbeatMs * 2.5) {
+            logger.warn?.('MCP Bridge heartbeat timeout; reconnecting...');
+            try { ws?.close(4002, 'Heartbeat timeout'); } catch { /* ignore */ }
+            return;
+          }
           sendJson({ type: 'ping', ts: Date.now() });
         }, heartbeatMs);
         return;
@@ -403,7 +413,10 @@ export function createMcpBridge({
         return;
       }
 
-      if (msg.type === 'pong') return;
+      if (msg.type === 'pong') {
+        lastPongAt = Date.now();
+        return;
+      }
 
       if (msg.type === 'request' && msg.id != null) {
         Promise.resolve()
@@ -473,18 +486,24 @@ export function createMcpBridge({
       const stored = await storage.local.get({ ...MCP_STORAGE_DEFAULTS });
       await applyConfig(stored || {});
     } catch { /* ignore in mock envs */ }
-    if (storage?.onChanged?.addListener) {
+    if (!storageListenerAttached && storage?.onChanged?.addListener) {
+      storageListenerAttached = true;
       storage.onChanged.addListener((changes, area) => {
         if (area !== 'local') return;
         const patch = {};
         let touched = false;
-        for (const key of ['mcpEnabled', 'mcpPort', 'mcpToken']) {
+        let reconnectNeeded = false;
+        for (const key of ['mcpEnabled', 'mcpPort', 'mcpToken', 'mcpVaultSubdir']) {
           if (changes[key]) {
             patch[key] = changes[key].newValue;
             touched = true;
+            if (key !== 'mcpVaultSubdir') reconnectNeeded = true;
           }
         }
-        if (touched) applyConfig(patch);
+        if (touched) {
+          if (reconnectNeeded) applyConfig(patch);
+          else config = { ...config, ...patch };
+        }
       });
     }
     return getStatus();
@@ -509,12 +528,15 @@ export function createMcpBridge({
         reject(new Error('Vault save request timed out'));
       }, timeoutMs);
       pendingClientReqs.set(id, { resolve, reject, timer });
+      const subdir = payload.subdir !== undefined
+        ? payload.subdir
+        : normalizeVaultSubdir(config.mcpVaultSubdir).subdir;
       const sent = sendJson({
         type: 'vault_save',
         id,
         filename: payload.filename || 'arxiv-paper.md',
         content: payload.content || '',
-        subdir: payload.subdir || '',
+        subdir,
         overwrite: Boolean(payload.overwrite),
       });
       if (!sent) {

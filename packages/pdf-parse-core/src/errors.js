@@ -127,9 +127,9 @@ export function classifyHttpError(res, provider) {
 /** 读取 Response 供 classifyHttpError 使用（body 可能为空或非 JSON） */
 export async function readErrorResponse(response) {
   let bodyText;
-  try { bodyText = await response.text(); } catch (_) { bodyText = ''; }
+  try { bodyText = await response.text(); } catch { bodyText = ''; }
   let json = null;
-  if (bodyText.trim()) { try { json = JSON.parse(bodyText); } catch (_) { json = null; } }
+  if (bodyText.trim()) { try { json = JSON.parse(bodyText); } catch { json = null; } }
   const retryAfter = response.headers && typeof response.headers.get === 'function' ? response.headers.get('Retry-After') : null;
   return { status: response.status, bodyText, json, retryAfter };
 }

@@ -55,7 +55,14 @@ test('点击复制：回填剪贴板并显示已复制', async () => {
   const $ = (id) => document.getElementById(id);
   expect(copied).toBe('# 论文正文');
   expect($('okTitle').textContent).toBe(translations.zh.popup_copied);
-  expect($('okFile').textContent).toBe('');
+  expect($('okFile').textContent).toMatch(/~\d+ tokens/);
   expect($('alertOk').classList.contains('hidden')).toBe(false);
   expect($('alertErr').classList.contains('hidden')).toBe(true);
+
+  // Quick BibTeX copy falls back cleanly when offline
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  $('quickBibtex').dispatchEvent(new window.Event('click'));
+  await flush();
+  expect(copied).toContain('@misc{arxiv240100001');
+  expect($('quickBibtex').classList.contains('is-done')).toBe(true);
 });

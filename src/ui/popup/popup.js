@@ -13,7 +13,8 @@ import { pageContext, recentTasks } from './page-context';
 import { renderShortcutGuide } from './shortcut-guide';
 import { providerLabel } from '@config/pdf-providers';
 import { svg } from '@utils/dom';
-import { applyThemePreference } from '@core/export-options';
+import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@core/export-options';
+import { buildArxivBibtex, chooseBibtex } from '../../content/bibtex';
 import { STATUS_ICONS, splitStatusEmoji } from '../shared/status-icons';
 
 let currentTasks = [];
@@ -61,6 +62,7 @@ async function init() {
   });
   $('exportBtn').addEventListener('click', () => runExport('markdown'));
   $('copyBtn').addEventListener('click', runCopy);
+  $('quickBibtex')?.addEventListener('click', runCopyBibtex);
   $('mineruBtn').addEventListener('click', () => runExport('mineru'));
   $('pdfBtn').addEventListener('click', () => runExport('pdf'));
   $('vaultBtn')?.addEventListener('click', runVaultSave);
@@ -168,6 +170,7 @@ function renderContext() {
   const supported = ctx.supported;
   $('ctxCard').classList.toggle('hidden', !supported);
   $('unsupported').classList.toggle('hidden', supported);
+  $('quickBar')?.classList.toggle('hidden', !supported);
   const disabled = !supported || ctx.loading || busy;
   ['exportBtn', 'copyBtn', 'mineruBtn', 'pdfBtn', 'vaultBtn'].forEach((id) => {
     const el = $(id);
@@ -393,7 +396,9 @@ async function runCopy() {
   if (res && res.ok && typeof res.markdown === 'string' && res.markdown) {
     try {
       await navigator.clipboard.writeText(res.markdown);
-      showOk(res.incomplete ? tr.popup_copied_incomplete : '', tr.popup_copied || 'Copied');
+      const tokenStr = formatTokenCount(estimateMarkdownStats(res.markdown).estimatedTokens);
+      const detail = res.incomplete ? `${tr.popup_copied_incomplete} · ${tokenStr}` : tokenStr;
+      showOk(detail, tr.popup_copied || 'Copied');
     } catch (error) {
       logger.warn('clipboard write failed:', error);
       showErr(tr.popup_copy_failed || 'Couldn’t copy', '');
@@ -405,6 +410,44 @@ async function runCopy() {
     showErr(tr.popup_copy_failed || 'Couldn’t copy', '');
   }
   renderContext();
+}
+
+async function runCopyBibtex() {
+  if (!ctx.supported || !ctx.arxivId) return;
+  const btn = $('quickBibtex');
+  const label = $('quickBibtexLabel');
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  const tr = t();
+  const fallback = buildArxivBibtex({ arxivId: ctx.arxivId, title: ctx.title });
+  let official = '';
+  try {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+    try {
+      const resp = await fetch(`https://arxiv.org/bibtex/${encodeURIComponent(ctx.arxivId)}`, {
+        ...(controller ? { signal: controller.signal } : {}),
+        credentials: 'omit',
+      });
+      if (resp && resp.ok) official = await resp.text();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch { /* fall back to locally generated BibTeX */ }
+  const bib = chooseBibtex(official, fallback);
+  try {
+    await navigator.clipboard.writeText(bib);
+    btn.classList.add('is-done');
+    if (label) label.textContent = tr.popup_quick_bibtex_copied || 'BibTeX copied';
+    setTimeout(() => {
+      btn.classList.remove('is-done');
+      if (label) label.textContent = t().popup_quick_bibtex || 'Copy BibTeX';
+    }, 1600);
+  } catch (error) {
+    logger.warn('BibTeX clipboard write failed:', error);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function runVaultSave() {

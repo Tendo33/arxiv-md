@@ -97,7 +97,7 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
             node.classList.contains('ltx_table'))
       );
     },
-    replacement: (content, node) => {
+    replacement: (content) => {
       // 保留 figure 内容，添加换行
       return `\n\n${content}\n\n`;
     },
@@ -111,7 +111,7 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
           (node.classList && node.classList.contains('ltx_caption'))
       );
     },
-    replacement: (content, node) => {
+    replacement: (content) => {
       // 格式化标题
       const cleanContent = content.replace(/\s+/g, ' ').trim();
       return cleanContent ? `\n\n${cleanContent}\n\n` : '';
@@ -154,7 +154,7 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
     filter: (node) => {
       return node.classList && node.classList.contains('ltx_tag');
     },
-    replacement: (content, node) => {
+    replacement: (content) => {
       // 公式编号：保留在括号中
       const cleanContent = content.trim();
       return cleanContent ? ` (${cleanContent})` : '';

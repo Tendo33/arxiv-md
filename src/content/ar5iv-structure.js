@@ -1,5 +1,4 @@
 import { copyChildren, replaceInTextNodes } from '../utils/dom.js';
-import logger from '../utils/logger.js';
 
 // 只承载机构名的作者条目（"Stanford University  CZ Biohub" 之类）：
 // 删掉脚注角标后，文字里出现机构词且没有个人姓名的痕迹

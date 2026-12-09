@@ -290,13 +290,22 @@ class StorageManager {
     await this.set(STORAGE_KEYS.CUSTOM_TAGS, String(tags ?? '').trim());
   }
 
+  async getAppendBibtex() {
+    return Boolean(await this.get(STORAGE_KEYS.APPEND_BIBTEX, false));
+  }
+
+  async setAppendBibtex(value) {
+    await this.set(STORAGE_KEYS.APPEND_BIBTEX, Boolean(value));
+  }
+
   async getExportOptions() {
-    const [filenameTemplate, frontMatterStyle, customTags] = await Promise.all([
+    const [filenameTemplate, frontMatterStyle, customTags, appendBibtex] = await Promise.all([
       this.getFilenameTemplate(),
       this.getFrontMatterStyle(),
       this.getCustomTags(),
+      this.getAppendBibtex(),
     ]);
-    return { filenameTemplate, frontMatterStyle, customTags };
+    return { filenameTemplate, frontMatterStyle, customTags, appendBibtex };
   }
 }
 

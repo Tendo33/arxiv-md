@@ -117,10 +117,44 @@ body{min-width:360px}
   color: var(--danger);
 }
 .mcp-pill[data-state="error"] .mcp-dot { background: var(--danger); }
-.obsidian-pill[aria-pressed="true"] {
+
+/* Quick toggle & action bar (parity with zhihu-md & journal-md) */
+.quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font: 500 var(--fs-xs)/1 var(--font-sans);
+  cursor: pointer;
+}
+.chip-toggle:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.chip-toggle[aria-pressed="true"] {
   background: var(--brand-soft);
   border-color: color-mix(in srgb, var(--brand) 38%, transparent);
   color: var(--brand-text);
+}
+.chip-toggle.chip-action {
+  min-width: 96px;
+  justify-content: center;
+}
+.chip-toggle.is-done {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
 }
 
 /* Body */

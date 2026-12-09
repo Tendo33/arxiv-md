@@ -40,7 +40,7 @@ export function createActionBadge(actionApi, timers = defaultTimers, { onError =
   const clear = (tabId) => {
     try {
       if (pending.has(tabId)) timers.clearTimeout(pending.get(tabId));
-    } catch (_) { /* 计时器异常不影响清除徽标 */ }
+    } catch { /* 计时器异常不影响清除徽标 */ }
     pending.delete(tabId);
     if (actionApi) safeCall(() => actionApi.setBadgeText({ tabId, text: '' }));
   };
@@ -62,7 +62,7 @@ export function createActionBadge(actionApi, timers = defaultTimers, { onError =
         if (state !== 'running') shortcutTabs.delete(tabId);
         clear(tabId);
       }, BADGE_CLEAR_MS[state]));
-    } catch (_) { /* 徽标只是反馈，出错不能影响转换 */ }
+    } catch { /* 徽标只是反馈，出错不能影响转换 */ }
   };
 
   return {
@@ -118,7 +118,7 @@ export function createActionBadge(actionApi, timers = defaultTimers, { onError =
     async sweep(tabsApi) {
       if (!actionApi || !tabsApi || typeof tabsApi.query !== 'function') return 0;
       let tabs;
-      try { tabs = (await tabsApi.query({})) || []; } catch (_) { return 0; }
+      try { tabs = (await tabsApi.query({})) || []; } catch { return 0; }
       for (const t of tabs) if (t && t.id != null && !shortcutTabs.has(t.id)) clear(t.id);
       return tabs.length;
     },
