@@ -84,6 +84,7 @@ export function createWsBridgeServer({
       markdownPath: saved.markdownPath,
       relativePath: rel,
       vaultDirName,
+      estimatedTokens: saved.estimatedTokens,
     };
   }
 

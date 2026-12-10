@@ -29,6 +29,7 @@ export const MCP_TOOLS = [
         front_matter_style: { type: 'string', enum: ['standard', 'obsidian'], description: 'YAML Front Matter preset: standard or obsidian' },
         custom_tags: { type: 'string', description: 'Optional comma-separated YAML tags' },
         include_metadata: { type: 'boolean', description: 'Include YAML Front Matter metadata block (default: true)' },
+        append_bibtex: { type: 'boolean', description: 'Append a ## BibTeX citation block at the end of Markdown (default: false)' },
         overwrite: { type: 'boolean', description: 'Overwrite existing file if present (default: true)' },
       },
       required: ['paper', 'output_dir'],
@@ -44,6 +45,7 @@ export const MCP_TOOLS = [
         front_matter_style: { type: 'string', enum: ['standard', 'obsidian'], description: 'YAML Front Matter preset: standard or obsidian' },
         custom_tags: { type: 'string', description: 'Optional comma-separated YAML tags' },
         include_metadata: { type: 'boolean', description: 'Include YAML Front Matter metadata block (default: true)' },
+        append_bibtex: { type: 'boolean', description: 'Append a ## BibTeX citation block at the end of Markdown (default: false)' },
       },
       required: ['paper'],
     },
@@ -59,6 +61,7 @@ export const MCP_TOOLS = [
         front_matter_style: { type: 'string', enum: ['standard', 'obsidian'], description: 'YAML Front Matter preset: standard or obsidian' },
         custom_tags: { type: 'string', description: 'Optional comma-separated YAML tags' },
         include_metadata: { type: 'boolean', description: 'Include YAML Front Matter metadata block (default: true)' },
+        append_bibtex: { type: 'boolean', description: 'Append a ## BibTeX citation block at the end of Markdown (default: false)' },
         overwrite: { type: 'boolean', description: 'Overwrite existing file if present (default: true)' },
       },
     },
@@ -80,6 +83,7 @@ export const MCP_TOOLS = [
         front_matter_style: { type: 'string', enum: ['standard', 'obsidian'], description: 'YAML Front Matter preset: standard or obsidian' },
         custom_tags: { type: 'string', description: 'Optional comma-separated YAML tags' },
         include_metadata: { type: 'boolean', description: 'Include YAML Front Matter metadata block (default: true)' },
+        append_bibtex: { type: 'boolean', description: 'Append a ## BibTeX citation block at the end of Markdown (default: false)' },
         overwrite: { type: 'boolean', description: 'Overwrite existing file if present (default: true)' },
       },
       required: ['html'],
@@ -102,6 +106,7 @@ export const MCP_TOOLS = [
         front_matter_style: { type: 'string', enum: ['standard', 'obsidian'], description: 'YAML Front Matter preset: standard or obsidian' },
         custom_tags: { type: 'string', description: 'Optional comma-separated YAML tags' },
         include_metadata: { type: 'boolean', description: 'Include YAML Front Matter metadata block (default: true)' },
+        append_bibtex: { type: 'boolean', description: 'Append a ## BibTeX citation block at the end of Markdown (default: false)' },
         overwrite: { type: 'boolean', description: 'Overwrite existing files if present (default: true)' },
       },
       required: ['papers', 'output_dir'],
@@ -123,6 +128,7 @@ function extractBridgeOptions(args = {}) {
   if (args.front_matter_style) options.frontMatterStyle = args.front_matter_style;
   if (args.custom_tags != null) options.customTags = args.custom_tags;
   if (args.include_metadata != null) options.includeMetadata = Boolean(args.include_metadata);
+  if (args.append_bibtex != null) options.appendBibtex = Boolean(args.append_bibtex);
   return options;
 }
 

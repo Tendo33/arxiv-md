@@ -109,11 +109,13 @@ describe('MCP Bridge protocol, offline converter, file writer, and loopback WS e
       authors: ['Ashish Vaswani'],
       year: '2017',
       abstract: 'The dominant sequence transduction models...',
-    }, { frontMatterStyle: 'obsidian', customTags: 'nlp' });
+    }, { frontMatterStyle: 'obsidian', customTags: 'nlp', appendBibtex: true });
 
     expect(fb.source).toBe('arxiv-abstract');
     expect(fb.partial.reason).toBe('no_html');
     expect(fb.content).toContain('## Abstract');
+    expect(fb.content).toContain('## BibTeX');
+    expect(fb.content).toContain('@misc{arxiv170603762');
     expect(fb.content).toContain('source: "arxiv"');
     expect(fb.content).toContain('"nlp"');
   });
@@ -355,5 +357,38 @@ describe('MCP Bridge protocol, offline converter, file writer, and loopback WS e
     await bridge.start();
     expect(listenerCount).toBe(1);
     bridge.stop();
+
+    // Verify configured mcpVaultSubdir default is applied when saveToVault omits subdir
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'arxiv-md-subdir-test-'));
+    const vaultRoot = path.join(tmpDir, 'MyVault');
+    const token = generateMcpToken();
+    const wsServer = createWsBridgeServer({ port: 0, token, vaultDir: vaultRoot, requestTimeoutMs: 5000 });
+    let ext = null;
+    try {
+      const addr = await wsServer.start();
+      ext = createMcpBridge({
+        storage: {
+          local: {
+            get: async () => ({ mcpEnabled: true, mcpPort: addr.port, mcpToken: token, mcpVaultSubdir: 'Papers/arXiv' }),
+          },
+        },
+        runtime: { getManifest: () => ({ version: '1.5.1' }) },
+        WebSocketImpl: globalThis.WebSocket,
+        heartbeatMs: 60000,
+      });
+      await ext.start();
+      const deadline = Date.now() + 3000;
+      while ((!wsServer.isConnected() || ext.getStatus().state !== 'connected') && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      expect(ext.getStatus().vaultSubdir).toBe('Papers/arXiv');
+      const res = await ext.saveToVault({ filename: 'paper.md', content: '# Paper Body\n' });
+      expect(res.relativePath).toBe(path.join('Papers', 'arXiv', 'paper.md'));
+      expect(res.estimatedTokens).toBeGreaterThan(0);
+    } finally {
+      if (ext) ext.stop();
+      await wsServer.stop();
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });

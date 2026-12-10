@@ -16,6 +16,7 @@ import {
   normalizeVaultSubdir,
 } from '../utils/mcp-protocol.js';
 import { buildFrontMatter, renderFilename } from '../core/export-options.js';
+import { buildArxivBibtex } from '../content/bibtex.js';
 
 const RECONNECT_DELAYS_MS = [2000, 5000, 10000, 20000];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -83,7 +84,10 @@ export function buildAbstractFallbackMarkdown(meta = {}, exportOptions = {}) {
   const authorLine = authors.length ? `**Authors:** ${authors.join(', ')}\n\n` : '';
   const linkLine = url ? `**arXiv:** [${arxivId}](${url}) · [PDF](https://arxiv.org/pdf/${arxivId}.pdf)\n\n` : '';
   const abstractBody = meta.abstract ? `## Abstract\n\n${meta.abstract}\n` : '';
-  const content = `${fm}# ${title}\n\n${authorLine}${linkLine}${abstractBody}`;
+  const baseContent = `${fm}# ${title}\n\n${authorLine}${linkLine}${abstractBody}`;
+  const content = exportOptions.appendBibtex
+    ? `${baseContent.trimEnd()}\n\n## BibTeX\n\n\`\`\`bibtex\n${buildArxivBibtex({ arxivId, title, authors, year }).trim()}\n\`\`\`\n`
+    : baseContent;
   const filename = exportOptions.filenameTemplate
     ? renderFilename(exportOptions.filenameTemplate, { title, id: arxivId, authors, year }, 'md')
     : renderFilename('{title}', { title, id: arxivId, authors, year }, 'md');

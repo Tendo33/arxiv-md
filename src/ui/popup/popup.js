@@ -439,10 +439,11 @@ async function runCopyBibtex() {
     await navigator.clipboard.writeText(bib);
     btn.classList.add('is-done');
     if (label) label.textContent = tr.popup_quick_bibtex_copied || 'BibTeX copied';
-    setTimeout(() => {
+    const resetTimer = setTimeout(() => {
       btn.classList.remove('is-done');
       if (label) label.textContent = t().popup_quick_bibtex || 'Copy BibTeX';
     }, 1600);
+    if (resetTimer && typeof resetTimer.unref === 'function') resetTimer.unref();
   } catch (error) {
     logger.warn('BibTeX clipboard write failed:', error);
   } finally {
@@ -490,7 +491,8 @@ async function runVaultSave() {
     const target = info.vaultDirName && info.relativePath
       ? `${info.vaultDirName}/${info.relativePath}`
       : (info.relativePath || '');
-    showOk(target, tr.popup_vault_saved || 'Saved to Vault');
+    const tokenHint = info.estimatedTokens ? ` · ${formatTokenCount(info.estimatedTokens)}` : '';
+    showOk(`${target}${tokenHint}`, tr.popup_vault_saved || 'Saved to Vault');
   } else {
     showErr(tr.popup_vault_failed || 'Vault save failed', res?.error || '');
   }
