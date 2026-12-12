@@ -2,11 +2,20 @@
 
 This file records release notes and documentation-visible changes to the repository.
 
-For current product behavior, prefer `README.md` (中文), `README.en.md` (English), and the files under `docs/`, because historical release notes may describe older workflows.
+For current product behavior, prefer `README.md` (中文), `README_en.md` (English), and the files under `docs/`, because historical release notes may describe older workflows.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.6.0] - 2026-12-12
+
+### 新增
+- **弹窗 BibTeX 快捷栏与批量 MCP 工具**：弹窗新增一键复制 BibTeX、导出附带 BibTeX（`appendBibtex`）、知识库子目录（`vaultSubdir`）、Token 预估统计与 `arxiv_batch_save` 批量导出工具。
+- **统一路由接入**：支持通过零依赖统一包 `npx -y to-md-mcp`（[Tendo33/to-md-mcp](https://github.com/Tendo33/to-md-mcp)）一条配置同时接管 arXiv、知乎与期刊三款扩展。
+
+### 改进与修复
+- **工程质量**：将 `mcp/**/*.js` 纳入 ESLint 检查范围，清理弹窗 BibTeX 定时器引用，修复 MCP 离线兜底透传 `append_bibtex` 与 Vault Token 统计，支持 WCAG 320px 回流布局。
 
 ## [1.5.1] - 2026-12-07
 

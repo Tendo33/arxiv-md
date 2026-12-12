@@ -13,7 +13,7 @@ import { estimateMarkdownStats } from '../src/core/export-options.js';
 export const MCP_SPEC_VERSION = '2024-11-05';
 export const SERVER_INFO = Object.freeze({
   name: 'arxiv-md-mcp',
-  version: '1.5.1',
+  version: '1.6.0',
 });
 
 export const MCP_TOOLS = [

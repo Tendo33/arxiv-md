@@ -1,6 +1,6 @@
 {
   "name": "arxiv-md",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "arXiv to Markdown — browser extension that saves arXiv papers as clean Markdown, with math, tables and references intact.",
   "author": "SimonSun",
   "license": "MIT",
@@ -22,7 +22,7 @@
     "verify:dist:chrome": "node scripts/verify-dist.js dist --target=chrome",
     "verify:dist:firefox": "node scripts/verify-dist.js dist-firefox --target=firefox",
     "dev": "webpack --mode development --watch",
-    "lint": "eslint src/**/*.js \"packages/pdf-parse-core/src/**/*.js\"",
+    "lint": "eslint src/**/*.js \"mcp/**/*.js\" \"packages/pdf-parse-core/src/**/*.js\"",
     "test": "jest --runInBand",
     "test:e2e": "npm run build && node scripts/e2e-shortcut.js && node scripts/e2e-popup-a11y.js && node scripts/e2e-popup-tasklist.js && node scripts/e2e-popup-width.js && node scripts/e2e-popup-dnr-note.js && node scripts/e2e-settings-provider-pick.js && node scripts/e2e-abs-buttons.js && node scripts/e2e-popup-addendum.js && node scripts/e2e-focus-red.js && node scripts/e2e-keepalive.js",
     "package": "npm run build && npm run build:firefox && npm run verify:dist:chrome && npm run verify:dist:firefox && node scripts/package.js",
