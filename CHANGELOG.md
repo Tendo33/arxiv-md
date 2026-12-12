@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### 改进与修复
 - **工程质量**：将 `mcp/**/*.js` 纳入 ESLint 检查范围，清理弹窗 BibTeX 定时器引用，修复 MCP 离线兜底透传 `append_bibtex` 与 Vault Token 统计，支持 WCAG 320px 回流布局。
+- **桥接健壮性与隐私说明**：加固 `mcp/ws-bridge.js` 超时与优雅停机连接清理，并在 `PRIVACY.md` 补充可选 `127.0.0.1:17390` 本地桥接说明。
 
 ## [1.5.1] - 2026-12-07
 
