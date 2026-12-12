@@ -31,7 +31,7 @@
     "test:core-coverage": "jest --runInBand tests/pdf-core --coverage --collectCoverageFrom='packages/pdf-parse-core/src/**/*.js' --coverageThreshold='{\"global\":{\"lines\":85}}'"
   },
   "dependencies": {
-    "linkedom": "^0.18.12",
+    "linkedom": "^0.18.15",
     "turndown": "^7.2.0",
     "turndown-plugin-gfm": "^1.0.2"
   },
