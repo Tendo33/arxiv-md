@@ -563,6 +563,7 @@ async function exportPaperForMcp({ arxivId, url, tabId = null, options = {} }) {
           source: result.metadata?.source || 'arxiv-html',
           content: result.markdown,
           incomplete: Boolean(result.integrity && result.integrity.complete === false),
+          integrity: result.integrity || null,
         };
       } catch (htmlErr) {
         logger.debug('MCP HTML conversion fell back to abstract:', htmlErr?.message || htmlErr);
