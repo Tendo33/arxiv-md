@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: 2026-10-30**
+**Last updated: 2026-12-12**
 
 ## Overview
 
@@ -92,6 +92,14 @@ MinerU is operated by 上海人工智能创新中心（上海人工智能实验�
 The extension sends your MinerU bearer token, the PDF link for the selected paper, the model and language options, and the arXiv ID as task metadata to `mineru.net`. It does not upload the PDF file. MinerU processes the paper on its own service and returns a ZIP result URL (`cdn-mineru.openxlab.org.cn`), which the extension downloads. MinerU's domain access is unchanged from earlier versions and is granted at install.
 
 Parsing providers are third parties, and their own terms govern how they process and retain what you submit. Neither Baidu AI Studio (PaddleOCR) nor MinerU publishes a specific retention period for uploaded files or parse results. The applicable policy is the [Baidu privacy policy (in Chinese)](https://www.baidu.com/duty/yinsiquan.html) (百度隐私权保护声明). For reference, the [PaddlePaddle AI Studio privacy policy (in Chinese)](https://aistudio.baidu.com/privacy) (【飞桨AiStudio】隐私政策) states that it applies to access via "WeChat Mini Program and mobile browsers (excluding PC)" (「微信小程序、移动端浏览器（不含PC端）」), so it does not cover API calls made by this extension; it defers to the Baidu privacy policy for anything it doesn't address. That AI Studio policy says only that information is kept "for the period necessary to provide the service". Don't send PDFs you aren't allowed to share with a third party.
+
+### Optional Local Agent / MCP Bridge (Loopback Only)
+
+If you explicitly enable the optional **Agent / MCP & Direct Vault Save** bridge in Settings, the extension connects over WebSocket strictly to `ws://127.0.0.1:<port>` (default port `17890`) on your own computer so a local MCP server (either the repository's `mcp/server.js` or the unified [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) router) can export papers or write Markdown directly to your local vault.
+
+- **Off by default**: no local socket connection is attempted until you enable the bridge.
+- **Loopback only**: requests never leave `127.0.0.1` and require no extra permissions.
+- **Local-only credentials**: bridge configuration and pairing tokens are kept exclusively in `chrome.storage.local` (never synced) and stop immediately when disabled.
 
 ## What The Extension Does Not Do
 
