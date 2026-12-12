@@ -426,9 +426,11 @@ export function createMcpBridge({
         Promise.resolve()
           .then(() => handleRpc(msg.method, msg.params || {}))
           .then((result) => {
+            if (ws !== socket) return;
             sendJson({ type: 'response', id: msg.id, ok: true, result });
           })
           .catch((error) => {
+            if (ws !== socket) return;
             sendJson({
               type: 'response',
               id: msg.id,
