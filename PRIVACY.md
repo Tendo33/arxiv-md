@@ -95,7 +95,7 @@ Parsing providers are third parties, and their own terms govern how they process
 
 ### Optional Local Agent / MCP Bridge (Loopback Only)
 
-If you explicitly enable the optional **Agent / MCP & Direct Vault Save** bridge in Settings, the extension connects over WebSocket strictly to `ws://127.0.0.1:<port>` (default port `17890`) on your own computer so a local MCP server (either the repository's `mcp/server.js` or the unified [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) router) can export papers or write Markdown directly to your local vault.
+If you explicitly enable the optional **Agent / MCP & Direct Vault Save** bridge in Settings, the extension connects over WebSocket strictly to `ws://127.0.0.1:<port>` (default port `17390`) on your own computer so a local MCP server (either the repository's `mcp/server.js` or the unified [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) router) can export papers or write Markdown directly to your local vault.
 
 - **Off by default**: no local socket connection is attempted until you enable the bridge.
 - **Loopback only**: requests never leave `127.0.0.1` and require no extra permissions.
