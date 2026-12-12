@@ -8,6 +8,9 @@ module.exports = {
       presets: [['@babel/preset-env', { targets: { node: 'current' } }]],
     }],
   },
+  transformIgnorePatterns: [
+    '/node_modules/(?!(css-select|css-what|cssomnom|htmlparser2|domutils|domhandler|domelementtype|dom-serializer|nth-check|boolbase|entities)/)',
+  ],
   moduleNameMapper: {
     '^@pdf-core/(.*)$': '<rootDir>/packages/pdf-parse-core/src/$1',
     '^@core/(.*)$': '<rootDir>/src/core/$1',
