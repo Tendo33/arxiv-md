@@ -19,6 +19,29 @@ Direct Markdown output or disk write (`*.md`)
 
 ## Quick Setup
 
+### Option A: Recommended — Unified `to-md-mcp` (zero clone, 1 config for all 3 extensions)
+
+Use [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) to route `arxiv-md` (17390), `zhihu-md` (17389), and `journal-md` (17391) in a single MCP server:
+
+```bash
+npx to-md-mcp init
+```
+
+Then add one entry to Claude Code, Cursor, or Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "to-md": {
+      "command": "npx",
+      "args": ["-y", "to-md-mcp"]
+    }
+  }
+}
+```
+
+### Option B: Standalone `mcp/bin.js` from this repo
+
 1. Open the extension's **Settings → Agent / MCP**.
 2. Toggle **Enable local MCP bridge**, note the port (default `17390`) and auto-generated Pairing Token (or click **Copy config**).
 3. Add the snippet to your MCP client config (`.mcp.json`, `~/.cursor/mcp.json`, or `claude_desktop_config.json`):
