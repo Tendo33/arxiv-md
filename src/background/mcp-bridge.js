@@ -18,7 +18,7 @@ import {
 import { buildFrontMatter, renderFilename } from '../core/export-options.js';
 import { buildArxivBibtex } from '../content/bibtex.js';
 
-const RECONNECT_DELAYS_MS = [2000, 5000, 10000, 20000];
+const RECONNECT_DELAYS_MS = [500, 2000, 5000, 10000, 20000];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const ARXIV_URL_ID_RE = /(?:arxiv\.org\/(?:abs|pdf|html)\/|ar5iv(?:\.labs\.arxiv)?\.org\/html\/|export\.arxiv\.org\/abs\/)((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?)/i;
@@ -299,9 +299,14 @@ export function createMcpBridge({
       let createdTabId = null;
       let targetTabId;
       try {
-        const existingTabs = typeof tabs.query === 'function'
-          ? await tabs.query({ url: `https://arxiv.org/*/${arxivId}*` })
-          : [];
+        let existingTabs = [];
+        if (typeof tabs.query === 'function') {
+          try {
+            existingTabs = await tabs.query({ url: `https://arxiv.org/*/${arxivId}*` }) || [];
+          } catch {
+            existingTabs = [];
+          }
+        }
         if (existingTabs && existingTabs.length > 0 && existingTabs[0].id != null) {
           targetTabId = existingTabs[0].id;
         } else {
