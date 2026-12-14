@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-14
+
+### 修复与改进
+- **MCP 完整性报告透传与桥接加固**：`exportPaperForMcp` 透传 `integrity` 质量诊断报告给 `to-md-mcp`；为 `tabs.query` 增加异常兜底并将首次重连退避由 `2000ms` 降至 `500ms`，加速 Broker 故障转移恢复。
+- **依赖安全与测试工具链**：修复 `css-what` / `linkedom` 安全告警（`npm audit` 零漏洞）并完善 Jest ESM 转换配置。
+
 ## [1.6.0] - 2026-12-12
 
 ### 新增
