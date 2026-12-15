@@ -1,5 +1,8 @@
 # arXiv to Markdown MCP Server
 
+> [!TIP]
+> **Recommended: [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp).** `npx -y to-md-mcp` serves the arXiv, Zhihu, and Journal extensions from one MCP entry with no clone. Run `npx to-md-mcp init`, then paste its token into Settings → Agent / MCP Bridge → Pairing Token. The standalone server below still works.
+
 Let Claude Code, Cursor, Claude Desktop, and other AI agents directly read or save arXiv papers as clean Markdown (LaTeX math, tables, references, and YAML Front Matter intact) through the local **arXiv to Markdown** browser extension — or convert raw arXiv/ar5iv HTML completely offline.
 
 ## How It Works

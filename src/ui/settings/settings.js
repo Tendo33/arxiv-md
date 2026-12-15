@@ -23,9 +23,11 @@ import {
 import {
   DEFAULT_MCP_PORT,
   MCP_STORAGE_DEFAULTS,
-  buildMcpClientConfig,
+  buildUnifiedMcpClientConfig,
   generateMcpToken,
   normalizeMcpPort,
+  normalizeMcpToken,
+  resolveMcpTokenInput,
   normalizeVaultSubdir,
 } from '@utils/mcp-protocol';
 
@@ -193,8 +195,8 @@ function updateMcpConfigPreview() {
   const codeEl = document.getElementById('mcpConfigJson');
   if (!codeEl) return;
   const port = normalizeMcpPort(document.getElementById('mcpPort')?.value).port;
-  const token = document.getElementById('mcpToken')?.value || '';
-  codeEl.textContent = buildMcpClientConfig({ port, token });
+  const { token } = normalizeMcpToken(document.getElementById('mcpToken')?.value);
+  codeEl.textContent = buildUnifiedMcpClientConfig({ port, token });
 }
 
 function renderMcpStatus(status) {
@@ -277,10 +279,13 @@ async function saveMcpSettings({ regenToken = false } = {}) {
     if (!parsedSubdir.error) subdirEl.value = parsedSubdir.subdir;
   }
 
-  let token = tokenEl?.value?.trim() || '';
-  if (regenToken || (enabled && !token)) {
-    token = generateMcpToken();
-    if (tokenEl) tokenEl.value = token;
+  // 可粘贴 `npx to-md-mcp init` 生成的共享 Token；格式不对时保留原 Token 并提示
+  const { token, invalid: tokenInvalid } = resolveMcpTokenInput({ raw: tokenEl?.value, regen: regenToken, enabled });
+  const tokenNoteEl = document.getElementById('noteMcpToken');
+  if (tokenNoteEl) tokenNoteEl.textContent = tokenInvalid ? t.mcp_token_err : '';
+  if (tokenEl) {
+    tokenEl.classList.toggle('is-invalid', tokenInvalid);
+    if (!tokenInvalid) tokenEl.value = token;
   }
 
   updateMcpConfigPreview();
@@ -288,7 +293,7 @@ async function saveMcpSettings({ regenToken = false } = {}) {
     await chrome.storage.local.set({
       mcpEnabled: enabled,
       mcpPort: parsed.port,
-      mcpToken: token,
+      ...(tokenInvalid ? {} : { mcpToken: token }),
       ...(parsedSubdir.error ? {} : { mcpVaultSubdir: parsedSubdir.subdir }),
     });
     showSaveStatus(t.toast_saved, 'success');
@@ -476,6 +481,7 @@ function bindEvents() {
   document.getElementById('mcpEnabled')?.addEventListener('change', () => saveMcpSettings());
   document.getElementById('mcpPort')?.addEventListener('change', () => saveMcpSettings());
   document.getElementById('mcpVaultSubdir')?.addEventListener('change', () => saveMcpSettings());
+  document.getElementById('mcpToken')?.addEventListener('change', () => saveMcpSettings());
   document.getElementById('mcpRegenToken')?.addEventListener('click', () => saveMcpSettings({ regenToken: true }));
   document.getElementById('mcpCopyToken')?.addEventListener('click', async () => {
     const val = document.getElementById('mcpToken')?.value || '';

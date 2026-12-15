@@ -218,17 +218,6 @@
           <section class="settings-section grp-flush" aria-labelledby="exportFmtTitle">
             <div class="grp-title" id="exportFmtTitle" data-i18n="export_fmt_title">Output Formatting</div>
 
-            <div class="option-item option-item--field">
-              <div class="option-content">
-                <label class="option-label" id="labelMcpVaultSubdir" for="mcpVaultSubdir" data-i18n="mcp_vault_subdir_label">Vault subfolder</label>
-                <div class="option-desc" id="descMcpVaultSubdir" data-i18n="mcp_vault_subdir_desc">Optional relative folder inside your Vault for Direct Vault Save (e.g. Papers/arXiv).</div>
-              </div>
-              <div class="field-col">
-                <input type="text" id="mcpVaultSubdir" name="mcpVaultSubdir" data-i18n-placeholder="mcp_vault_subdir_placeholder" placeholder="Papers/arXiv" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelMcpVaultSubdir" aria-describedby="descMcpVaultSubdir noteMcpVaultSubdir" />
-                <div class="field-note" id="noteMcpVaultSubdir" role="status" aria-live="polite"></div>
-              </div>
-            </div>
-
             <div class="option-item option-item--stack">
               <div class="option-row-top">
                 <div class="option-content">
@@ -251,17 +240,6 @@
               <div class="live-preview">
                 <span class="preview-tag" data-i18n="export_preview_label">Preview</span>
                 <code id="filenamePreview">Attention Is All You Need (2017).md</code>
-              </div>
-            </div>
-
-            <div class="option-item option-item--field">
-              <div class="option-content">
-                <label class="option-label" id="labelMcpVaultSubdir" for="mcpVaultSubdir" data-i18n="mcp_vault_subdir_label">Vault subfolder</label>
-                <div class="option-desc" id="descMcpVaultSubdir" data-i18n="mcp_vault_subdir_desc">Optional relative folder inside your Vault for Direct Vault Save (e.g. Papers/arXiv).</div>
-              </div>
-              <div class="field-col">
-                <input type="text" id="mcpVaultSubdir" name="mcpVaultSubdir" data-i18n-placeholder="mcp_vault_subdir_placeholder" placeholder="Papers/arXiv" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelMcpVaultSubdir" aria-describedby="descMcpVaultSubdir noteMcpVaultSubdir" />
-                <div class="field-note" id="noteMcpVaultSubdir" role="status" aria-live="polite"></div>
               </div>
             </div>
 
@@ -323,7 +301,7 @@
             <div class="option-item">
               <div class="option-content">
                 <label class="option-label" id="labelMcpEnabled" for="mcpEnabled" data-i18n="mcp_enable_label">Enable local MCP bridge</label>
-                <div class="option-desc" id="descMcpEnabled" data-i18n="mcp_enable_desc">Connects to ws://127.0.0.1 running mcp/bin.js to serve agent paper read/save requests.</div>
+                <div class="option-desc" id="descMcpEnabled" data-i18n="mcp_enable_desc">Connects to to-md-mcp (npx -y to-md-mcp) on ws://127.0.0.1 to serve agent read and save requests.</div>
               </div>
               <span class="switch">
                 <input type="checkbox" role="switch" id="mcpEnabled" aria-labelledby="labelMcpEnabled" aria-describedby="descMcpEnabled" />
@@ -357,14 +335,15 @@
               <div class="option-row-top">
                 <div class="option-content">
                   <label class="option-label" id="labelMcpToken" for="mcpToken" data-i18n="mcp_token_label">Pairing Token</label>
-                  <div class="option-desc" id="descMcpToken" data-i18n="mcp_token_desc">Local auth secret shared with ARXIV_MD_TOKEN in your MCP client config (never synced).</div>
+                  <div class="option-desc" id="descMcpToken" data-i18n="mcp_token_desc">Local pairing secret, never synced. Paste the token printed by npx to-md-mcp init; use the same token in all three extensions to share one MCP config.</div>
                 </div>
                 <div class="token-actions">
-                  <input type="text" id="mcpToken" name="mcpToken" readonly class="field text-input token-input" aria-labelledby="labelMcpToken" aria-describedby="descMcpToken" />
+                  <input type="text" id="mcpToken" name="mcpToken" autocomplete="off" spellcheck="false" maxlength="128" class="field text-input token-input" aria-labelledby="labelMcpToken" aria-describedby="descMcpToken noteMcpToken" />
                   <button id="mcpCopyToken" class="btn btn-secondary btn-xs" type="button" data-i18n="mcp_copy_btn">Copy</button>
                   <button id="mcpRegenToken" class="btn btn-ghost btn-xs" type="button" data-i18n="mcp_regen_btn">Regenerate</button>
                 </div>
               </div>
+              <div class="field-note" id="noteMcpToken" role="status" aria-live="polite"></div>
             </div>
           </section>
 
@@ -372,7 +351,7 @@
             <div class="code-card-hd">
               <div>
                 <b data-i18n="mcp_config_title">MCP Client Config (Claude Code / Cursor / Claude Desktop)</b>
-                <span class="code-card-sub" data-i18n="mcp_config_sub">Replace the path in args with the absolute path to arxiv-md/mcp/bin.js on your machine.</span>
+                <span class="code-card-sub" data-i18n="mcp_config_sub">Paste into your Claude Code / Cursor / Claude Desktop MCP config. One entry serves the Zhihu, arXiv, and Journal extensions.</span>
               </div>
               <button id="mcpCopyConfig" class="btn btn-primary btn-xs" type="button" data-i18n="mcp_copy_config_btn">Copy config</button>
             </div>

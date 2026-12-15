@@ -109,7 +109,7 @@ npm run build
 
 <img src="docs/screenshots/settings.png" alt="设置页" width="760" />
 
-<sub><strong>设置页</strong> — 切换导出方式、配置 PDF 解析 Key 与界面选项</sub>
+<sub><strong>设置页</strong> — 选择导出方式、界面语言与外观主题，以及页面入口开关</sub>
 
 </div>
 

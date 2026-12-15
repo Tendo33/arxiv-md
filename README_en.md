@@ -109,7 +109,7 @@ Open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and 
 
 <img src="docs/screenshots/settings.png" alt="Settings page" width="760" />
 
-<sub><strong>Settings page</strong> — export mode, on-device PDF parsing keys, and UI preferences</sub>
+<sub><strong>Settings page</strong> — export mode, interface language and theme, and page entry toggles</sub>
 
 </div>
 

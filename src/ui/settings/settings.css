@@ -626,7 +626,7 @@ a:focus-visible {
 .mcp-status-banner[data-state="error"] b { color: var(--danger); }
 
 .token-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.token-input { width: 220px; color: var(--text-2); }
+.token-input { width: 264px; font-family: var(--font-mono); font-size: var(--fs-xs); }
 
 .code-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
 .code-card-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
