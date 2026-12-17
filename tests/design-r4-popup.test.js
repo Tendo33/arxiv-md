@@ -39,7 +39,7 @@ describe('M3 英文 360 下次按钮不截断', () => {
     expect(css).toMatch(/\.acts \.btn>span\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/);
     expect(css).not.toContain('.acts{grid-template-columns:1fr}');
     const html = fs.readFileSync(path.join(__dirname, '../src/ui/popup/popup.html'), 'utf8');
-    expect(html).toMatch(/id="pdfBtn"[^>]*><span data-i18n="popup_btn_pdf">/);
+    expect(html).toMatch(/id="pdfBtn"[\s\S]*?<span[^>]*data-i18n="popup_btn_pdf">/);
   });
 });
 

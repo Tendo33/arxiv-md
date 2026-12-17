@@ -148,8 +148,17 @@ body{min-width:360px}
   color: var(--brand-text);
 }
 .chip-toggle.chip-action {
+  margin-left: auto;
   min-width: 96px;
   justify-content: center;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text);
+}
+.chip-toggle.chip-action:hover {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
 }
 .chip-toggle.is-done {
   background: var(--success-bg);
@@ -267,8 +276,8 @@ body{min-width:360px}
 .acts .btn{min-width:0}
 .acts .btn>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acts .btn>span{line-height:1.3}
-.acts #mineruBtn{flex-direction:column;gap:2px;padding-top:4px;padding-bottom:4px;line-height:1.2}
-.acts #mineruBtn .backend-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts #mineruBtn,
+.acts #pdfBtn { min-height: 36px; }
 .backend-label { font-weight: 400; font-size: 12px; color: var(--text-2); }
 
 .btn-xs{min-height:28px;padding:0 8px}

@@ -220,7 +220,6 @@ body.opt-body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-xl);
-  box-shadow: var(--shadow-1);
   padding: 18px 20px;
 }
 .settings-section.grp-flush {
@@ -692,12 +691,18 @@ a:focus-visible {
   .sidebar-nav {
     flex-direction: row;
     overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
     max-width: 100%;
-    padding: 4px;
-    border-radius: var(--r-lg);
-    background: var(--surface);
-    border: 1px solid var(--border);
+    padding: 0 22px 8px 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
   }
+  .sidebar-nav::-webkit-scrollbar { display: none; }
   .nav-item { width: auto; flex: none; white-space: nowrap; }
   .option-item { flex-wrap: wrap; gap: 12px; }
   .segmented { max-width: 100%; flex-wrap: wrap; }

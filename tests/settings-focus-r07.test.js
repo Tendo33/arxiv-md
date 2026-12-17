@@ -13,12 +13,13 @@ const rule = (sel) => {
   return css.slice(i, css.indexOf('}', i));
 };
 
-// 系列外壳：--focus-ring 映射到 ui-v2 的 --focus（arXiv 品牌下亮 #2563eb / 暗 #60a5fa），设置页不再自己定义颜色
-test('--focus-ring = ui-v2 --focus，亮色 #2563eb、暗色 #60a5fa', () => {
+// 系列外壳：--focus-ring 映射到 ui-v3 的 --focus（arXiv 品牌下亮 #2563eb / 暗 #93c5fd），设置页不再自己定义颜色
+test('--focus-ring = ui-v3 --focus，亮色 #2563eb、暗色 #93c5fd', () => {
   expect(css).toMatch(/--focus-ring: var\(--focus\);/);
-  const v2 = fs.readFileSync(path.join(__dirname, '../src/ui/shared/ui-v2.css'), 'utf8');
-  const [light, dark] = [...v2.matchAll(/--focus:(#[0-9a-f]{6})/g)].map((m) => m[1]);
-  expect([light, dark]).toEqual(['#2563eb', '#60a5fa']);
+  const v3 = fs.readFileSync(path.join(__dirname, '../src/ui/shared/ui-v3.css'), 'utf8');
+  const head = v3.slice(0, v3.indexOf('@media (prefers-color-scheme: dark)'));
+  expect(head).toMatch(/:root\s*\{[^}]*--focus:\s*#2563eb;/);
+  expect(head).toMatch(/\[data-theme="dark"\]\s*\{[^}]*--focus:\s*#93c5fd;/);
 });
 
 test.each(['.input-field:focus-visible', '.btn-icon:focus-visible', '.btn:focus-visible', 'a:focus-visible'])(

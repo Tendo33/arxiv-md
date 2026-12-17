@@ -122,7 +122,10 @@ async function loadActiveProvider() {
 
 function renderBackend() {
   const el = $('backendLabel');
-  if (el) el.textContent = (t().popup_backend || '({provider})').replace('{provider}', providerLabel(active.id));
+  const suffix = (t().popup_backend || '({provider})').replace('{provider}', providerLabel(active.id));
+  if (el) el.textContent = suffix;
+  const btn = $('mineruBtn');
+  if (btn) btn.title = `${t().popup_btn_mineru || 'PDF parsing'} ${suffix}`;
   // 复审 P2-A：后端随 sync 过来了，但 Key 不同步 → 打开弹窗就提示在本设备重新填写
   renderKeyHint(document, active, t(), providerLabel(active.id), currentLang); // R09
 }
@@ -293,12 +296,17 @@ function renderRecent() {
   if (!wrap) return;
   const tr = t();
   const empty = !currentTasks.length;
-  // 不是论文页、也没有任务时不显示任务区：空状态卡已经说明了去哪里，「还没有任务」只是噪音
-  wrap.classList.toggle('hidden', empty && !ctx.supported);
-  if (empty && !ctx.supported) return;
-  $('recentEmpty').classList.toggle('hidden', !empty);
-  $('taskList').classList.toggle('hidden', empty);
-  if (empty) { $('recentAll').classList.add('hidden'); $('clearCompletedBtn').classList.add('hidden'); return; }
+  // 无任务时收起整个任务区（对齐 zhihu-md / journal-md），避免空框常驻占高
+  wrap.classList.toggle('hidden', empty);
+  if (empty) {
+    $('recentEmpty').classList.add('hidden');
+    $('taskList').classList.add('hidden');
+    $('recentAll').classList.add('hidden');
+    $('clearCompletedBtn').classList.add('hidden');
+    return;
+  }
+  $('recentEmpty').classList.add('hidden');
+  $('taskList').classList.remove('hidden');
   const list = showAll ? recentTasks(currentTasks, Infinity) : recentTasks(currentTasks, 3);
   // 设计验收 M8：重绘会替换掉行内按钮；焦点原本在任务行里就按 taskId 找回来，不让它掉到 body
   const focused = document.activeElement;

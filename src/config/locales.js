@@ -645,7 +645,7 @@ export const translations = {
     popup_mcp_connecting: '正在连接 MCP…',
     popup_mcp_error: 'MCP 未连接',
     popup_mcp_disabled: 'MCP 未启用',
-    nav_general: '通用与语言',
+    nav_general: '通用与行为',
     nav_export: 'PDF 与输出格式',
     nav_mcp: 'Agent / MCP',
     nav_about: '关于与系列',
