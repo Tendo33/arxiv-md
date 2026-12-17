@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-17
+
+### 改进与清理
+- **弹窗视觉与交互打磨**：快捷栏将「复制 BibTeX」一次性动作按钮与「Obsidian」开关胶囊做形状与位置区分；`PDF 解析`、`下载 PDF` 次按钮补齐图标并压回单行等高（解析服务名保留在 tooltip 与 `aria-describedby` 中）；无 PDF 任务时自动收起任务区。
+- **无障碍与窄屏优化**：三仓共享的 `ui-v3.css` 扩大开关点击热区至 `46×34px`（满足 WCAG 2.2 AA `≥24×24px`）；对齐中文设置页侧栏与主标题「通用与行为」；窄屏（≤760px / 320px）横向导航栏增加右侧渐隐滑动提示并隐藏原生滚动条；移除静态设置卡片冗余阴影。
+- **工程清理与商店素材刷新**：删除不再引用的废弃样式 `ui-v2.css`、`series.css` 与旧测试；刷新 README 与 Chrome Web Store 截图至当前 v3 界面。
+
 ## [1.6.2] - 2026-12-15
 
 ### 修复与改进
