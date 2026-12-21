@@ -5,21 +5,14 @@
  * with a user-controlled pairing token so local AI agents (via to-md-mcp or mcp/bin.js) can
  * ask the browser extension to read or export arXiv papers.
  * Requires zero additional browser permissions.
+ *
+ * Connection lifecycle (pairing, reconnect, heartbeat, Vault saves) lives in the shared
+ * mcp-connection.js; this file only maps bridge requests onto this extension's exporters.
  */
 
-import {
-  DEFAULT_MCP_PORT,
-  MCP_HEARTBEAT_MS,
-  MCP_STORAGE_DEFAULTS,
-  buildLoopbackWsUrl,
-  normalizeMcpPort,
-  normalizeVaultSubdir,
-} from '../utils/mcp-protocol.js';
+import { createMcpConnection, sleep } from '../utils/mcp-connection.js';
 import { buildFrontMatter, renderFilename } from '../core/export-options.js';
 import { buildArxivBibtex } from '../content/bibtex.js';
-
-const RECONNECT_DELAYS_MS = [500, 2000, 5000, 10000, 20000];
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const ARXIV_URL_ID_RE = /(?:arxiv\.org\/(?:abs|pdf|html)\/|ar5iv(?:\.labs\.arxiv)?\.org\/html\/|export\.arxiv\.org\/abs\/)((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?)/i;
 const BARE_ARXIV_ID_RE = /^(?:arXiv:)?((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?)$/i;
@@ -119,90 +112,8 @@ export function createMcpBridge({
   openAndWaitFn,
   exportPaperFn,
   WebSocketImpl = globalThis.WebSocket,
-  heartbeatMs = MCP_HEARTBEAT_MS,
+  heartbeatMs,
 } = {}) {
-  let config = { ...MCP_STORAGE_DEFAULTS };
-  let ws = null;
-  let state = 'disabled'; // 'disabled' | 'connecting' | 'connected' | 'error'
-  let lastError = '';
-  let connectedAt = null;
-  let vaultEnabled = false;
-  let vaultDirName = '';
-  let retryAttempt = 0;
-  let reconnectTimer = null;
-  let heartbeatTimer = null;
-  let lastPongAt = 0;
-  let storageListenerAttached = false;
-  let stopped = false;
-  let nextClientReqId = 1;
-  const pendingClientReqs = new Map();
-
-  function getStatus() {
-    return {
-      enabled: Boolean(config.mcpEnabled),
-      state,
-      port: normalizeMcpPort(config.mcpPort).port,
-      hasToken: Boolean(config.mcpToken),
-      lastError,
-      connectedAt,
-      vaultEnabled: state === 'connected' && vaultEnabled,
-      vaultDirName: state === 'connected' && vaultEnabled ? vaultDirName : '',
-      vaultSubdir: normalizeVaultSubdir(config.mcpVaultSubdir).subdir,
-    };
-  }
-
-  function rejectPendingClientReqs(reason) {
-    for (const [id, entry] of pendingClientReqs) {
-      clearTimeout(entry.timer);
-      entry.reject(new Error(reason));
-      pendingClientReqs.delete(id);
-    }
-  }
-
-  function clearTimers() {
-    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
-  }
-
-  function sendJson(obj) {
-    if (!ws || ws.readyState !== 1) return false;
-    try {
-      ws.send(JSON.stringify(obj));
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  function disconnect(nextState = 'disabled', errorMsg = '') {
-    clearTimers();
-    if (ws) {
-      const prev = ws;
-      ws = null;
-      try { prev.onopen = prev.onmessage = prev.onclose = prev.onerror = null; } catch { /* ignore */ }
-      try { prev.close(1000, 'disabled'); } catch { /* ignore */ }
-    }
-    state = nextState;
-    lastError = errorMsg;
-    if (nextState !== 'connected') {
-      connectedAt = null;
-      vaultEnabled = false;
-      vaultDirName = '';
-      rejectPendingClientReqs('Disconnected from local MCP server');
-    }
-  }
-
-  function scheduleReconnect() {
-    if (stopped || !config.mcpEnabled || !config.mcpToken) return;
-    if (reconnectTimer) clearTimeout(reconnectTimer);
-    const delay = RECONNECT_DELAYS_MS[Math.min(retryAttempt, RECONNECT_DELAYS_MS.length - 1)];
-    retryAttempt += 1;
-    reconnectTimer = setTimeout(() => {
-      reconnectTimer = null;
-      connect();
-    }, delay);
-  }
-
   async function sendToTabWithRetry(tabId, message, attempts = 6, delayMs = 400) {
     let lastErr;
     for (let i = 0; i < attempts; i++) {
@@ -336,236 +247,17 @@ export function createMcpBridge({
     throw err;
   }
 
-  function connect() {
-    if (stopped || !config.mcpEnabled) {
-      disconnect('disabled', '');
-      return;
-    }
-    if (!config.mcpToken) {
-      disconnect('error', 'Missing pairing token');
-      return;
-    }
-    if (typeof WebSocketImpl !== 'function') {
-      disconnect('error', 'WebSocket unavailable');
-      return;
-    }
-
-    disconnect('connecting', '');
-    const wsUrl = buildLoopbackWsUrl(config.mcpPort || DEFAULT_MCP_PORT);
-    let socket;
-    try {
-      socket = new WebSocketImpl(wsUrl);
-    } catch (err) {
-      state = 'error';
-      lastError = err?.message || 'Failed to open WebSocket';
-      scheduleReconnect();
-      return;
-    }
-    ws = socket;
-
-    socket.onopen = () => {
-      if (ws !== socket) return;
-      const version = (() => {
-        try { return runtime?.getManifest?.().version || '0.0.0'; } catch { return '0.0.0'; }
-      })();
-      sendJson({
-        type: 'hello',
-        token: config.mcpToken,
-        extensionVersion: version,
-        capabilities: ['export_paper', 'export_active_tab', 'get_active_tab_info'],
-      });
-    };
-
-    socket.onmessage = (event) => {
-      if (ws !== socket) return;
-      let msg;
-      try {
-        msg = JSON.parse(String(event.data || ''));
-      } catch {
-        return;
-      }
-      if (!msg || typeof msg !== 'object') return;
-
-      if (msg.type === 'welcome') {
-        state = 'connected';
-        lastError = '';
-        connectedAt = Date.now();
-        lastPongAt = connectedAt;
-        vaultEnabled = Boolean(msg.vaultEnabled);
-        vaultDirName = typeof msg.vaultDirName === 'string' ? msg.vaultDirName : '';
-        retryAttempt = 0;
-        logger.info?.('MCP Bridge connected:', wsUrl);
-        if (heartbeatTimer) clearInterval(heartbeatTimer);
-        heartbeatTimer = setInterval(() => {
-          if (lastPongAt && Date.now() - lastPongAt > heartbeatMs * 2.5) {
-            logger.warn?.('MCP Bridge heartbeat timeout; reconnecting...');
-            try { ws?.close(4002, 'Heartbeat timeout'); } catch { /* ignore */ }
-            return;
-          }
-          sendJson({ type: 'ping', ts: Date.now() });
-        }, heartbeatMs);
-        return;
-      }
-
-      if (msg.type === 'vault_save_result' && msg.id != null) {
-        const entry = pendingClientReqs.get(msg.id);
-        if (!entry) return;
-        clearTimeout(entry.timer);
-        pendingClientReqs.delete(msg.id);
-        if (msg.ok) entry.resolve(msg.result);
-        else entry.reject(new Error(msg.error || 'Failed to save to vault'));
-        return;
-      }
-
-      if (msg.type === 'ping') {
-        sendJson({ type: 'pong', ts: msg.ts || Date.now() });
-        return;
-      }
-
-      if (msg.type === 'pong') {
-        lastPongAt = Date.now();
-        return;
-      }
-
-      if (msg.type === 'request' && msg.id != null) {
-        Promise.resolve()
-          .then(() => handleRpc(msg.method, msg.params || {}))
-          .then((result) => {
-            if (ws !== socket) return;
-            sendJson({ type: 'response', id: msg.id, ok: true, result });
-          })
-          .catch((error) => {
-            if (ws !== socket) return;
-            sendJson({
-              type: 'response',
-              id: msg.id,
-              ok: false,
-              error: error?.message || 'Bridge RPC failed',
-              reason: error?.reason || 'unknown',
-            });
-          });
-      }
-    };
-
-    socket.onerror = () => {
-      if (ws !== socket) return;
-      lastError = 'Local MCP server not reachable';
-    };
-
-    socket.onclose = (ev) => {
-      if (ws !== socket) return;
-      clearTimers();
-      ws = null;
-      connectedAt = null;
-      vaultEnabled = false;
-      vaultDirName = '';
-      rejectPendingClientReqs('Disconnected from local MCP server');
-      if (!config.mcpEnabled || stopped) {
-        state = 'disabled';
-        return;
-      }
-      if (ev?.code === 4001) {
-        state = 'error';
-        lastError = 'Token mismatch';
-        return;
-      }
-      state = 'error';
-      lastError = lastError || 'Disconnected from local MCP server';
-      scheduleReconnect();
-    };
-  }
-
-  async function applyConfig(next) {
-    config = {
-      ...MCP_STORAGE_DEFAULTS,
-      ...config,
-      ...next,
-    };
-    retryAttempt = 0;
-    if (config.mcpEnabled) {
-      connect();
-    } else {
-      disconnect('disabled', '');
-    }
-    return getStatus();
-  }
-
-  async function start() {
-    stopped = false;
-    if (!storage?.local?.get) return getStatus();
-    try {
-      const stored = await storage.local.get({ ...MCP_STORAGE_DEFAULTS });
-      await applyConfig(stored || {});
-    } catch { /* ignore in mock envs */ }
-    if (!storageListenerAttached && storage?.onChanged?.addListener) {
-      storageListenerAttached = true;
-      storage.onChanged.addListener((changes, area) => {
-        if (area !== 'local') return;
-        const patch = {};
-        let touched = false;
-        let reconnectNeeded = false;
-        for (const key of ['mcpEnabled', 'mcpPort', 'mcpToken', 'mcpVaultSubdir']) {
-          if (changes[key]) {
-            patch[key] = changes[key].newValue;
-            touched = true;
-            if (key !== 'mcpVaultSubdir') reconnectNeeded = true;
-          }
-        }
-        if (touched) {
-          if (reconnectNeeded) applyConfig(patch);
-          else config = { ...config, ...patch };
-        }
-      });
-    }
-    return getStatus();
-  }
-
-  function stop() {
-    stopped = true;
-    disconnect('disabled', '');
-  }
-
-  function saveToVault(payload, timeoutMs = 30000) {
-    if (state !== 'connected' || !ws || ws.readyState !== 1) {
-      return Promise.reject(new Error('Local MCP server is not connected'));
-    }
-    if (!vaultEnabled) {
-      return Promise.reject(new Error('Direct Vault Save is not enabled on the local MCP server'));
-    }
-    const id = nextClientReqId++;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        pendingClientReqs.delete(id);
-        reject(new Error('Vault save request timed out'));
-      }, timeoutMs);
-      pendingClientReqs.set(id, { resolve, reject, timer });
-      const subdir = payload.subdir !== undefined
-        ? payload.subdir
-        : normalizeVaultSubdir(config.mcpVaultSubdir).subdir;
-      const sent = sendJson({
-        type: 'vault_save',
-        id,
-        filename: payload.filename || 'arxiv-paper.md',
-        content: payload.content || '',
-        subdir,
-        overwrite: Boolean(payload.overwrite),
-      });
-      if (!sent) {
-        clearTimeout(timer);
-        pendingClientReqs.delete(id);
-        reject(new Error('Failed to send vault save request'));
-      }
-    });
-  }
+  const connection = createMcpConnection({
+    handleRpc,
+    logger,
+    storage,
+    runtime,
+    WebSocketImpl,
+    heartbeatMs,
+  });
 
   return {
-    start,
-    stop,
-    connect,
-    disconnect,
-    applyConfig,
-    getStatus,
+    ...connection,
     handleRpc,
-    saveToVault,
   };
 }

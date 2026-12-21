@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 内部
+- MCP 桥接的连接、握手、心跳、重连与 Vault 直存逻辑抽到与 zhihu-md / journal-md 字节一致的 `src/utils/mcp-connection.js`、`mcp-protocol.js`，站点差异集中在 `mcp-identity.js`；由 to-md-mcp 的 `npm run check:parity` 校验三份一致。直存请求统一带上 `subdir`、`imageDir`（默认 `images`）和 `overwrite`，等待上限为 60 秒。
+
 ## [1.6.3] - 2026-12-17
 
 ### 改进与清理
