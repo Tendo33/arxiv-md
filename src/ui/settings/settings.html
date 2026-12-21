@@ -266,6 +266,23 @@
               <pre class="code-preview"><code id="frontmatterPreview"></code></pre>
             </div>
 
+            <div class="option-item option-item--stack">
+              <div class="option-row-top">
+                <div class="option-content">
+                  <label class="option-label" id="labelObsidianVault" for="obsidianVault" data-i18n="export_obsidian_vault_label">Obsidian vault name</label>
+                  <div class="option-desc" id="descObsidianVault" data-i18n="export_obsidian_vault_desc">Fill this in to get a Save to Obsidian button in the popup. It copies the Markdown and hands it to Obsidian, so no local MCP server is needed. The name must match the vault name shown in Obsidian.</div>
+                </div>
+                <input type="text" id="obsidianVault" name="obsidianVault" data-i18n-placeholder="export_obsidian_vault_placeholder" placeholder="My Vault" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelObsidianVault" aria-describedby="descObsidianVault" />
+              </div>
+              <div class="option-row-top option-sub-row">
+                <div class="option-content">
+                  <label class="option-label" id="labelObsidianFolder" for="obsidianFolder" data-i18n="export_obsidian_folder_label">Folder in vault</label>
+                  <div class="option-desc" id="descObsidianFolder" data-i18n="export_obsidian_folder_desc">Optional, relative to the vault root (e.g. Papers/arXiv).</div>
+                </div>
+                <input type="text" id="obsidianFolder" name="obsidianFolder" placeholder="Papers/arXiv" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelObsidianFolder" aria-describedby="descObsidianFolder" />
+              </div>
+            </div>
+
             <div class="option-item">
               <div class="option-content">
                 <label class="option-label" id="labelAppendBibtex" for="appendBibtex" data-i18n="export_bibtex_label">Append BibTeX citation</label>

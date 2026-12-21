@@ -33,6 +33,8 @@ export const STORAGE_KEYS = {
   FRONT_MATTER_STYLE: 'frontMatterStyle',
   CUSTOM_TAGS: 'customTags',
   APPEND_BIBTEX: 'appendBibtex',
+  OBSIDIAN_VAULT: 'obsidianVault',
+  OBSIDIAN_FOLDER: 'obsidianFolder',
 };
 
 /**

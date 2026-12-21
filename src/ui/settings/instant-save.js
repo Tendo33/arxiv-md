@@ -5,6 +5,8 @@ export const FIELDS = [
   { sel: '#autoConvert', read: (el) => el.checked, save: (s, v) => s.setAutoConvert(v) },
   { sel: '#includeMetadata', read: (el) => el.checked, save: (s, v) => s.setIncludeMetadata(v) },
   { sel: '#showPdfFab', read: (el) => el.checked, save: (s, v) => s.setShowPdfFab(v) },
+  { sel: '#obsidianVault', read: (el) => el.value.trim(), save: (s, v) => s.setObsidianVault(v) },
+  { sel: '#obsidianFolder', read: (el) => el.value.trim(), save: (s, v) => s.setObsidianFolder(v) },
   // R4-14：Key 按当前后端保存到 storage.local（change 在失焦且内容有变时触发；清空即删除）
   { sel: '#providerKey', read: (el) => el.value.trim(), save: (s, v, el) => s.setProviderKey(el.dataset.provider || 'paddleocr', v) },
 ];

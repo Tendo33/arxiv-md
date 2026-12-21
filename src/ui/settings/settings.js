@@ -365,6 +365,13 @@ async function loadSettings() {
     if (tagsEl) tagsEl.value = exportOpts.customTags || '';
     const bibEl = document.getElementById('appendBibtex');
     if (bibEl) bibEl.checked = Boolean(exportOpts.appendBibtex);
+    if (typeof storage.getObsidianTarget === 'function') {
+      const obs = await storage.getObsidianTarget();
+      const vaultEl = document.getElementById('obsidianVault');
+      if (vaultEl) vaultEl.value = obs.vault;
+      const folderEl = document.getElementById('obsidianFolder');
+      if (folderEl) folderEl.value = obs.folder;
+    }
 
     if (chrome.storage?.sync?.get) {
       const got = await chrome.storage.sync.get({ themePreference: 'auto' });
@@ -584,6 +591,14 @@ async function resetSettings() {
     const bibEl = document.getElementById('appendBibtex');
     if (bibEl) bibEl.checked = false;
     await storage.setAppendBibtex(false);
+    ['obsidianVault', 'obsidianFolder'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    if (typeof storage.setObsidianVault === 'function') {
+      await storage.setObsidianVault('');
+      await storage.setObsidianFolder('');
+    }
     updateLivePreviews();
     syncSegmentedIndicators();
 
