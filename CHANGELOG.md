@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 改进
+- **直存优先**：本地 Vault 可用时，「直存知识库」成为弹窗主按钮，「导出 Markdown」降为次按钮。按钮是真实移动 DOM 节点，键盘 Tab 与读屏顺序和视觉一致。
+
 ### 内部
 - MCP 桥接的连接、握手、心跳、重连与 Vault 直存逻辑抽到与 zhihu-md / journal-md 字节一致的 `src/utils/mcp-connection.js`、`mcp-protocol.js`，站点差异集中在 `mcp-identity.js`；由 to-md-mcp 的 `npm run check:parity` 校验三份一致。直存请求统一带上 `subdir`、`imageDir`（默认 `images`）和 `overwrite`，等待上限为 60 秒。
 

@@ -507,6 +507,26 @@ async function runVaultSave() {
   renderContext();
 }
 
+/** Vault connected → the vault is where this user saves, so it becomes the primary action and Export steps down. */
+// 真移动 DOM 而不是 CSS order，让 Tab 与读屏顺序跟视觉一致；位置已对就不动，避免打断焦点
+function moveVaultBtn(acts, vaultBtn, first) {
+  if (!acts || !vaultBtn) return;
+  if (first && acts.firstElementChild !== vaultBtn) acts.prepend(vaultBtn);
+  else if (!first && acts.lastElementChild !== vaultBtn) acts.append(vaultBtn);
+}
+
+function setVaultFirst(on) {
+  const exportBtn = $('exportBtn');
+  const vaultBtn = $('vaultBtn');
+  const acts = exportBtn?.closest('.acts');
+  acts?.classList.toggle('vault-first', on);
+  moveVaultBtn(acts, vaultBtn, on);
+  exportBtn?.classList.toggle('btn-primary', !on);
+  exportBtn?.classList.toggle('btn-secondary', on);
+  vaultBtn?.classList.toggle('btn-primary', on);
+  vaultBtn?.classList.toggle('btn-secondary', !on);
+}
+
 async function loadMcpStatus() {
   const pill = $('mcpPill');
   if (!pill || !chrome.runtime?.sendMessage) return;
@@ -531,6 +551,7 @@ async function loadMcpStatus() {
       if (vaultReady && res?.status?.vaultDirName) {
         vaultBtn.title = (tr.popup_btn_vault_title || 'Save directly to {dir}').replace('{dir}', res.status.vaultDirName);
       }
+      setVaultFirst(vaultReady);
     }
   } catch { /* background not ready */ }
 }
