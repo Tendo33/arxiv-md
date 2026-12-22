@@ -41,7 +41,7 @@ export function createZip(files, { date } = {}) {
   const seen = new Set();
   for (const f of files) {
     const name = String(f.name).replace(/^\/+/, '');
-    if (!name || name.includes('..') || seen.has(name)) throw new Error(`bad zip entry name: ${f.name}`);
+    if (!name || name.split('/').includes('..') || seen.has(name)) throw new Error(`bad zip entry name: ${f.name}`);
     seen.add(name);
     const nameBytes = enc.encode(name); const data = toBytes(f.data); const crc = crc32(data);
     const lh = new DataView(new ArrayBuffer(30));

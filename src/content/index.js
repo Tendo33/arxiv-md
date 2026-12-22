@@ -77,7 +77,7 @@ async function init() {
       // popup（C-2）带 mode：markdown | mineru | pdf，并要求回传结果；快捷键不带参数
       if (message.reply) {
         onNextOutcome(sendResponse);
-        handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null, { fromPopup: true });
+        handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null, { fromPopup: true, target: message.target });
         return true;
       }
       handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null);
@@ -131,8 +131,8 @@ async function initLanguage() {
   setProgressText(t);
 }
 
-async function handleConversionTrigger(type = 'markdown', exportOptions = null, { fromPopup = false } = {}) {
-  const retry = () => handleConversionTrigger(type, exportOptions);
+async function handleConversionTrigger(type = 'markdown', exportOptions = null, { fromPopup = false, target } = {}) {
+  const retry = () => handleConversionTrigger(type, exportOptions, { target });
   logger.info(`${type} conversion triggered`);
 
   try {
@@ -177,6 +177,7 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null, 
       : await fetchMetadataFromAbsPage();
     if (type === 'mineru') metadata.forceMineru = true;
     if (type === 'copy') metadata.copyOnly = true;
+    if (target) metadata.target = target; // 弹窗选的去处；不带时由后台按设置决定
     // PDF / HTML 页没有状态卡，失败原因改由系统通知告诉用户
     if (!fromPopup && type !== 'copy' && !document.querySelector('.arxiv-md-progress')) metadata.notifyFailure = true;
     if (exportOptions && typeof exportOptions === 'object') metadata.exportOptions = exportOptions;
@@ -313,6 +314,7 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null, 
             filename: response.data.filename,
             markdown: response.data.markdown || '',
             integrity: response.data.incomplete ? response.data.integrity : null,
+            imagesFailed: response.data.imagesFailed,
           });
         } else {
           // R5-06：标题已是「已完成」，detail 不再重复同一句

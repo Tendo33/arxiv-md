@@ -39,9 +39,9 @@
 - **Official HTML First, Graceful Fallback** — Injects `Markdown`, `PDF`, and `BibTeX` buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and when neither exists tells you so and lets you download the PDF (named after the paper title) or parse it.
 - **Math & Academic Structure Intact** — Keeps LaTeX as `$...$` / `$$...$$`, converts tables to GFM (merged-cell tables without math stay HTML), and turns in-text citations into `[^n]` footnotes that show the reference on hover. Supports optional YAML frontmatter (`title`, `arxiv_id`, `source`, `authors`, `year`) and one-click BibTeX copy.
 - **Copy Directly to AI or Notes** — "Copy Markdown" in both the toolbar popup and the post-export result card writes straight to your clipboard without downloading a file—ready for Obsidian, Logseq, Zotero, or an LLM prompt. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused on hover or focus).
-- **Save to Obsidian in One Click** — Enter your vault name and folder in Settings and the popup gains a **Save to Obsidian** button: it copies the converted Markdown and opens it as a new Obsidian note, with no local service to install.
+- **Save straight into your notes** — Pick your notes folder once in Settings; after that, **Save to …** writes the `.md` file and its images (in `images/`) there. If the browser withdraws access, one click in the popup restores it. Browsers that can't write to a folder, such as Firefox, can use **Save to Obsidian** instead (enter your vault name), with a ZIP download for images.
 - **Agent / MCP Local Bridge (Optional, Zero Extra Permissions)** — Disabled by default; connects to loopback `ws://127.0.0.1:17390` with a Pairing Token. Use the unified [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) router (`npx -y to-md-mcp`, manages arXiv + Zhihu + Journal in one MCP config).
-- **Optional PDF Parsing (PaddleOCR / MinerU)** — For papers without an HTML version, supply your own API key to parse PDFs in the background via PaddleOCR (default, with a free quota) or MinerU. PaddleOCR results are saved as a ZIP laid out like MinerU's (`full.md` + `images/`), with live progress in the popup.
+- **Optional PDF Parsing (PaddleOCR / MinerU)** — For papers without an HTML version, supply your own API key to parse PDFs in the background via PaddleOCR (default, with a free quota) or MinerU. Results go into your notes folder or download as a ZIP with images, with live progress in the popup.
 - **Five Entry Points & Bilingual Themes** — Trigger exports from in-page buttons, the toolbar popup, right-click menus, `Alt+Shift+M`, or the floating button on `arxiv.org/pdf/*` pages. Built-in English and Chinese UI with light and dark theme support.
 - **Local-First, Zero Server** — No backend and no analytics. Standard mode runs entirely inside your browser talking only to arXiv and ar5iv; PDF provider API keys remain strictly on-device in `chrome.storage.local` and never sync.
 
@@ -134,7 +134,7 @@ flowchart LR
     H --> I["Download .md or Copy to Clipboard"]
     B -->|PDF parsing| J["PaddleOCR / MinerU (User API Key)"]
     J --> K["Poll Progress via Alarms"]
-    K --> L["Download ZIP (full.md + images/)"]
+    K --> L["Notes folder or ZIP download"]
 
     classDef surface fill:#111827,stroke:#374151,color:#F3F4F6,stroke-width:1.2px
     classDef accent fill:#E0524B,stroke:#E0524B,color:#FFFFFF,stroke-width:1.2px
@@ -224,13 +224,13 @@ Changes save automatically. "Restore defaults" also deletes saved API keys.
 Neither arXiv nor ar5iv has an HTML version of that paper, so it can’t be converted directly. The popup says so and lets you download the PDF or parse it (with your own key); a PDF is never reported as a successful Markdown export.
 
 **Are images downloaded?**
-Not in Standard mode. Images in the Markdown are remote links to arXiv / ar5iv.
+Yes when you save to a notes folder: they go into `images/` next to the note. For downloads, turn on "Save images locally" to get a ZIP with the images. Copied Markdown always keeps the online arXiv / ar5iv links.
 
 **The popup says "No shortcut set".**
 Another extension or the browser took it. Click Set in the popup or open `chrome://extensions/shortcuts`.
 
 **Why is the PDF parsing result a ZIP?**
-PaddleOCR results are saved as a ZIP laid out like MinerU's (`full.md` + `images/`), holding the Markdown and the images it uses.
+The result is the Markdown plus the images it uses, so a download is a ZIP. With a notes folder, both are written there directly.
 
 More in [docs/FAQ.md](./docs/FAQ.md).
 

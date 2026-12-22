@@ -29,6 +29,8 @@ import {
   normalizeVaultSubdir,
 } from '@utils/mcp-protocol';
 import { createMcpPanel, mcpStatusText } from '@utils/mcp-panel';
+import { createSavePanel } from '@utils/save-panel';
+import { forgetFolder } from '@utils/folder-store';
 
 const showSaveStatus = createSaveStatus({ doc: document, t: () => translations[currentLang] });
 
@@ -42,6 +44,17 @@ const pdfSection = createPdfProviderSection({
 });
 
 let currentLang = 'en';
+
+const savePanel = createSavePanel({
+  root: () => document.getElementById('savePanel'),
+  lang: () => currentLang,
+  example: 'Papers/arXiv',
+  load: () => chrome.storage.sync.get(['saveImages', 'obsidianVault', 'obsidianFolder']),
+  save: async (patch) => {
+    await chrome.storage.sync.set(patch);
+    showSaveStatus(translations[currentLang].toast_saved, 'success');
+  },
+});
 
 document.addEventListener('DOMContentLoaded', init);
 
@@ -152,6 +165,7 @@ function updateLanguage(lang) {
 
   renderMcpStatus(null);
   mcpPanel.rerender();
+  savePanel.render().catch((error) => logger.error('Save settings failed to render:', error));
 }
 
 function getSelectedFrontMatterStyle() {
@@ -345,13 +359,6 @@ async function loadSettings() {
     if (tagsEl) tagsEl.value = exportOpts.customTags || '';
     const bibEl = document.getElementById('appendBibtex');
     if (bibEl) bibEl.checked = Boolean(exportOpts.appendBibtex);
-    if (typeof storage.getObsidianTarget === 'function') {
-      const obs = await storage.getObsidianTarget();
-      const vaultEl = document.getElementById('obsidianVault');
-      if (vaultEl) vaultEl.value = obs.vault;
-      const folderEl = document.getElementById('obsidianFolder');
-      if (folderEl) folderEl.value = obs.folder;
-    }
 
     if (chrome.storage?.sync?.get) {
       const got = await chrome.storage.sync.get({ themePreference: 'auto' });
@@ -568,14 +575,9 @@ async function resetSettings() {
     const bibEl = document.getElementById('appendBibtex');
     if (bibEl) bibEl.checked = false;
     await storage.setAppendBibtex(false);
-    ['obsidianVault', 'obsidianFolder'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.value = '';
-    });
-    if (typeof storage.setObsidianVault === 'function') {
-      await storage.setObsidianVault('');
-      await storage.setObsidianFolder('');
-    }
+    await chrome.storage.sync.remove(['saveImages', 'obsidianVault', 'obsidianFolder']);
+    await forgetFolder();
+    await savePanel.render();
     updateLivePreviews();
     syncSegmentedIndicators();
 

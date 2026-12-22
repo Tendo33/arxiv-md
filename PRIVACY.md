@@ -46,6 +46,12 @@ It also holds PDF parsing task state, including:
 
 This data is local to the browser profile that created the tasks.
 
+**Notes folder**: if you choose a folder in Settings, the browser gives the extension access to that folder only. The extension keeps the browser's reference to it in its own local storage (IndexedDB), writes the notes and images you save into it, and does not read your existing notes or send anything about the folder anywhere. "Turn off" in Settings removes the reference; the browser can also withdraw access at any time.
+
+**Export progress and results** (page address, title, saved file name, error code; never the article text) are kept on your device for the 20 most recent pages, so the popup can show them after it is reopened.
+
+**Save images locally**: when it is on, the extension downloads the figures of the paper you export from arXiv / ar5iv, without cookies.
+
 **Save to Obsidian** (shown only after you enter a vault name) writes the paper's Markdown to your device clipboard and opens an `obsidian://` link that contains the vault name, folder and note name. The link is handled by the Obsidian app on your device; the extension sends nothing to a server for this.
 
 Copying BibTeX writes that citation to your device clipboard. The extension requests it from arXiv and does not send it to a project server.

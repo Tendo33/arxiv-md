@@ -39,9 +39,9 @@
 - **官方 HTML 优先回退** — 在 arXiv 摘要页 `Submission history` 下方注入 `Markdown`、`PDF`、`BibTeX` 按钮。标准模式优先转换官方 HTML，缺失时回退至 ar5iv；两者均不可用时下载 PDF 并按论文标题命名（如 `Attention Is All You Need (2017).pdf`）。
 - **公式、表格与学术结构保留** — LaTeX 公式保留为 `$...$` / `$$...$$`，表格转为 GFM（不含公式的合并单元格表格保留 HTML）；正文引用转为脚注 `[^n]`，悬停即可看到参考文献。支持自定义文件名模板（`{title}`、`{id}`、`{author}`、`{date}`）、可选 YAML frontmatter（**标准** / **Obsidian** 预设，支持自定义标签）与 BibTeX 一键复制。
 - **直接复制给 AI 或笔记工具** — 工具栏弹窗与导出后的页面结果卡片均提供「复制 Markdown」，无需落盘即可粘贴进 Obsidian、Logseq、Zotero 或大模型对话。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（悬停或聚焦时暂停计时）。
-- **一键存入 Obsidian** — 在设置里填好 Obsidian 库名和文件夹，弹窗会出现「存入 Obsidian」：转换后复制 Markdown 并在 Obsidian 里新建笔记，不需要安装本地服务。
+- **直接存进笔记库** — 在设置里选一次笔记文件夹，之后点「保存到 …」就把 `.md` 和图片写进去，图片放在 `images/`。浏览器收回权限时，弹窗里点一下即可恢复。Firefox 等不支持直接写文件夹的浏览器可以填 Obsidian 库名，用「存入 Obsidian」新建笔记，图片改用 ZIP 下载。
 - **Agent / MCP 本地桥接（可选，零新增权限）** — 默认关闭；开启后通过本机回环 `ws://127.0.0.1:17390` + Pairing Token 通信。使用统一零依赖包 [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp)（`npx -y to-md-mcp`，一条配置同时接管 arXiv / 知乎 / 期刊三插件）。
-- **可选 PDF 解析（PaddleOCR / MinerU）** — 针对没有 HTML 版本的论文，填入自有 API Key 即可后台解析 PDF，支持默认 PaddleOCR（含免费额度）或 MinerU。PaddleOCR 结果保存为与 MinerU 同样结构的 ZIP 包（`full.md` + `images/`），弹窗实时追踪任务进度。
+- **可选 PDF 解析（PaddleOCR / MinerU）** — 针对没有 HTML 版本的论文，填入自有 API Key 即可后台解析 PDF，支持默认 PaddleOCR（含免费额度）或 MinerU。结果存进笔记文件夹，或下载为含图片的 ZIP，弹窗实时追踪任务进度。
 - **v3 精炼工具界面与多入口** — 双栏侧边栏设置工作台（带文件名与 Front Matter 实时预览）、弹窗内 MCP 状态胶囊、页面按钮、右键菜单、快捷键 `Alt+Shift+M` 以及 `arxiv.org/pdf/*` 右下角悬浮按钮。原生支持中英文界面，浅色与深色模式均通过 WCAG AA 对比度校验。
 - **本地运行与零自建服务器** — 无后端服务、无统计埋点。标准模式完全在浏览器本地执行，仅访问 arXiv 与 ar5iv；第三方解析服务的 API Key 仅存在本机 `chrome.storage.local`，不跨设备同步。
 
@@ -134,7 +134,7 @@ flowchart LR
     H --> I["下载 .md 或复制剪贴板"]
     B -->|PDF 解析| J["PaddleOCR / MinerU (用户自有 API Key)"]
     J --> K["alarms 定时轮询任务进度"]
-    K --> L["下载 ZIP (full.md + images/)"]
+    K --> L["写入笔记文件夹或下载 ZIP"]
 
     classDef surface fill:#111827,stroke:#374151,color:#F3F4F6,stroke-width:1.2px
     classDef accent fill:#E0524B,stroke:#E0524B,color:#FFFFFF,stroke-width:1.2px
@@ -224,13 +224,13 @@ npm run package   # build/arxiv-md-v<version>-chrome.zip 与 -firefox.zip，外�
 arXiv 和 ar5iv 都没有这篇论文的 HTML 版，无法直接转成 Markdown。弹窗会说明这一点，由你选「下载 PDF」或「解析 PDF」（需要自己的 Key），不会把 PDF 当成导出成功。
 
 **图片会下载到本地吗？**
-标准模式不会。Markdown 里的图片是指向 arXiv / ar5iv 的远程链接。
+选了笔记文件夹时会，图片放在笔记旁的 `images/`。直接下载时打开「图片存到本地」，会得到含图片的 ZIP。复制的 Markdown 始终用 arXiv / ar5iv 的在线链接。
 
 **弹窗显示「未设置快捷键」？**
 通常是被其他扩展或浏览器占用。点弹窗里的「去设置」，或打开 `chrome://extensions/shortcuts` 自行指定。
 
 **PDF 解析的结果为什么是 ZIP？**
-PaddleOCR 结果保存为与 MinerU 同样结构的 ZIP 包（`full.md` + `images/`），包含 Markdown 正文和它引用的图片。
+解析结果包含 Markdown 正文和它引用的图片，直接下载时打成一个 ZIP；选了笔记文件夹时会直接写进去。
 
 更多解答见 [docs/FAQ.md](./docs/FAQ.md)。
 

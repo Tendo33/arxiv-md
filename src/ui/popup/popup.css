@@ -149,7 +149,7 @@ body{min-width:360px}
 }
 .chip-toggle.chip-action {
   margin-left: auto;
-  min-width: 96px;
+  min-width: 76px;
   justify-content: center;
   border-radius: var(--r-sm);
   background: var(--surface-2);

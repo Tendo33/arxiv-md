@@ -306,14 +306,6 @@ class StorageManager {
     return { vault: String(vault || ''), folder: String(folder || '') };
   }
 
-  async setObsidianVault(name) {
-    await this.set(STORAGE_KEYS.OBSIDIAN_VAULT, String(name ?? '').trim());
-  }
-
-  async setObsidianFolder(folder) {
-    await this.set(STORAGE_KEYS.OBSIDIAN_FOLDER, String(folder ?? '').trim());
-  }
-
   async getExportOptions() {
     const [filenameTemplate, frontMatterStyle, customTags, appendBibtex] = await Promise.all([
       this.getFilenameTemplate(),

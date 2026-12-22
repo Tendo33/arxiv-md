@@ -38,7 +38,7 @@ test('任务失败时日志里有 HTTP 状态码', async () => {
     taskManager: { getTask: async () => task, updateTask: async (id, u) => { updates.push(u); Object.assign(task, u); } },
     storage: { getProviderKey: async () => 'k' },
     guard: { consume: async () => false },
-    downloadUrl: async () => 1, saveDeliverable: async () => ({}), makeFilename: () => 'a.md',
+    deliverZip: async (url, filename) => ({ id: 1, filename }), saveDeliverable: async () => ({}), makeFilename: () => 'a.md',
     log: { info() {}, error: (m) => lines.push(String(m)) },
   });
   await runner.process('t1');

@@ -1,4 +1,5 @@
 // batch6：converter 系统通知走 locales（zh/en）；不再出现 MinerU 旧名；失败通知不透出原始 error.message
+jest.mock('@background/deliver', () => ({ __esModule: true, deliverNote: jest.fn(async ({ filename }) => ({ target: 'download', path: filename, images: 0, imagesFailed: 0 })) }));
 jest.mock('@utils/storage', () => ({
   __esModule: true,
   default: {
@@ -22,7 +23,7 @@ const paper = { arxivId: '2401.00001', title: 'T' };
 const last = () => showNotification.mock.calls[showNotification.mock.calls.length - 1];
 const RAW = 'net::ERR_SECRET_DETAIL https://x/y?token=abc';
 
-beforeEach(() => { jest.clearAllMocks(); converter._downloadViaContentScript = jest.fn(async () => {}); });
+beforeEach(() => { jest.clearAllMocks(); });
 
 describe.each([['zh'], ['en']])('语言 %s', (lang) => {
   const t = translations[lang];

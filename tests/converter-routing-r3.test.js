@@ -1,4 +1,5 @@
 // C-2 补测：forceMineru 路由不改变「无 Token」时的 ar5iv / PDF 原路径
+jest.mock('@background/deliver', () => ({ __esModule: true, deliverNote: jest.fn(async ({ filename }) => ({ target: 'download', path: filename, images: 0, imagesFailed: 0 })) }));
 jest.mock('@utils/storage', () => ({
   __esModule: true,
   default: {
@@ -19,7 +20,6 @@ const paper = (extra = {}) => ({ arxivId: '2401.00001', title: 'T', ...extra });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  converter._downloadViaContentScript = jest.fn(async () => {});
   converter._convertWithMinerU = jest.fn(async () => ({ success: true, tier: 'mineru' }));
 });
 

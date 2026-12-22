@@ -1,5 +1,7 @@
 import logger from '@utils/logger';
 import { providerLabel } from '@config/pdf-providers';
+import { translations } from '@config/locales';
+import { saveErrorText } from '@utils/save-panel';
 
 /**
  * AB6-03：页面状态卡只显示本地化的通用文案；后台/异常的原始英文报错（如 "Invalid filename"）只写日志。
@@ -19,6 +21,8 @@ export function statusCardErrorText(failure, t, context = 'Conversion failed', {
   }
   const body = failure?.data?.success === false ? failure.data : failure;
   if (body?.errorCode === 'NETWORK_OFFLINE' || failure?.errorCode === 'NETWORK_OFFLINE') return t.content_error_offline;
+  const saving = saveErrorText(t === translations.zh ? 'zh' : 'en', body?.errorCode, body?.folder, { onPage: true });
+  if (saving) return saving.join(t === translations.zh ? '。' : '. ');
   const byCode = {
     NO_HTML: t.content_error_no_html,
     EMPTY_HTML: t.content_error_empty_html,

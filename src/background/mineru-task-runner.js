@@ -12,6 +12,7 @@ import { createParseTaskRunner } from './parse-task-runner';
 import { taskNotificationText } from './task-notification-text';
 import { requirePaddleOriginRule } from './paddle-origin-rule';
 import { getSharedBlobDownloader } from './blob-download';
+import { readMineruZip, savePdfToFolder } from '@utils/parsed-pdf';
 
 export const deletedTaskGuard = createDeletedTaskGuard(chrome.storage.local);
 export const providerRegistry = createDefaultRegistry();
@@ -22,6 +23,18 @@ function downloadViaChrome(opts) {
       if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message)); else resolve(id);
     });
   });
+}
+
+const intoFolder = (base, read) => savePdfToFolder(base, read, logger);
+
+/** MinerU 交付的是远端 ZIP：存文件夹时取出正文和正文用到的图片，否则原样下载 */
+async function deliverZip(zipUrl, filename) {
+  const saved = await intoFolder(filename.replace(/\.zip$/i, ''), async () => {
+    const response = await fetch(zipUrl);
+    if (!response.ok) throw new Error(`ZIP download returned ${response.status}`);
+    return readMineruZip(new Uint8Array(await response.arrayBuffer()));
+  });
+  return saved || { id: await downloadZip(zipUrl, filename), filename };
 }
 
 /** 任务通知；id 前缀沿用 mineru_task_（点击处理兼容）。文案按扩展设置的语言，见 task-notification-text.js */
@@ -45,8 +58,13 @@ export const parseTaskRunner = createParseTaskRunner({
   taskManager,
   storage,
   guard: deletedTaskGuard,
-  downloadUrl: downloadZip,
-  saveDeliverable: (result, base) => {
+  deliverZip,
+  saveDeliverable: async (result, base) => {
+    const saved = await intoFolder(base, async () => ({
+      markdown: result.markdown,
+      images: [...new Map((result.images || []).filter((i) => i.data).map((i) => [i.to, { name: i.to, data: i.data }])).values()],
+    }));
+    if (saved) return saved;
     const bd = getSharedBlobDownloader(logger);
     const downloadBlob = bd.canUseOffscreen()
       ? (blob, filename, fallback) => bd.downloadBlob(blob, filename, fallback)

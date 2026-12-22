@@ -16,6 +16,8 @@ import { createActionBadge, handleShortcutResult, conversionBadgeState } from '.
 import { createContextMenus } from './context-menu';
 import { runMigrations } from '@utils/migrations';
 import { createMcpBridge } from './mcp-bridge';
+import { setVault } from './deliver';
+import { createJobRunner } from '@utils/export-jobs';
 
 const actionBadge = createActionBadge(chrome.action);
 if (chrome.tabs && chrome.tabs.onUpdated) {
@@ -144,10 +146,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true });
     return false;
 
-  case 'mcpSaveToVault':
-    handleMcpSaveToVault(message, sender, sendResponse);
-    return true;
-
   default:
     if (message.action === 'mcpGetStatus') {
       sendResponse({ success: true, status: mcpBridge.getStatus() });
@@ -157,10 +155,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       mcpBridge.connect();
       sendResponse({ success: true, status: mcpBridge.getStatus() });
       return false;
-    }
-    if (message.action === 'mcpSaveToVault') {
-      handleMcpSaveToVault(message, sender, sendResponse);
-      return true;
     }
     logger.warn('Unknown message type:', message.type);
     sendResponse({ success: false, error: 'Unknown message type' });
@@ -180,20 +174,51 @@ async function handleFetchArxivApi(arxivId, sendResponse) {
   }
 }
 
+/**
+ * 导出在后台登记进度和结果，弹窗关掉再打开还能接着看；同一页面重复点导出时并入正在跑的那一次。
+ * 复制只回给弹窗，不登记。
+ */
+const jobs = createJobRunner();
+async function runForPage(url, info, work) {
+  if (!url) return work(() => {});
+  let result;
+  let thrown;
+  const job = await jobs.run(url, info, async (update) => {
+    result = await work((progress) => { update({ progress }); }).catch((error) => { thrown = error; throw error; });
+    if (result.success === false && !result.duplicate) {
+      const { errorCode, error, downloadFailure, folder } = result;
+      throw Object.assign(new Error(error || ''), { code: errorCode, details: { downloadFailure, folder } });
+    }
+    const { filename, target, images, imagesFailed, incomplete } = result;
+    return { filename, target, images, imagesFailed, incomplete };
+  });
+  // PDF 解析有自己的任务列表；下载还在继续时由浏览器显示进度
+  if (result?.duplicate || result?.background || result?.pending) await jobs.clear(url);
+  if (thrown) throw thrown;
+  if (result) return result;
+  // 走到这里说明同一页面已经有一次导出在跑，这次等到了它的结果
+  if (job.state === 'done') return { success: true, ...job.result };
+  const { code, message, ...details } = job.error;
+  return { success: false, errorCode: code === 'failed' ? undefined : code, error: message, ...details };
+}
+
 async function handleConvertPaper(paperInfo, sendResponse, sender) {
   logger.info('Handling convert request:', paperInfo);
   const tabId = sender?.tab?.id;
 
   try {
-    const progressCallback = (progress) => {
+    const toTab = (progress) => {
       if (tabId) {
         chrome.tabs
           .sendMessage(tabId, { type: 'CONVERSION_PROGRESS', data: progress })
           .catch(() => logger.debug('Failed to send progress update to tab'));
       }
     };
-
-    const result = await converter.convert(paperInfo, progressCallback, tabId);
+    const result = paperInfo.copyOnly
+      ? await converter.convert(paperInfo, toTab, tabId)
+      : await runForPage(sender?.tab?.url, { action: 'markdown', title: paperInfo.title }, (update) => (
+        converter.convert(paperInfo, (progress) => { toTab(progress); update(progress); }, tabId)
+      ));
 
     // 如果返回的是重复任务标志，将其传递给前端
     if (result && result.duplicate) {
@@ -220,7 +245,7 @@ async function handleDownloadPdf(paperInfo, sendResponse, sender) {
   const tabId = sender?.tab?.id;
 
   try {
-    const result = await converter.downloadPdf(paperInfo, tabId);
+    const result = await runForPage(sender?.tab?.url, { action: 'pdf', title: paperInfo.title }, () => converter.downloadPdf(paperInfo, tabId));
     sendResponse({ success: true, data: result });
   } catch (error) {
     logger.error('PDF download failed:', error);
@@ -488,35 +513,6 @@ async function exportPaperForMcp({ arxivId, options = {}, requireHtml = false })
   return exportArxivPaper({ arxivId, requireHtml, options: { ...stored, includeMetadata, ...options } });
 }
 
-async function handleMcpSaveToVault(message, sender, sendResponse) {
-  if (!sender || sender.id !== chrome.runtime.id || sender.tab) {
-    sendResponse({ success: false, error: 'Untrusted sender' });
-    return;
-  }
-  try {
-    let payload = message.payload;
-    if (!payload || !payload.content) {
-      if (!message.arxivId || !isValidArxivId(message.arxivId)) {
-        throw new Error('Invalid arXiv ID');
-      }
-      const exported = await exportPaperForMcp({
-        arxivId: message.arxivId,
-        requireHtml: true,
-      });
-      payload = {
-        filename: exported.filename,
-        content: exported.content,
-        overwrite: false,
-      };
-    }
-    const result = await mcpBridge.saveToVault(payload);
-    sendResponse({ success: true, result });
-  } catch (error) {
-    logger.warn('Direct Vault Save failed:', error);
-    sendResponse({ success: false, error: error?.message || 'Vault save failed', ...(error?.code ? { errorCode: error.code } : {}) });
-  }
-}
-
 const mcpBridge = createMcpBridge({
   logger,
   tabs: chrome.tabs,
@@ -525,5 +521,6 @@ const mcpBridge = createMcpBridge({
   exportPaperFn: exportPaperForMcp,
 });
 mcpBridge.start();
+setVault(mcpBridge);
 
 export { processMinerUTaskInBackground, mcpBridge };

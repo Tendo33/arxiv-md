@@ -32,7 +32,7 @@ export function makeHarness({ providers = [fakeProvider()], keys = { 'fake-a': '
   const deps = {
     registry, taskManager, guard, now, sleep,
     storage: { getProviderKey: jest.fn(async (id) => keys[id] || null), incrementConversion: jest.fn(async () => {}), getIncludeMetadata: async () => true },
-    downloadUrl: jest.fn(async () => 11),
+    deliverZip: jest.fn(async (url, filename) => ({ id: 11, filename })),
     saveDeliverable: jest.fn(async (r, base) => ({ id: 22, filename: `${base}.${r.deliver}` })),
     makeFilename: (m, ext) => `${m.arxivId}.${ext}`,
     notify: jest.fn(),

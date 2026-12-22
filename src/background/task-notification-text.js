@@ -27,7 +27,7 @@ export function taskNotificationText(task, status, detail, label, lang) {
   const short = title.length > 40 ? title.substring(0, 40) + '…' : title;
   const v = (s) => s.replace(/\{provider\}/g, label);
   if (status === 'completed') {
-    return { title: v(t.notify_task_done_title), message: `${short}\n\n${t.notify_task_done_body}`, button: t.notify_task_view };
+    return { title: v(t.notify_task_done_title), message: `${short}\n\n${detail ? t.content_result_saved.replace('{filename}', detail) : t.notify_task_done_body}`, button: t.notify_task_view };
   }
   return { title: v(t.notify_task_failed_title), message: `${short}\n\n${failureText(detail, label, lang)}` };
 }

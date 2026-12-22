@@ -1,5 +1,6 @@
 import { translations } from '@config/locales';
 import { providerLabel } from '@config/pdf-providers';
+import { saveText } from '@utils/save-panel';
 
 let t = translations.en;
 let provider = providerLabel();
@@ -30,13 +31,16 @@ export function updateProgressUI(progress) {
   };
 
   setProgressState({
-    text: withProvider(stageText[progress.stage] || t.content_progress_processing),
+    text: progress.stage === 'images' ? imagesProgressText(progress) : withProvider(stageText[progress.stage] || t.content_progress_processing),
     // M-1（rp2）：只有下载阶段且已知总大小（bytesKnown，来自 bytesReceived/totalBytes）才算确定进度；
     // 检查/提交/解析/提取等阶段的百分比只是估算，一律走不确定态：不写 aria-valuenow、不显示百分比
     percent: isDeterminate(progress) ? Math.round(progress.progress) : null,
     state: 'processing',
   });
 }
+
+const lang = () => (t === translations.zh ? 'zh' : 'en');
+const imagesProgressText = (progress) => saveText(lang())('images_progress', progress);
 
 export function isDeterminate(progress) {
   return !!progress && progress.stage === 'downloading' && progress.bytesKnown === true
@@ -482,9 +486,12 @@ export async function copyTextToClipboard(text, doc = document) {
  * 转换完成后的结果态：保留在页面上直到用户关闭或开始下一次转换，
  * 显示文件名，有 Markdown 时提供“复制 Markdown”按钮。
  */
-export function showResult({ filename = '', markdown = '', integrity = null } = {}) {
-  notifyOutcome({ ok: true, filename, incomplete: !!integrity });
-  const saved = filename ? t.content_result_saved.replace('{filename}', filename) : '';
+export function showResult({ filename = '', markdown = '', integrity = null, imagesFailed = 0 } = {}) {
+  notifyOutcome({ ok: true, filename, incomplete: !!integrity, imagesFailed });
+  const saved = [
+    filename ? t.content_result_saved.replace('{filename}', filename) : '',
+    imagesFailed ? saveText(lang())('imagesFailed', { failed: imagesFailed }) : '',
+  ].filter(Boolean).join(' · ');
   // AF3-01：导出明显少于页面——文件照常保存，提示改为警告并给出节数
   const warning = integrity
     ? t.content_result_incomplete

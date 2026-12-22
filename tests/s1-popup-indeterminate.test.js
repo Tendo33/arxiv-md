@@ -3,11 +3,11 @@ import fs from 'fs';
 import path from 'path';
 const read = (f) => fs.readFileSync(path.join(__dirname, '../src/ui/popup', f), 'utf8');
 
-test('setBusy 不写死 40%，切换 indeterminate', () => {
+test('没有真实进度时走不确定动画，不写死宽度', () => {
   const js = read('popup.js');
-  const body = js.slice(js.indexOf('function setBusy'), js.indexOf('function hideAlerts'));
+  const body = js.slice(js.indexOf('function showProgress'), js.indexOf('function renderJob'));
   expect(body).not.toMatch(/40%/);
-  expect(body).toMatch(/classList\.toggle\('indeterminate', on\)/);
+  expect(body).toMatch(/classList\.toggle\('indeterminate', !counted\)/);
 });
 test('progressbar 不设 aria-valuenow（不确定态）', () => {
   expect(read('popup.html')).toMatch(/class="bar" role="progressbar"(?![^>]*aria-valuenow)/);

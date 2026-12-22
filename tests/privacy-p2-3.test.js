@@ -32,9 +32,8 @@ describe('路线 2：界面 / README / ARCHITECTURE 与实际行为一致（arXi
     expect(d).toMatch(/50 MB/);
     expect(d).toMatch(l === 'zh' ? /PDF 文件[\s\S]*只发链接/ : /Uploads arXiv PDFs[\s\S]*only the link/);
   });
-  test('README / ARCHITECTURE 提到 bcebos 与 ZIP 结构', () => {
+  test('README / ARCHITECTURE 提到 bcebos', () => {
     expect(rd('README_en.md')).toMatch(/\*\.bj\.bcebos\.com/);
-    expect(rd('README_en.md')).toMatch(/full\.md/);
     expect(rd('docs/ARCHITECTURE.md')).toMatch(/\*\.bj\.bcebos\.com/);
     expect(rd('docs/ARCHITECTURE.md')).toMatch(/≤50 MB/);
   });

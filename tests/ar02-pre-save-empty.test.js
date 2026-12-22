@@ -2,6 +2,7 @@
  * AR-02 补丁：共用写前检查（@pdf-core/output/pre-save）覆盖 html / ar5iv / PDF 解析三条路径。
  * 空正文：不写空文件、不显示「完成」、提示改用 PDF。
  */
+jest.mock('@background/deliver', () => ({ __esModule: true, deliverNote: jest.fn(async ({ filename }) => ({ target: 'download', path: filename, images: 0, imagesFailed: 0 })) }));
 jest.mock('@utils/logger', () => ({ __esModule: true, default: { error: jest.fn(), info: jest.fn(), warn: jest.fn(), debug: jest.fn() } }));
 jest.mock('@utils/storage', () => ({
   __esModule: true,
@@ -12,6 +13,7 @@ jest.mock('@utils/storage', () => ({
 }));
 jest.mock('@core/converter/ar5iv-converter', () => ({ __esModule: true, default: { convert: jest.fn() } }));
 jest.mock('@utils/helpers', () => ({ __esModule: true, ...jest.requireActual('@utils/helpers'), showNotification: jest.fn() }));
+import { deliverNote } from '@background/deliver';
 import ar5ivConverter from '@core/converter/ar5iv-converter';
 import converter from '@core/converter';
 import { showNotification } from '@utils/helpers';
@@ -31,7 +33,8 @@ describe.each([
   beforeEach(() => { showNotification.mockClear(); });
   test('不写 .md、不发「完成」、不替用户存 PDF，返回 EMPTY_HTML', async () => {
     ar5ivConverter.convert.mockResolvedValueOnce({ markdown: EMPTY_MD, title: 'X', metadata });
-    const dl = jest.spyOn(converter, '_downloadViaContentScript').mockResolvedValue();
+    const dl = deliverNote;
+    dl.mockClear();
     try {
       const r = await converter.convert({ arxivId: 'hep-th/9711200', title: 'X' }, null, 7);
       expect(dl).not.toHaveBeenCalled();
@@ -52,7 +55,7 @@ describe('AR-02 PDF 解析路径空正文', () => {
       taskManager: { getTask: async () => task, updateTask: async (id, u) => { updates.push(u); } },
       storage: { getProviderKey: async () => 'k' },
       guard: { consume: async () => false },
-      downloadUrl: async () => 1, saveDeliverable: save, makeFilename: () => 'a.md',
+      deliverZip: async (url, filename) => ({ id: 1, filename }), saveDeliverable: save, makeFilename: () => 'a.md',
     });
     await runner.process('t1');
     expect(save).not.toHaveBeenCalled();

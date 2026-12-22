@@ -18,8 +18,10 @@ import {
   downloadFailureKind,
   showNotification,
 } from '@utils/helpers';
-import { incompleteNotification } from './incomplete-notification';
+import { incompleteNotification, resolveNotifyLanguage } from './incomplete-notification';
 import { converterNotification } from './converter-notifications';
+import { deliverNote } from '@background/deliver';
+import { saveErrorText } from '@utils/save-panel';
 
 // 通知语言跟随扩展设置；取不到时交给 converterNotification 的默认规则，不能让通知拖垮转换
 function notifyLang() {
@@ -149,6 +151,8 @@ class MainConverter {
     exportOptions = {},
   ) {
     const { arxivId, title } = paperInfo;
+    let result;
+    let filename;
 
     // Tier 1: official arXiv HTML, then ar5iv
     try {
@@ -156,7 +160,7 @@ class MainConverter {
         onProgress({ tier: 'html', stage: 'checking', progress: 0 });
       logger.info('Tier 1: Trying HTML conversion...');
 
-      const result = await ar5ivConverter.convert(arxivId, {
+      result = await ar5ivConverter.convert(arxivId, {
         includeMetadata,
         paperInfo,
         exportOptions,
@@ -171,56 +175,9 @@ class MainConverter {
       };
       const hasCustomTemplate = typeof exportOptions?.filenameTemplate === 'string'
         && exportOptions.filenameTemplate.trim().length > 0;
-      const filename = hasCustomTemplate
+      filename = hasCustomTemplate
         ? generateFilename(fileMeta, 'md', exportOptions)
         : generateFilename(fileMeta, 'md');
-
-      if (!copyOnly) {
-        await this._downloadViaContentScript(result.markdown, filename, tabId);
-        await storage.incrementConversion(CONVERSION_TIER.AR5IV_LOCAL);
-      }
-
-      const sourceLabel = result.metadata?.sourceLabel
-        || (result.metadata?.source === 'arxiv-html' ? 'arXiv HTML' : 'ar5iv');
-      if (onProgress)
-        onProgress({
-          tier: result.metadata?.source || 'html',
-          stage: 'completed',
-          progress: 100,
-        });
-      // AF3-01：导出明显少于页面时仍然保存，但通知、徽标和页内提示都改为「可能不完整」
-      const incomplete = !!(result.integrity && result.integrity.complete === false);
-      // 复制不落盘，不弹「已保存」通知
-      if (!copyOnly) {
-        // 通知语言跟随扩展设置（与 popup、页面条一致）
-        const lang = await notifyLang();
-        if (incomplete) {
-          const n = incompleteNotification({
-            expected: result.integrity.source.headings,
-            actual: result.integrity.exported.headings,
-            filename,
-          }, lang);
-          showNotification(n.title, n.message, 'basic');
-        } else {
-          const n = converterNotification('done', { filename, source: sourceLabel }, lang);
-          showNotification(n.title, n.message, 'basic');
-        }
-      }
-      logger.info('Tier 1 success:', filename);
-
-      return {
-        success: true,
-        tier: CONVERSION_TIER.AR5IV_LOCAL,
-        filename,
-        markdown: result.markdown,
-        ...(incomplete ? {
-          incomplete: true,
-          integrity: {
-            expectedSections: result.integrity.source.headings,
-            exportedSections: result.integrity.exported.headings,
-          },
-        } : {}),
-      };
     } catch (ar5ivError) {
       logger.warn('Tier 1 failed:', ar5ivError.message);
 
@@ -238,6 +195,50 @@ class MainConverter {
       // 没有 HTML 版时不替用户改存 PDF：交给界面说明原因，让用户选下载 PDF 或 PDF 解析
       return failed(HTML_FAILURE[ar5ivError.code] || 'CONVERSION_FAILED', ar5ivError.message);
     }
+
+    // AF3-01：导出明显少于页面时仍然保存，但通知、徽标和页内提示都改为「可能不完整」
+    const incomplete = !!(result.integrity && result.integrity.complete === false);
+    const converted = {
+      success: true,
+      tier: CONVERSION_TIER.AR5IV_LOCAL,
+      filename,
+      markdown: result.markdown,
+      ...(incomplete ? {
+        incomplete: true,
+        integrity: {
+          expectedSections: result.integrity.source.headings,
+          exportedSections: result.integrity.exported.headings,
+        },
+      } : {}),
+    };
+    if (copyOnly) return converted; // 复制不落盘，也不弹「已保存」通知
+
+    let saved;
+    try {
+      saved = await deliverNote({ markdown: result.markdown, filename, target: paperInfo.target, tabId, onProgress: onProgress || undefined });
+    } catch (error) {
+      logger.warn('Saving failed:', error);
+      const known = saveErrorText('en', error.code);
+      const failure = { success: false, errorCode: known ? error.code : paperInfo.target === 'mcp' ? 'mcp_failed' : 'save_failed', folder: error.details?.folder || '', error: error.message };
+      if (paperInfo.notifyFailure) {
+        const [heading, next] = saveErrorText(resolveNotifyLanguage(await notifyLang()), failure.errorCode, failure.folder, { onPage: true });
+        showNotification(heading, next, 'basic');
+      }
+      return failure;
+    }
+    await storage.incrementConversion(CONVERSION_TIER.AR5IV_LOCAL);
+    if (onProgress) onProgress({ tier: result.metadata?.source || 'html', stage: 'completed', progress: 100 });
+    // 通知语言跟随扩展设置（与 popup、页面条一致）
+    const lang = await notifyLang();
+    const n = incomplete
+      ? incompleteNotification({ expected: result.integrity.source.headings, actual: result.integrity.exported.headings, filename: saved.path }, lang)
+      : converterNotification('done', {
+        filename: saved.path,
+        source: result.metadata?.sourceLabel || (result.metadata?.source === 'arxiv-html' ? 'arXiv HTML' : 'ar5iv'),
+      }, lang);
+    showNotification(n.title, n.message, 'basic');
+    logger.info('Saved:', saved.path);
+    return { ...converted, filename: saved.path, target: saved.target, images: saved.images, imagesFailed: saved.imagesFailed };
   }
 
   async _convertWithMinerU(paperInfo, onProgress, tabId, providerId = null) {
@@ -404,32 +405,6 @@ class MainConverter {
       };
     }
   }
-
-  /**
-   * 通过 Content Script 下载文本文件
-   * @private
-   */
-  async _downloadViaContentScript(content, filename, tabId) {
-    return new Promise((resolve, reject) => {
-      chrome.tabs.sendMessage(
-        tabId,
-        {
-          type: 'DOWNLOAD_FILE',
-          data: { content, filename, mimeType: 'text/markdown;charset=utf-8' },
-        },
-        (response) => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
-          } else if (response && response.success) {
-            resolve();
-          } else {
-            reject(new Error(response?.error || '下载失败'));
-          }
-        },
-      );
-    });
-  }
-
 }
 
 // 导出单例
