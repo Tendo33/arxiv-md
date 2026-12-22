@@ -1,4 +1,11 @@
-// 后台消息的防御性校验，单独成模块便于测试
+// 后台消息的防御性校验；通用的扩展页面与主机前缀校验委托给共享模块 @utils/sender-guards。
+import {
+  extensionPagePrefixes,
+  isExtensionPageSender as isSharedExtensionPageSender,
+  isTrustedHostSender,
+} from '@utils/sender-guards';
+
+export { extensionPagePrefixes };
 
 const ARXIV_ID = /^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?$/i;
 
@@ -7,42 +14,10 @@ export function isValidArxivId(id) {
 }
 
 /**
- * 本扩展页面的 URL 前缀：Chrome 为 chrome-extension://<id>/；Firefox 的扩展页是 moz-extension://<内部 UUID>/
- * （UUID ≠ runtime.id），只能从 runtime.getURL('') 取得。只认这两个确切前缀，不接受其他来源。
- */
-export function extensionPagePrefixes(runtimeId, baseUrl = runtimeBaseUrl()) {
-  const out = [`chrome-extension://${runtimeId}/`];
-  if (typeof baseUrl === 'string' && /^(?:chrome|moz)-extension:\/\/[^/?#@:]+\/$/.test(baseUrl) && !out.includes(baseUrl)) out.push(baseUrl);
-  return out;
-}
-
-function runtimeBaseUrl() {
-  try {
-    const rt = globalThis.chrome && globalThis.chrome.runtime;
-    return rt && typeof rt.getURL === 'function' ? rt.getURL('') : '';
-  } catch {
-    return '';
-  }
-}
-
-const isExtensionPageUrl = (url, runtimeId, baseUrl) => typeof url === 'string' && extensionPagePrefixes(runtimeId, baseUrl).some((p) => url.startsWith(p));
-
-/**
- * 只接受本扩展自己的消息。优先看 sender.url（真正发消息的 frame），tab.url 仅兜底：
- * - 本扩展页面（chrome-extension://<id>/ 或 Firefox 的 runtime.getURL('') 前缀；popup、以标签页打开的 settings）放行；
- * - 其余必须是 https://arxiv.org（content script 只注入在 arxiv.org）。
+ * 只接受本扩展自己的消息：本扩展页面放行，其余必须是 https://arxiv.org。
  */
 export function isTrustedArxivSender(sender, runtimeId, baseUrl) {
-  if (!sender || !runtimeId || sender.id !== runtimeId) return false;
-  const url = sender.url || (sender.tab && sender.tab.url) || '';
-  if (!url) return !sender.tab; // 无 url 且非标签页：扩展自身上下文
-  if (isExtensionPageUrl(url, runtimeId, baseUrl)) return true;
-  try {
-    const { protocol, hostname } = new URL(url);
-    return protocol === 'https:' && hostname === 'arxiv.org';
-  } catch {
-    return false;
-  }
+  return isTrustedHostSender(sender, runtimeId, (hostname) => hostname === 'arxiv.org', baseUrl);
 }
 
 /**
@@ -80,15 +55,13 @@ export function triggerConversionInActiveTab(tabsApi, runtime, log = () => {}, h
       }
     } catch (err) {
       log(`快捷键转换未发送：${err && err.message}`);
-      undelivered();
     }
   });
 }
 
 /**
- * 审查 P1-1：只认扩展自己的页面（弹窗/设置页）；content script 带 sender.tab，一律拒绝。
+ * 审查 P1-1：只认扩展自己的弹窗上下文；带 sender.tab 的消息拒绝。
  */
 export function isExtensionPageSender(sender, runtimeId, baseUrl) {
-  if (!sender || !runtimeId || sender.id !== runtimeId || sender.tab) return false;
-  return isExtensionPageUrl(sender.url, runtimeId, baseUrl);
+  return isSharedExtensionPageSender(sender, runtimeId, baseUrl, { allowTab: false });
 }
