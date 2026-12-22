@@ -97,5 +97,5 @@ test('存入 Obsidian：写剪贴板、打开链接，正文不完整时给出�
   incomplete = false;
   $('vaultBtn').dispatchEvent(new window.Event('click'));
   await flush();
-  expect($('okFile').textContent).toBe(' · Research/Paper.md');
+  expect($('okFile').textContent).toBe('Research/Paper.md');
 });

@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 修复
+- 弹窗成功提示的第二行（文件名、保存路径、token 数）开头不再多一个「·」。
+
 ## [1.7.0] - 2026-12-22
 
 ### 新增
