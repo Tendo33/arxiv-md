@@ -38,6 +38,7 @@
 • 元数据：可选 YAML 头信息（标题、作者、arXiv ID、年份），方便笔记软件索引。
 • PDF 按标题命名：下载的是「Attention Is All You Need (2017).pdf」，不是「1706.03762.pdf」。
 • BibTeX 一键复制。
+• 存入 Obsidian：在设置里填好库名和文件夹，弹窗里就能一键新建笔记，不需要安装本地服务。
 • PDF 解析（可选）：没有 HTML 版的论文，填入你自己的 PaddleOCR 或 MinerU Key 后解析 PDF，结果是含图片的 ZIP。
 • 多个入口：页面按钮、工具栏弹窗、右键菜单、快捷键 Alt+Shift+M，PDF 页还有悬浮按钮。
 • 中英文界面，跟随系统浅色 / 深色。
@@ -73,6 +74,7 @@ What it does
 • Metadata: optional YAML front matter (title, authors, arXiv ID, year) for note-taking apps.
 • PDFs named by title: "Attention Is All You Need (2017).pdf" instead of "1706.03762.pdf".
 • Copy BibTeX in one click.
+• Save to Obsidian: enter your vault name and folder in settings, then create the note from the popup in one click — no local service to install.
 • PDF parsing (optional): for papers without an HTML version, parse the PDF with your own PaddleOCR or MinerU key; the result is a ZIP with images.
 • Several ways in: page buttons, toolbar popup, right-click menu, Alt+Shift+M, and a floating button on PDF pages.
 • English and Chinese interface; follows your light or dark theme.
@@ -98,7 +100,7 @@ Open source (MIT): github.com/Tendo33/arxiv-md
 
 ## 图片素材（中文，可直接上传）
 
-全部由真实扩展界面截取后合成，三款插件同一版式。生成方式：无界面 Chromium 加载 `dist/`，截取弹窗、设置页和页面内元素，导出的 Markdown 来自真实导出结果。
+全部由真实扩展界面截取后合成，三款插件同一版式。生成方式：在浏览器里加载发布版界面，填入演示数据后截取弹窗和设置页；导出的 Markdown 来自真实导出结果。
 
 | 文件 | 尺寸 | 内容 |
 | --- | --- | --- |
@@ -106,6 +108,7 @@ Open source (MIT): github.com/Tendo33/arxiv-md
 | `docs/store/screenshot-2.png` | 1280×800 | 公式、表格、参考文献原样保留（导出的 Markdown） |
 | `docs/store/screenshot-3.png` | 1280×800 | 没有 HTML 版？用 PDF 解析（设置页） |
 | `docs/store/screenshot-4.png` | 1280×800 | 浅色、深色都顺眼（深色模式） |
+| `docs/store/screenshot-5.png` | 1280×800 | 一键存进 Obsidian（设置页 + 弹窗） |
 | `docs/store/promo-small-440x280.png` | 440×280 | 小型宣传图块（必填） |
 | `docs/store/promo-marquee-1400x560.png` | 1400×560 | 顶部宣传图块（可选） |
 | `docs/store/description.zh.txt` | — | 中文详细说明，粘贴到「说明」 |
