@@ -3,7 +3,7 @@
 import { NW_ZH, setNwText, nwNodes } from './nw-segments';
 import { svg, setChildren } from '@utils/dom';
 import storage from '@utils/storage';
-import { CONVERSION_MODE } from '@config/constants';
+import { STORAGE_KEYS } from '@config/constants';
 import logger from '@utils/logger';
 import { translations } from '@config/locales';
 import { bindInstantSave } from './instant-save';
@@ -14,6 +14,7 @@ import { createSaveStatus } from './save-status';
 import { showConfirm } from '../popup/confirm-dialog';
 import { showTokenStatus, clearTokenStatus, hasTestedResult } from './token-status';
 import {
+  DEFAULT_FILENAME_TEMPLATE,
   applyThemePreference,
   buildFrontMatter,
   normalizeFilenameTemplate,
@@ -30,7 +31,7 @@ import {
 } from '@utils/mcp-protocol';
 import { createMcpPanel, mcpStatusText } from '@utils/mcp-panel';
 import { createSavePanel } from '@utils/save-panel';
-import { forgetFolder } from '@utils/folder-store';
+import { createResetCard, createSettingsTabs } from '@utils/settings-page';
 
 const showSaveStatus = createSaveStatus({ doc: document, t: () => translations[currentLang] });
 
@@ -62,15 +63,14 @@ async function init() {
   logger.debug('Settings page initialized');
   renderCopyrightYear(document);
 
-  const savedLang = await storage.getLanguage();
-  updateLanguage(savedLang);
-
-  const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('welcome') === 'true') {
-    document.getElementById('welcomeBanner').hidden = false;
-  }
-
-  initTabs();
+  updateLanguage(await storage.getLanguage());
+  createSettingsTabs({
+    onShow: (tab) => {
+      if (tab === 'advanced') mcpPanel.refresh();
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncSegmentedIndicators);
+      else syncSegmentedIndicators();
+    },
+  });
   await loadSettings();
   await loadMcpSettings();
   await loadStatistics();
@@ -80,57 +80,6 @@ async function init() {
   bindEvents();
   updateLivePreviews();
   updateMcpConfigPreview();
-}
-
-function activateTab(tabName) {
-  const valid = ['general', 'export', 'mcp', 'about'];
-  const target = valid.includes(tabName) ? tabName : 'general';
-  document.querySelectorAll('.nav-item').forEach((btn) => {
-    const active = btn.dataset.tab === target;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-selected', active ? 'true' : 'false');
-    btn.setAttribute('tabindex', active ? '0' : '-1');
-  });
-  document.querySelectorAll('.panel').forEach((panel) => {
-    panel.classList.toggle('is-active', panel.dataset.panel === target);
-  });
-  if (target === 'mcp') mcpPanel.refresh();
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(syncSegmentedIndicators);
-  } else {
-    syncSegmentedIndicators();
-  }
-}
-
-function initTabs() {
-  const tabs = Array.from(document.querySelectorAll('.nav-item'));
-  tabs.forEach((btn, idx) => {
-    btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab;
-      activateTab(tab);
-      try { window.history.replaceState(null, '', `#${tab}`); } catch { /* ignore */ }
-    });
-    btn.addEventListener('keydown', (e) => {
-      let nextIdx = -1;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
-      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
-      else if (e.key === 'Home') nextIdx = 0;
-      else if (e.key === 'End') nextIdx = tabs.length - 1;
-      if (nextIdx >= 0) {
-        e.preventDefault();
-        const targetBtn = tabs[nextIdx];
-        activateTab(targetBtn.dataset.tab);
-        targetBtn.focus();
-        try { window.history.replaceState(null, '', `#${targetBtn.dataset.tab}`); } catch { /* ignore */ }
-      }
-    });
-  });
-  const syncFromHash = () => {
-    const hash = String(window.location.hash || '').replace(/^#/, '');
-    if (hash) activateTab(hash);
-  };
-  window.addEventListener('hashchange', syncFromHash);
-  syncFromHash();
 }
 
 function updateLanguage(lang) {
@@ -160,12 +109,12 @@ function updateLanguage(lang) {
     if (t[key]) el.setAttribute('aria-label', t[key]);
   });
 
-  document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => { r.checked = r.value === lang; });
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
 
   renderMcpStatus(null);
   mcpPanel.rerender();
   savePanel.render().catch((error) => logger.error('Save settings failed to render:', error));
+  resetCard.render();
 }
 
 function getSelectedFrontMatterStyle() {
@@ -177,15 +126,12 @@ function updateLivePreviews() {
   const fnEl = document.getElementById('filenamePreview');
   const tplInput = document.getElementById('filenameTemplate');
   if (fnEl && tplInput) {
-    const raw = tplInput.value.trim();
-    fnEl.textContent = raw
-      ? renderFilename(raw, {
-        title: 'Attention Is All You Need',
-        id: '1706.03762',
-        author: 'Ashish Vaswani',
-        date: '2017-06-12',
-      }, 'md')
-      : 'Attention Is All You Need (2017).md';
+    fnEl.textContent = renderFilename(tplInput.value.trim() || DEFAULT_FILENAME_TEMPLATE, {
+      title: 'Attention Is All You Need',
+      id: '1706.03762',
+      author: 'Ashish Vaswani',
+      date: '2017-06-12',
+    }, 'md');
   }
 
   const fmEl = document.getElementById('frontmatterPreview');
@@ -232,7 +178,7 @@ const mcpPanel = createMcpPanel({
   onStatus: renderMcpStatus,
   onPaired: () => loadMcpSettings(),
   focusToken: () => { const input = document.getElementById('mcpToken'); input.focus(); input.select(); },
-  isVisible: () => !document.hidden && document.getElementById('panel-mcp').classList.contains('is-active'),
+  isVisible: () => !document.hidden && document.getElementById('panel-advanced').classList.contains('is-active'),
 });
 
 async function loadMcpSettings() {
@@ -303,15 +249,7 @@ async function saveFilenameTemplate() {
   const input = document.getElementById('filenameTemplate');
   const note = document.getElementById('noteFilenameTemplate');
   if (!input) return;
-  const raw = input.value.trim();
-  if (!raw) {
-    input.classList.remove('is-invalid');
-    if (note) note.textContent = '';
-    updateLivePreviews();
-    await storage.setFilenameTemplate('');
-    showSaveStatus(t.toast_saved, 'success');
-    return;
-  }
+  const raw = input.value.trim() || DEFAULT_FILENAME_TEMPLATE;
   const res = normalizeFilenameTemplate(raw);
   if (res.error) {
     const errMsg = res.error === 'slash' ? t.export_tpl_err_slash : t.export_tpl_err_long;
@@ -330,6 +268,8 @@ async function saveFilenameTemplate() {
 
 async function loadSettings() {
   try {
+    const language = await storage.getLanguageChoice();
+    document.querySelectorAll('input[name="uiLanguage"]').forEach((radio) => { radio.checked = radio.value === language; });
     const mode = await storage.getConversionMode();
     document.querySelector(
       `input[name="conversionMode"][value="${mode}"]`,
@@ -352,7 +292,7 @@ async function loadSettings() {
       ? await storage.getExportOptions()
       : { filenameTemplate: '', frontMatterStyle: 'standard', customTags: '' };
     const tplEl = document.getElementById('filenameTemplate');
-    if (tplEl) tplEl.value = exportOpts.filenameTemplate || '';
+    if (tplEl) tplEl.value = exportOpts.filenameTemplate || DEFAULT_FILENAME_TEMPLATE;
     const fmRadio = document.querySelector(`input[name="frontMatterStyle"][value="${normalizeFrontMatterStyle(exportOpts.frontMatterStyle)}"]`);
     if (fmRadio) fmRadio.checked = true;
     const tagsEl = document.getElementById('customTags');
@@ -389,13 +329,17 @@ async function loadStatistics() {
 }
 
 function bindEvents() {
-  document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => r.addEventListener('change', () => {
-    if (!r.checked || r.value === currentLang) return;
-    updateLanguage(r.value);
-    syncSegmentedIndicators();
-    Promise.resolve(storage.setLanguage(r.value)).catch((error) => logger.error('Failed to save language:', error));
-    pdfSection.render();
+  document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => r.addEventListener('change', async () => {
+    if (!r.checked) return;
+    try {
+      await storage.setLanguage(r.value);
+      await relabel();
+      showSaveStatus(translations[currentLang].toast_saved, 'success');
+    } catch (error) {
+      showSaveStatus(`${translations[currentLang].toast_save_failed} ${error.message}`, 'error');
+    }
   }));
+  document.getElementById('openGuide').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }));
 
   document.querySelectorAll('input[name="themePreference"]').forEach((r) => r.addEventListener('change', async () => {
     if (!r.checked) return;
@@ -501,7 +445,6 @@ function bindEvents() {
   });
   document.getElementById('mcpReconnectBtn')?.addEventListener('click', mcpPanel.reconnect);
 
-  document.getElementById('resetBtn').addEventListener('click', resetSettings);
   document.getElementById('toggleTokenBtn').addEventListener('click', toggleTokenVisibility);
   document.getElementById('resetStatsBtn').addEventListener('click', resetStatistics);
   document.getElementById('providerKey').addEventListener('blur', validateToken);
@@ -539,54 +482,28 @@ function initSegmentedIndicators() {
   setTimeout(syncSegmentedIndicators, 0);
 }
 
-async function resetSettings() {
-  const t = translations[currentLang];
-  if (!(await showConfirm(t.confirm_reset, { okLabel: t.btn_reset }))) return;
-
-  try {
-    await storage.setConversionMode(CONVERSION_MODE.FAST);
-    document.querySelector(
-      `input[name="conversionMode"][value="${CONVERSION_MODE.FAST}"]`,
-    ).checked = true;
-
-    document.getElementById('providerKey').value = '';
-    await storage.clearProviderKeys();
-    clearTokenStatus(document);
-    await pdfSection.render();
-
-    document.getElementById('autoConvert').checked = false;
-    await storage.setAutoConvert(false);
-
-    document.getElementById('includeMetadata').checked = true;
-    await storage.setIncludeMetadata(true);
-
-    document.getElementById('showPdfFab').checked = true;
-    await storage.setShowPdfFab(true);
-
-    const tplEl = document.getElementById('filenameTemplate');
-    if (tplEl) tplEl.value = '';
-    await storage.setFilenameTemplate('');
-    const stdFm = document.querySelector('input[name="frontMatterStyle"][value="standard"]');
-    if (stdFm) stdFm.checked = true;
-    await storage.setFrontMatterStyle('standard');
-    const tagsEl = document.getElementById('customTags');
-    if (tagsEl) tagsEl.value = '';
-    await storage.setCustomTags('');
-    const bibEl = document.getElementById('appendBibtex');
-    if (bibEl) bibEl.checked = false;
-    await storage.setAppendBibtex(false);
-    await chrome.storage.sync.remove(['saveImages', 'obsidianVault', 'obsidianFolder']);
-    await forgetFolder();
-    await savePanel.render();
-    updateLivePreviews();
-    syncSegmentedIndicators();
-
-    showSaveStatus(t.toast_reset, 'success');
-  } catch (error) {
-    logger.error('Failed to reset settings:', error);
-    showSaveStatus('Failed to reset: ' + error.message, 'error');
-  }
+/** 按存着的语言选择重画页面文字 */
+async function relabel() {
+  updateLanguage(await storage.getLanguage());
+  await pdfSection.render();
+  syncSegmentedIndicators();
 }
+
+const resetCard = createResetCard({
+  root: () => document.getElementById('resetCard'),
+  lang: () => currentLang,
+  reset: async () => {
+    // 删掉存着的值，各项就回到默认；保存去处、Key、配对密钥和记录不在这个名单里
+    await chrome.storage.sync.remove([
+      ...['CONVERSION_MODE', 'LANGUAGE', 'AUTO_CONVERT', 'SHOW_NOTIFICATIONS', 'INCLUDE_METADATA', 'SHOW_PDF_FAB', 'FILENAME_TEMPLATE', 'FRONT_MATTER_STYLE', 'CUSTOM_TAGS', 'APPEND_BIBTEX'].map((key) => STORAGE_KEYS[key]),
+      'themePreference',
+    ]);
+    await relabel();
+    await loadSettings();
+    updateLivePreviews();
+  },
+  onDone: (text) => showSaveStatus(text, 'success'),
+});
 
 const EYE_ATTRS = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'aria-hidden': 'true' };
 const EYE_OFF = ['svg', EYE_ATTRS, [

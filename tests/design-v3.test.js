@@ -42,12 +42,9 @@ describe('v3 Design System & WCAG AA Contrast (arXiv crimson)', () => {
     }
   });
 
-  test('Settings v3 uses 2-column sidebar workspace with 4 panels, live previews, and MCP Bridge config', () => {
+  test('Settings v3 uses 2-column sidebar workspace with tabs, live previews, and MCP Bridge config', () => {
     expect(setHtml).toContain('class="opt-sidebar"');
-    expect(setHtml).toContain('data-tab="general"');
-    expect(setHtml).toContain('data-tab="export"');
-    expect(setHtml).toContain('data-tab="mcp"');
-    expect(setHtml).toContain('data-tab="about"');
+    expect([...setHtml.matchAll(/data-tab="(\w+)"/g)].map((m) => m[1])).toEqual(['save', 'format', 'page', 'pdf', 'advanced', 'about']);
     expect(setHtml).toContain('id="filenamePreview"');
     expect(setHtml).toContain('id="frontmatterPreview"');
     expect(setHtml).toContain('id="mcpConfigJson"');

@@ -27,14 +27,14 @@ function toBase64(bytes) {
 async function downloadMarkdown(content, filename, tabId) {
   if (tabId != null) {
     const response = await chrome.tabs.sendMessage(tabId, { type: 'DOWNLOAD_FILE', data: { content, filename, mimeType: 'text/markdown;charset=utf-8' } }).catch(() => null);
-    if (response?.success) return;
+    if (response?.success) return undefined;
   }
-  await downloadBlob(new Blob([content], { type: 'text/markdown;charset=utf-8' }), filename);
+  return downloadBlob(new Blob([content], { type: 'text/markdown;charset=utf-8' }), filename);
 }
 
 /**
  * @param {{ markdown: string, filename: string, target?: string, tabId?: number|null, onProgress?: Function, fetchImpl?: typeof fetch }} note
- * @returns {Promise<{ target: string, path: string, images: number, imagesFailed: number }>} path：给用户看的位置
+ * @returns {Promise<{ target: string, path: string, downloadId?: number, images: number, imagesFailed: number }>} path：给用户看的位置
  */
 export async function deliverNote({ markdown, filename, target, tabId = null, onProgress = () => {}, fetchImpl }) {
   const to = target || await defaultTarget();
@@ -57,14 +57,14 @@ export async function deliverNote({ markdown, filename, target, tabId = null, on
     return { target: to, path: [saved.vaultDirName, saved.relativePath].filter(Boolean).join('/'), ...counts };
   }
   if (!local.images.length) {
-    await downloadMarkdown(local.markdown, filename, tabId);
-    return { target: to, path: filename, ...counts };
+    const downloadId = await downloadMarkdown(local.markdown, filename, tabId);
+    return { target: to, path: filename, downloadId, ...counts };
   }
   const stem = safeSegment(filename.replace(/\.md$/i, ''), 'paper');
   const zip = createZip([
     { name: `${stem}.md`, data: local.markdown },
     ...local.images.map((image) => ({ name: `${IMAGE_DIR}/${image.filename}`, data: image.data })),
   ]);
-  await downloadBlob(new Blob([zip], { type: 'application/zip' }), `${stem}.zip`);
-  return { target: to, path: `${stem}.zip`, ...counts };
+  const downloadId = await downloadBlob(new Blob([zip], { type: 'application/zip' }), `${stem}.zip`);
+  return { target: to, path: `${stem}.zip`, downloadId, ...counts };
 }

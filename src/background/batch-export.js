@@ -30,5 +30,5 @@ export async function exportBatchPaper(arxivId, target) {
   }
   const saved = await deliverNote({ markdown: paper.content, filename: paper.filename, target }).catch(stop(target));
   await storage.incrementConversion(CONVERSION_TIER.AR5IV_LOCAL);
-  return { title: paper.title, path: saved.path, imagesFailed: saved.imagesFailed, incomplete: paper.incomplete };
+  return { title: paper.title, path: saved.path, downloadId: saved.downloadId, imagesFailed: saved.imagesFailed, incomplete: paper.incomplete };
 }

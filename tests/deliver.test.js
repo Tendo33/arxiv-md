@@ -47,7 +47,7 @@ test('标签页关了：后台接着下载', async () => {
 test('开了图片：ZIP 里正文用论文标题命名，失败的图保留在线链接', async () => {
   saveImages = true;
   const saved = await deliverNote({ markdown, filename: 'What... Now (2024).md', tabId: 3, fetchImpl });
-  expect(saved).toEqual({ target: 'download', path: 'What... Now (2024).zip', images: 1, imagesFailed: 1 });
+  expect(saved).toEqual({ target: 'download', path: 'What... Now (2024).zip', downloadId: 1, images: 1, imagesFailed: 1 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'deliver-')), 'a.zip');
   fs.writeFileSync(file, Buffer.from(await mockDownload.mock.calls[0][0].arrayBuffer()));
   expect(execFileSync('unzip', ['-Z1', file]).toString().trim().split('\n')).toEqual(['What... Now (2024).md', 'images/01-x1.png']);

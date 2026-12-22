@@ -59,12 +59,7 @@ test('失败：.error 常驻，role=alert 节点播报，不自动恢复', () =>
   expect(n.classList.contains('error')).toBe(true);
 });
 
-test('恢复默认 / 重置统计的成功文案短、不带 emoji', () => {
-  for (const L of ['zh', 'en']) for (const k of ['toast_saved', 'toast_reset', 'toast_stats_reset']) expect(translations[L][k]).not.toMatch(/[✅❌]/u);
-  expect([translations.zh.toast_reset, translations.zh.toast_stats_reset]).toEqual(['已恢复默认', '统计已重置']);
-});
-
-test('操作栏单行左右分组，按钮不拉满', () => {
-  expect(css).toMatch(/\.actions-bar \{ flex-direction: row; align-items: center; justify-content: space-between;/);
-  expect(css).toMatch(/\.actions-bar \.btn \{ width: auto; \}/);
+test('重置统计的成功文案短、不带 emoji', () => {
+  for (const L of ['zh', 'en']) for (const k of ['toast_saved', 'toast_stats_reset']) expect(translations[L][k]).not.toMatch(/[✅❌]/u);
+  expect(translations.zh.toast_stats_reset).toBe('统计已重置');
 });

@@ -20,6 +20,7 @@ import { setVault } from './deliver';
 import { createJobRunner } from '@utils/export-jobs';
 import { BATCH_ALARM, createBatchQueue } from './batch-queue';
 import { exportBatchPaper } from './batch-export';
+import { recordRecent, titleFromFilename } from '@utils/recent-exports';
 
 const actionBadge = createActionBadge(chrome.action);
 if (chrome.tabs && chrome.tabs.onUpdated) {
@@ -170,7 +171,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-const batch = createBatchQueue({ area: chrome.storage.local, alarms: chrome.alarms, exportOne: exportBatchPaper });
+async function exportAndRemember(id, target) {
+  const paper = await exportBatchPaper(id, target);
+  remember({ title: paper.title || `arXiv:${id}`, ok: true, downloadId: paper.downloadId });
+  return paper;
+}
+const batch = createBatchQueue({ area: chrome.storage.local, alarms: chrome.alarms, exportOne: exportAndRemember });
 async function handleBatch({ op, papers, target, id }) {
   if (op === 'add') return batch.add((papers || []).filter((paper) => isValidArxivId(paper?.id)), target);
   if (op === 'start') return batch.start(target);
@@ -197,6 +203,10 @@ async function handleFetchArxivApi(arxivId, sendResponse) {
  * 复制只回给弹窗，不登记。
  */
 const jobs = createJobRunner();
+// 没有 HTML 版是论文本身的情况，不算导出失败
+const NOT_A_FAILURE = new Set(['NO_HTML', 'EMPTY_HTML']);
+/** 弹窗里的「最近导出」：PDF 解析有自己的任务列表，不记在这里 */
+const remember = ({ title, filename, ...entry }) => recordRecent(chrome.storage, { title: title || titleFromFilename(filename), ...entry }).catch((error) => logger.warn('Failed to record the export:', error));
 async function runForPage(url, info, work) {
   if (!url) return work(() => {});
   let result;
@@ -210,6 +220,8 @@ async function runForPage(url, info, work) {
     const { filename, target, images, imagesFailed, incomplete } = result;
     return { filename, target, images, imagesFailed, incomplete };
   });
+  if (job.state === 'done' && job.result?.filename) remember({ title: info.title, ok: true, filename: result?.filename, downloadId: result?.downloadId });
+  else if (job.state === 'failed' && !NOT_A_FAILURE.has(job.error.code)) remember({ title: info.title, ok: false });
   // PDF 解析有自己的任务列表；下载还在继续时由浏览器显示进度
   if (result?.duplicate || result?.background || result?.pending) await jobs.clear(url);
   if (thrown) throw thrown;
@@ -454,10 +466,7 @@ chrome.runtime.onInstalled.addListener((details) => {
   logger.info('Extension installed/updated:', details.reason);
 
   if (details.reason === 'install') {
-    // 首次安装，打开欢迎页面
-    chrome.tabs.create({
-      url: 'settings.html?welcome=true',
-    });
+    chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
   } else if (details.reason === 'update') {
     logger.info('Updated to version:', chrome.runtime.getManifest().version);
   }

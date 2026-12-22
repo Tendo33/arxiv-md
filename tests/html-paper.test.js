@@ -130,7 +130,7 @@ describe('HTML paper frontmatter', () => {
       'title: "Predicting Alignment Generalization \\nWith \\"Value\\" Representations: A\\\\B"',
     );
     expect(markdown).toContain('source: arxiv-html');
-    expect(markdown).toContain('authors: "Ada: Lovelace"');
+    expect(markdown).toContain('authors: ["Ada: Lovelace"]');
     expect(markdown.split('\n').filter((line) => line.startsWith('title:'))).toHaveLength(1);
   });
 });

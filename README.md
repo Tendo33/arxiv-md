@@ -111,7 +111,7 @@ npm run build
 
 <img src="docs/screenshots/settings.png" alt="设置页" width="760" />
 
-<sub><strong>设置页</strong> — 选择导出方式、界面语言与外观主题，以及页面入口开关</sub>
+<sub><strong>设置页</strong> — 选好笔记文件夹，之后一次点击就把正文和图片存进去</sub>
 
 </div>
 
@@ -186,15 +186,18 @@ npm run package   # build/arxiv-md-v<version>-chrome.zip 与 -firefox.zip，外�
 | 设置项 | 说明 |
 | --- | --- |
 | 导出方式 | `标准`（推荐）：官方 HTML → ar5iv → PDF；`PDF 解析`：总是用选定的服务解析 PDF（需要对应的 Key） |
+| 笔记文件夹 / Obsidian 库 | 选一次后直接写入 `.md` 和图片；浏览器不支持选文件夹时用 Obsidian 库名新建笔记 |
+| 图片存到本地 | 存文件夹时一起保存图片（默认开启），下载时打成 ZIP（默认关闭）；复制保留在线链接 |
+| 文件名模板 | 默认 `{title} ({year})` |
 | PDF 解析 | 选择解析服务（默认 PaddleOCR，也可选 MinerU），填写并测试 API Key。Key 只存在本机，不会同步 |
 | 询问是否导出 | 打开论文时询问是否导出 |
 | 元数据 | 在文件开头写入 YAML frontmatter |
 | 桌面通知 | PDF 解析任务完成或失败时通知 |
 | PDF 页悬浮按钮 | 在 PDF 页显示悬浮导出按钮 |
-| 界面语言 | 中文 / English |
+| 界面语言 | 跟随浏览器 / 中文 / English |
 | 使用统计 | 导出次数，开启浏览器同步时随账号同步，不会上传，可重置 |
 
-改动自动保存。「恢复默认」会同时删除已保存的 API Key。
+改动自动保存。「恢复默认」只重置选项，不动 API Key、笔记文件夹、Obsidian 库、配对密钥和导出记录。导出失败时可在弹窗里「复制诊断信息」，内容只有扩展版本、页面类型、错误码、路径和耗时。
 
 #### 权限说明
 

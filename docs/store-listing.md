@@ -43,12 +43,13 @@
 • 图片存到本地：和正文一起保存；直接下载时打成 ZIP。
 • PDF 解析（可选）：没有 HTML 版的论文，填入你自己的 PaddleOCR 或 MinerU Key 后解析 PDF，结果是含图片的 ZIP。
 • 多个入口：页面按钮、工具栏弹窗、右键菜单、快捷键 Alt+Shift+M，PDF 页还有悬浮按钮。
+• 首次安装有引导：打开示例页、导出、选好保存去处。
 • 中英文界面，跟随系统浅色 / 深色。
 
 怎么用
 1. 打开任意 arXiv 论文页，例如 arxiv.org/abs/1706.03762。
 2. 点页面上的「Markdown」按钮，或点工具栏图标后选「导出 Markdown」。
-3. 文件保存到浏览器的下载目录。
+3. 文件保存到你选的笔记文件夹；没选时在浏览器的下载目录。
 
 隐私
 • 没有自己的服务器，不收集数据，没有统计或埋点。
@@ -81,12 +82,13 @@ What it does
 • Save images locally: figures are kept with the note, or packed in a ZIP when you download.
 • PDF parsing (optional): for papers without an HTML version, parse the PDF with your own PaddleOCR or MinerU key; the result is a ZIP with images.
 • Several ways in: page buttons, toolbar popup, right-click menu, Alt+Shift+M, and a floating button on PDF pages.
+• A short first-use guide: open a sample page, export it, choose where notes go.
 • English and Chinese interface; follows your light or dark theme.
 
 How to use
 1. Open any arXiv paper, e.g. arxiv.org/abs/1706.03762.
 2. Click the Markdown button on the page, or click the toolbar icon and choose Export Markdown.
-3. The file lands in your downloads folder.
+3. The file is saved to the notes folder you picked, or to your downloads folder if you haven't.
 
 Privacy
 • No servers of our own, no data collection, no analytics.

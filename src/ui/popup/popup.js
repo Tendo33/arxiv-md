@@ -21,6 +21,8 @@ import { mcpStatusText } from '@utils/mcp-panel';
 import { buildObsidianNewUri } from '@utils/obsidian-uri';
 import { unlockFolder } from '@utils/folder-store';
 import { watchJob } from '@utils/export-jobs';
+import { bindDiagnostics } from '@utils/diagnostics';
+import { createRecentList } from '@utils/recent-exports';
 import { needsSettings, saveButtonText, saveErrorText, saveTarget, saveText, wantsImages } from '@utils/save-panel';
 
 let currentTasks = [];
@@ -42,15 +44,24 @@ let obsidianTarget = { vault: '', folder: '' };
 // 上一次失败的动作：主按钮变成「重试」并重跑它；开始任何新动作时清掉
 let retryAction = null;
 
+// 正在显示的失败，供「复制诊断信息」用；startedAt 是最近一次动作的开始时间
+let failure = {};
+let startedAt = 0;
+
 const $ = (id) => document.getElementById(id);
 const t = () => translations[currentLang];
+
+// 弹窗最高 600px：有失败提示或解析任务时少列几条
+const recentList = createRecentList({ root: $('recentExports'), lang: () => currentLang, rows: () => (ctx.state === 'err' ? 1 : currentTasks.length ? 2 : 3) });
+const relabelDiagnostics = ['errDiag', 'noHtmlDiag'].map((id) => bindDiagnostics($(id), () => currentLang, () => ({ app: 'arxiv-md', page: ctx.kind, ...failure })));
+
 
 document.addEventListener('DOMContentLoaded', init);
 
 async function init() {
   await initLanguage();
   $('settingsBtn').addEventListener('click', () => openSettings());
-  $('mcpPill')?.addEventListener('click', () => openSettings('mcp'));
+  $('mcpPill')?.addEventListener('click', () => openSettings('advanced'));
   $('obsidianPill')?.addEventListener('click', () => {
     const btn = $('obsidianPill');
     if (!btn) return;
@@ -74,7 +85,7 @@ async function init() {
       if (btn) btn.setAttribute('aria-pressed', s?.frontMatterStyle === 'obsidian' ? 'true' : 'false');
     });
   }
-  $('keySettingsBtn').addEventListener('click', () => openSettings('export'));
+  $('keySettingsBtn').addEventListener('click', () => openSettings('pdf'));
   $('clearCompletedBtn').addEventListener('click', clearCompleted);
   $('recentAll').addEventListener('click', () => { showAll = !showAll; renderRecent(); });
   $('refreshBtn').addEventListener('click', () => {
@@ -87,7 +98,7 @@ async function init() {
   $('mineruBtn').addEventListener('click', () => runExport('mineru'));
   $('pdfBtn').addEventListener('click', () => runExport('pdf'));
   $('vaultBtn')?.addEventListener('click', () => runPrimary('vaultBtn', runSave));
-  $('saveSettingsBtn').addEventListener('click', () => openSettings('export'));
+  $('saveSettingsBtn').addEventListener('click', () => openSettings('save'));
   $('batchBtn').addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL('batch.html') }); window.close(); });
   $('footerVersion').textContent = `v${chrome.runtime.getManifest().version}`;
   bindTaskActions();
@@ -111,7 +122,7 @@ async function init() {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.mineruTasks) scheduleLoadTasks();
     if (area === 'local' && (changes.mcpEnabled || changes.mcpPort || changes.mcpToken)) loadMcpStatus();
-    if (area === 'sync' && changes.language) updateLanguage(changes.language.newValue);
+    if (area === 'sync' && changes.language) initLanguage();
     if (area === 'sync' && changes.themePreference) applyThemePreference(changes.themePreference.newValue);
     if (area === 'sync' && changes.frontMatterStyle && $('obsidianPill')) {
       $('obsidianPill').setAttribute('aria-pressed', changes.frontMatterStyle.newValue === 'obsidian' ? 'true' : 'false');
@@ -188,6 +199,7 @@ function updateLanguage(lang) {
   renderShortcut();
   renderVaultBtn();
   renderImagesPill();
+  relabelDiagnostics.forEach((relabel) => relabel());
 }
 
 function primaryId() {
@@ -216,6 +228,7 @@ function setBadge(cls, text) {
 }
 
 function renderContext() {
+  recentList.render().catch(() => {});
   const tr = t();
   const supported = ctx.supported;
   $('ctxCard').classList.toggle('hidden', !supported);
@@ -275,8 +288,8 @@ function renderJob(job) {
   if (Date.now() - job.finishedAt > JOB_SHOWN_MS) return;
   if (job.state === 'done') showSaved(job.result);
   else {
-    const failure = { errorCode: job.error.code, folder: job.error.folder, downloadFailure: job.error.downloadFailure, error: job.error.message };
-    showFailure({ ...failure, error: statusCardErrorText(failure, t()) }, job.action === 'pdf' ? () => runExport('pdf') : runPrimarySave);
+    const res = { errorCode: job.error.code, folder: job.error.folder, downloadFailure: job.error.downloadFailure, error: job.error.message };
+    showFailure({ ...res, error: statusCardErrorText(res, t()) }, job.action === 'pdf' ? () => runExport('pdf') : runPrimarySave, '', { route: job.action, ms: job.finishedAt - job.startedAt });
   }
   renderContext();
 }
@@ -315,8 +328,9 @@ function showNoHtml(text) {
 }
 
 /** 三个导出动作共用：把失败结果变成提示和「重试」 */
-function showFailure(res, retry, fallbackTitle) {
+function showFailure(res, retry, fallbackTitle, { route = lastMode, ms = Date.now() - startedAt } = {}) {
   const tr = t();
+  failure = { code: res?.errorCode || (res?.unreachable ? 'unreachable' : 'failed'), route, ms };
   const saving = saveErrorText(currentLang, res?.errorCode, res?.folder);
   if (saving) {
     showErr(saving[0], saving[1], needsSettings(res.errorCode) ? null : retry);
@@ -404,6 +418,7 @@ async function runExport(mode) {
 /** 让页面里的脚本开始导出，等它的结果；弹窗中途关掉不影响导出，结果由 renderJob 补上 */
 async function requestExport(message) {
   setBusy(true);
+  startedAt = Date.now();
   ownRequest = true;
   let res;
   try {
@@ -514,6 +529,7 @@ async function clearCompleted() {
 async function runCopy() {
   if (busy || !ctx.supported || tabId == null) return;
   busy = true;
+  startedAt = Date.now();
   hideAlerts();
   const tr = t();
   const btn = $('copyBtn');
@@ -546,7 +562,7 @@ async function runCopy() {
     return;
   }
   // 复制失败时标题要说「复制失败」，而不是通用的「导出失败」
-  showFailure(res?.errorCode || res?.unreachable ? res : null, runCopy, tr.popup_copy_failed);
+  showFailure(res?.errorCode || res?.unreachable ? res : null, runCopy, tr.popup_copy_failed, { route: 'copy' });
   renderContext();
 }
 
@@ -559,6 +575,7 @@ async function writeCopied(res) {
     showOk(res.incomplete ? `${tr.popup_copied_incomplete} · ${tokenStr}` : tokenStr, tr.popup_copied);
   } catch (error) {
     logger.warn('clipboard write failed:', error);
+    failure = { code: 'clipboard', route: 'copy', ms: Date.now() - startedAt };
     showErr(tr.popup_copy_failed, tr.popup_copy_failed_hint, () => writeCopied(res));
   }
   renderContext();
@@ -626,6 +643,7 @@ async function runSave() {
 async function runObsidianSave() {
   if (busy || !ctx.supported || tabId == null) return;
   busy = true;
+  startedAt = Date.now();
   hideAlerts();
   const tr = t();
   const btn = $('vaultBtn');
@@ -666,7 +684,7 @@ async function runObsidianSave() {
     showOk(res.incomplete ? `${tr.popup_copied_incomplete} · ${notePath}` : notePath, saveText(currentLang)('obsidianSent'));
     $('alertOk').title = saveText(currentLang)('obsidianSentHint');
   } else {
-    showFailure(res && !res.ok ? res : { errorCode: 'obsidian' }, runObsidianSave, tr.content_error_generic);
+    showFailure(res && !res.ok ? res : { errorCode: 'obsidian' }, runObsidianSave, tr.content_error_generic, { route: 'obsidian' });
   }
   renderContext();
 }
@@ -723,6 +741,7 @@ async function loadMcpStatus() {
     const res = await chrome.runtime.sendMessage({ type: 'mcpGetStatus' });
     const st = res?.status?.state || 'disabled';
     pill.dataset.state = st;
+    pill.classList.toggle('hidden', st === 'disabled'); // 没开 MCP 的人不需要看到它
     const tip = `MCP · ${mcpStatusText(res?.status, currentLang).title}`;
     pill.title = tip;
     pill.setAttribute('aria-label', tip);

@@ -46,7 +46,7 @@ test('PDF 悬浮按钮：不跟随深色、2px 白环、蓝色焦点环、统一
 });
 
 test('英文句首大写', () => {
-  for (const k of ['mode_title', 'advanced_title', 'btn_reset', 'popup_btn_settings', 'popup_btn_clear_completed']) {
+  for (const k of ['mode_title', 'nav_page', 'popup_btn_settings', 'popup_btn_clear_completed']) {
     const words = translations.en[k].split(' ').slice(1);
     expect(words.filter((w) => /^[A-Z][a-z]/.test(w) && !['MinerU', 'Markdown', 'PDF', 'HTML'].includes(w))).toEqual([]);
   }

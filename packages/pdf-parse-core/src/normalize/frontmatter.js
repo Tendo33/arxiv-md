@@ -10,10 +10,10 @@ export function escapeYaml(str) {
 
 export function buildFrontMatter(meta = {}) {
   const lines = ['---', `title: ${escapeYaml(meta.title)}`];
-  if (meta.arxivId) lines.push(`arxiv_id: ${meta.arxivId}`);
+  if (meta.arxivId) lines.push(`arxiv_id: "${meta.arxivId}"`);
   if (meta.source) lines.push(`source: ${meta.source}`);
-  const authors = Array.isArray(meta.authors) ? meta.authors.filter(Boolean).join(', ') : '';
-  if (authors) lines.push(`authors: ${escapeYaml(authors)}`);
+  const authors = Array.isArray(meta.authors) ? meta.authors.filter(Boolean) : [];
+  if (authors.length) lines.push(`authors: [${authors.map((name) => JSON.stringify(String(name))).join(', ')}]`);
   if (meta.year) lines.push(`year: ${meta.year}`);
   lines.push('---', '');
   return lines.join('\n');

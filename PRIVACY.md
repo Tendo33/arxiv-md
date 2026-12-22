@@ -44,7 +44,9 @@ It also holds PDF parsing task state, including:
 - error messages
 - ids of PDF parsing tasks you deleted, so a restarted background worker does not download them
 
-This data is local to the browser profile that created the tasks.
+**Recent exports**: the last 20 papers you exported, for the list in the popup. Each entry has only the title, whether it succeeded, the time, and the browser's download number so the file can be shown in its folder.
+
+This data is local to the browser profile that created it.
 
 **Notes folder**: if you choose a folder in Settings, the browser gives the extension access to that folder only. The extension keeps the browser's reference to it in its own local storage (IndexedDB), writes the notes and images you save into it, and does not read your existing notes or send anything about the folder anywhere. "Turn off" in Settings removes the reference; the browser can also withdraw access at any time.
 

@@ -301,7 +301,10 @@ body{min-width:360px}
 .alert.ok.pending{background:var(--info-bg);color:var(--info)}
 .alert.ok.pending{border-color:var(--info-border)}
 
-#alertErr .btn-refresh,#alertKey .btn-refresh{margin-top:6px}
+#alertKey .btn-refresh{margin-top:6px}
+.alert-acts{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}
+.alert-acts .btn-ghost:first-child,.alert-acts .hidden~.btn-ghost:not(.hidden){margin-left:-6px}
+.alert-acts .btn-refresh:not(.hidden)~.btn-ghost{margin-left:0}
 #alertKey .btn-refresh{display:block;width:max-content}
 #alertKey{padding:8px 10px}
 #alertKey>div{display:grid;grid-template-columns:1fr auto;column-gap:8px;row-gap:2px;align-items:center;flex:1;min-width:0}

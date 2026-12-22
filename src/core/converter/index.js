@@ -173,11 +173,7 @@ class MainConverter {
         year: paperInfo.year,
         arxivId: arxivId,
       };
-      const hasCustomTemplate = typeof exportOptions?.filenameTemplate === 'string'
-        && exportOptions.filenameTemplate.trim().length > 0;
-      filename = hasCustomTemplate
-        ? generateFilename(fileMeta, 'md', exportOptions)
-        : generateFilename(fileMeta, 'md');
+      filename = generateFilename(fileMeta, 'md', exportOptions);
     } catch (ar5ivError) {
       logger.warn('Tier 1 failed:', ar5ivError.message);
 
@@ -238,7 +234,7 @@ class MainConverter {
       }, lang);
     showNotification(n.title, n.message, 'basic');
     logger.info('Saved:', saved.path);
-    return { ...converted, filename: saved.path, target: saved.target, images: saved.images, imagesFailed: saved.imagesFailed };
+    return { ...converted, filename: saved.path, target: saved.target, downloadId: saved.downloadId, images: saved.images, imagesFailed: saved.imagesFailed };
   }
 
   async _convertWithMinerU(paperInfo, onProgress, tabId, providerId = null) {
@@ -373,9 +369,10 @@ class MainConverter {
 
       logger.debug('Generated filename:', filename);
 
+      let downloadId;
       const pdfUrl = paperInfo.pdfUrl || `${API.ARXIV_PDF}/${arxivId}.pdf`;
       try {
-        await downloadFile(pdfUrl, filename, { onLateComplete: lateSavedNotifier('pdf_saved', filename, tabId), onLateFailure: lateFailureNotifier(tabId), onProgress: downloadProgressToTab(tabId) });
+        downloadId = await downloadFile(pdfUrl, filename, { onLateComplete: lateSavedNotifier('pdf_saved', filename, tabId), onLateFailure: lateFailureNotifier(tabId), onProgress: downloadProgressToTab(tabId) });
       } catch (error) {
         if (!isStillRunning(error)) throw error;
         logger.warn('PDF download still running after timeout:', filename);
@@ -388,7 +385,7 @@ class MainConverter {
       await storage.incrementConversion(CONVERSION_TIER.PDF_DOWNLOAD);
       logger.info('PDF download success:', filename);
 
-      return { success: true, filename };
+      return { success: true, filename, downloadId };
     } catch (error) {
       logger.error('PDF download failed:', error);
       // 原始错误只进日志（上一行），通知按原因区分：网络（AB6-06）/ 服务端 / 取消 / 文件 / 其他（batch8 AB7-01）；超时不算失败（batch9）

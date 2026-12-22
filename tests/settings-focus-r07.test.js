@@ -1,7 +1,6 @@
 /**
  * design-abs-buttons-2026-10-29 §2.1 / §5.1（B1、R03、R07/R20、R16）：
  * 焦点环统一用 --focus-ring（亮 #2563eb / 暗 #60a5fa，不再是品牌红），只有一圈 2px，不叠 box-shadow；
- * 操作栏回到文档流；header-actions 间距 16px。
  */
 import fs from 'fs';
 import path from 'path';
@@ -45,11 +44,4 @@ test('模式卡片：键盘焦点用焦点环，不用品牌红 focus-within', (
 test('焦点样式里不再引用 --accent-ring', () => {
   const focusRules = [...css.matchAll(/[^{}]*:focus(?:-visible|-within)?[^{}]*\{[^}]*\}/g)].map((m) => m[0]);
   expect(focusRules.filter((r) => /accent-ring/.test(r))).toEqual([]);
-});
-
-test('R03：操作栏 static + margin-top 8px；R16：页头间距见 series.css', () => {
-  const bar = rule('.actions-bar');
-  expect(bar).toMatch(/position: static;/);
-  expect(bar).toMatch(/margin-top: 8px;|margin: 8px /);
-  expect(bar).not.toMatch(/sticky/);
 });

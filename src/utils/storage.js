@@ -261,6 +261,12 @@ class StorageManager {
     }
   }
 
+  /** 设置页的选项：auto 跟随浏览器，或用户指定的 zh / en */
+  async getLanguageChoice() {
+    const v = await this.get(STORAGE_KEYS.LANGUAGE, null);
+    return v === 'zh' || v === 'en' ? v : 'auto';
+  }
+
   async setLanguage(lang) {
     await this.set(STORAGE_KEYS.LANGUAGE, lang);
   }
