@@ -55,6 +55,7 @@ export function triggerConversionInActiveTab(tabsApi, runtime, log = () => {}, h
       }
     } catch (err) {
       log(`快捷键转换未发送：${err && err.message}`);
+      undelivered();
     }
   });
 }

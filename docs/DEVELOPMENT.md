@@ -159,7 +159,7 @@ E2E_PLAYWRIGHT_DIR=/path/to/tools CHROME_PATH=/path/to/chrome xvfb-run -a npm ru
 3. `src/background/index.js`、`mineru-task-runner.js`
 4. `src/core/converter/index.js`
 5. `src/core/html-paper.js`、`src/core/converter/ar5iv-converter.js`
-6. `src/core/converter/mineru-client.js`
+6. `src/core/pdf-parse.js`、`packages/pdf-parse-core/src/providers/mineru.js`
 7. `src/core/task-manager.js`
 8. `src/ui/popup/popup.js`、`task-list.js`
 9. `src/ui/settings/settings.js`

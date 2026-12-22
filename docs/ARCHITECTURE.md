@@ -28,7 +28,7 @@
 - `src/content/index.js` 负责初始化、语言和消息
 - `src/content/page-buttons.js` 注入 `Markdown`、`PDF`、`BibTeX`
 - `src/content/progress-ui.js` 显示进度和结果卡片：带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（`SUCCESS_VISIBLE_MS`，悬停/焦点暂停）
-- `src/content/markdown-convert.js` 在页面里把 HTML 转成 Markdown
+- `src/content/markdown-convert.js` 在页面里调用 `@core/markdown/*` 把 HTML 转成 Markdown
 - `src/content/page-download.js` 触发文本或 Blob 下载
 
 职责：
@@ -63,7 +63,7 @@
 - `src/core/converter/index.js`
 - `src/core/html-paper.js`
 - `src/core/converter/ar5iv-converter.js`
-- `src/core/converter/mineru-client.js`
+- `src/core/pdf-parse.js` 与 `packages/pdf-parse-core/src/providers/mineru.js`
 
 职责拆分：
 
@@ -73,7 +73,7 @@
   先请求官方 `https://arxiv.org/html/{id}`，不可用时再请求 ar5iv。可用的响应必须不是摘要页重定向，并且包含 `article.ltx_document`
 - `ar5iv-converter.js`
   抓取选中的 HTML、用 `linkedom` 清洗结构，然后把 HTML 和最终页面 URL 发回内容脚本做 Markdown 转换
-- `mineru-client.js`
+- `packages/pdf-parse-core/src/providers/mineru.js`（由 `src/core/pdf-parse.js` 编排）
   创建 MinerU 任务、轮询状态、下载 ZIP
 
 ### 5. 任务与状态层
@@ -105,13 +105,13 @@
 | 模块 | 关键文件 | 作用 |
 | --- | --- | --- |
 | 页面入口 | `src/content/index.js` | 注入按钮、处理进度、接收后台消息 |
-| HTML 转 Markdown | `src/content/ar5iv-math.js`、`ar5iv-structure.js`、`ar5iv-elements.js`、`ar5iv-turndown-rules.js`、`paper-assets.js`、`markdown-convert.js` | 公式、版面清理、图片地址和 Turndown 规则 |
+| HTML 转 Markdown | `src/core/markdown/ar5iv-math.js`、`ar5iv-structure.js`、`ar5iv-elements.js`、`ar5iv-turndown-rules.js`、`paper-assets.js` + `src/content/markdown-convert.js` | 公式、版面清理、图片地址和 Turndown 规则 |
 | 页面按钮 | `src/content/page-buttons.js`、`progress-ui.js` | 摘要页按钮、提示和进度 |
 | 页面内下载 | `src/content/page-download.js` | 文本和 Blob 下载 |
 | 删除守卫 | `src/core/deleted-task-guard.js` | 把已删除的 MinerU 任务 id 记在 `chrome.storage.local` |
 | 后台协调 | `src/background/index.js` | 接消息、调度转换、管理 MinerU 任务 |
 | 标准模式 | `src/core/html-paper.js`、`src/core/converter/ar5iv-converter.js` | HTML 来源选择、获取与清洗 |
-| MinerU 集成 | `src/core/converter/mineru-client.js` | 任务创建、轮询、ZIP 下载 |
+| PDF 解析 / MinerU | `src/core/pdf-parse.js`、`packages/pdf-parse-core/src/providers/*` | 任务创建、轮询、ZIP 下载与多服务商适配 |
 | 元数据提取 | `src/core/metadata-extractor.js` | 从摘要页或 export API 获取论文信息 |
 | 设置与统计 | `src/utils/storage.js` | 读写 `chrome.storage.sync` |
 | 本地任务队列 | `src/core/task-manager.js` | 读写 `chrome.storage.local` |
@@ -140,7 +140,7 @@
 2. 点击 `Markdown`
 3. 后台检查 Token 和重复任务
 4. `task-manager` 创建一条本地任务记录
-5. `mineru-client` 把 arXiv PDF URL 提交到 MinerU
+5. `pdf-parse-core`（MinerU provider）把 arXiv PDF URL 提交到 MinerU
 6. 后台轮询任务状态并持续更新本地任务进度
 7. 任务完成后下载 ZIP
 8. Popup 通过 `GET_TASKS` 展示任务状态并提供二次操作
@@ -235,7 +235,7 @@ GFM 表格没有合并单元格。`colspan` 可以拆成「内容 + 空格子」
 如果后续要继续迭代，最安全的切入点通常有这些：
 
 - 在 `src/core/converter/index.js` 增加新的转换分支
-- 在 `src/content/ar5iv-turndown-rules.js` 或 `ar5iv-math.js` 增加预处理和 Turndown 规则
+- 在 `src/core/markdown/ar5iv-turndown-rules.js` 或 `ar5iv-math.js` 增加预处理和 Turndown 规则
 - 在 `src/ui/popup/` 扩展 MinerU 任务操作
 - 在 `src/utils/storage.js` 和 `src/ui/settings/` 增加新的设置项
 

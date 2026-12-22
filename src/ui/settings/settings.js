@@ -37,6 +37,7 @@ const pdfSection = createPdfProviderSection({
 });
 
 let currentLang = 'en';
+let syncSegmentedIndicators = () => {};
 
 const savePanel = createSavePanel({
   root: () => document.getElementById('savePanel'),
@@ -56,10 +57,11 @@ async function init() {
   renderCopyrightYear(document);
 
   updateLanguage(await storage.getLanguage());
+  syncSegmentedIndicators = initSegmentedIndicators(document);
   createSettingsTabs({
     onShow: (tab) => {
       if (tab === 'advanced') mcpPanel.refresh();
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncSegmentedIndicators);
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => syncSegmentedIndicators());
       else syncSegmentedIndicators();
     },
   });
@@ -361,10 +363,7 @@ function bindEvents() {
     if (hint && e.target.value.trim()) { hint.hidden = true; hint.textContent = ''; }
     if (hasTestedResult(document)) clearTokenStatus(document);
   });
-  syncSegmentedIndicators = initSegmentedIndicators(document);
 }
-
-let syncSegmentedIndicators = () => {};
 
 /** 按存着的语言选择重画页面文字 */
 async function relabel() {
