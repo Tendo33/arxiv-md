@@ -13,10 +13,14 @@ jest.mock('@utils/storage', () => ({
   },
 }));
 jest.mock('@core/converter/ar5iv-converter', () => ({ __esModule: true, default: { convert: jest.fn() } }));
+jest.mock('@core/export-options', () => ({
+  __esModule: true,
+  ...jest.requireActual('@core/export-options'),
+  generateFilename: jest.fn(() => 'p.pdf'),
+}));
 jest.mock('@utils/chrome-downloads', () => ({
   __esModule: true,
   ...jest.requireActual('@utils/chrome-downloads'),
-  generateFilename: jest.fn(() => 'p.pdf'),
   showNotification: jest.fn(),
 }));
 import storage from '@utils/storage';

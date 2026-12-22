@@ -9,7 +9,7 @@ jest.mock('@utils/storage', () => ({
 }));
 jest.mock('@core/converter/ar5iv-converter', () => ({ __esModule: true, default: { convert: jest.fn() } }));
 jest.mock('@utils/chrome-downloads', () => ({
-  __esModule: true, generateFilename: jest.fn(() => 'p.md'), downloadFile: jest.fn(async () => {}), showNotification: jest.fn(),
+  __esModule: true, downloadFile: jest.fn(async () => {}), showNotification: jest.fn(),
 }));
 import storage from '@utils/storage';
 import ar5iv from '@core/converter/ar5iv-converter';
