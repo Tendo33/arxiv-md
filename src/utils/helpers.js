@@ -1,7 +1,7 @@
 import { toDownloadUrl } from '@pdf-core/output/save';
 import { REGEX, STORAGE_KEYS } from '@config/constants';
 import { renderFilename } from '@core/export-options';
-import { getSharedBlobDownloader } from '../background/blob-download';
+import { getSharedBlobDownloader } from './blob-download';
 
 export function extractArxivId(text) {
   if (typeof text !== 'string') return null;

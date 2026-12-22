@@ -11,7 +11,7 @@ import { saveDeliverable } from '@pdf-core/output/save';
 import { createParseTaskRunner } from './parse-task-runner';
 import { taskNotificationText } from './task-notification-text';
 import { requirePaddleOriginRule } from './paddle-origin-rule';
-import { getSharedBlobDownloader } from './blob-download';
+import { getSharedBlobDownloader } from '@utils/blob-download';
 import { readMineruZip, savePdfToFolder } from '@utils/parsed-pdf';
 
 export const deletedTaskGuard = createDeletedTaskGuard(chrome.storage.local);

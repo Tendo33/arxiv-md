@@ -1,23 +1,69 @@
 /**
- * Offscreen blob downloader for Chrome / Edge MV3 service workers.
- * Prevents other extensions' downloads.onDeterminingFilename listeners from
- * overriding exported filenames to "download.md" / "下载.md" (CrBug #40706258).
+ * Offscreen blob downloader for Chrome / Edge MV3 service workers, shared by the to-Markdown extensions.
+ * Source of truth: to-md-mcp/shared/ (npm run sync:shared).
+ *
+ * Clicking an <a download="..."> element inside an offscreen document sets Blink's suggested filename
+ * before Chrome's downloads.onDeterminingFilename pipeline runs, so other extensions listening to
+ * onDeterminingFilename cannot override exported filenames to "download.md" / "下载.md" (CrBug #40706258).
+ * Environments without chrome.offscreen (Firefox, older browsers, test mocks) fall back to chrome.downloads.
  */
+import { MCP_IDENTITY } from './mcp-identity.js';
 
-export const OFFSCREEN_PATH = 'offscreen.html';
-export const DOWNLOAD_CHANNEL = 'arxiv-md-download';
+export const OFFSCREEN_PATH = MCP_IDENTITY.offscreenPath || 'offscreen.html';
+export const DOWNLOAD_CHANNEL = `${MCP_IDENTITY.slug}-download`;
+
 const DEFAULT_READY_TIMEOUT_MS = 5000;
 const DEFAULT_CREATED_TIMEOUT_MS = 5000;
 const DEFAULT_REVOKE_FALLBACK_MS = 5 * 60 * 1000;
 const DEFAULT_IDLE_CLOSE_MS = 3000;
 const EARLY_CREATED_TTL_MS = 15000;
 
+/**
+ * Fallback download via FileReader + chrome.downloads.download (Firefox / offscreen unavailable).
+ * @param {Blob} blob
+ * @param {string} filename
+ * @param {{ downloads?: object, FileReader?: typeof FileReader, saveAs?: boolean }} [deps]
+ * @returns {Promise<number>}
+ */
+export async function downloadViaApi(blob, filename, deps = {}) {
+  const downloads = deps.downloads || (typeof chrome !== 'undefined' ? chrome.downloads : null);
+  const Reader = deps.FileReader || (typeof FileReader !== 'undefined' ? FileReader : null);
+  if (!downloads || !Reader) throw new Error('downloads_unavailable');
+  const reader = new Reader();
+  const saveAs = deps.saveAs ?? true;
+
+  return new Promise((resolve, reject) => {
+    reader.onload = async () => {
+      try {
+        const downloadId = await downloads.download({
+          url: reader.result,
+          filename,
+          saveAs,
+        });
+        resolve(downloadId);
+      } catch (error) {
+        reject(error);
+      }
+    };
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Create a blob downloader that prefers Chromium's offscreen <a download>
+ * pipeline and transparently falls back when offscreen is unavailable or fails.
+ * @param {object} [options]
+ */
 export function createBlobDownloader(options = {}) {
   const api = options.chrome || (typeof chrome !== 'undefined' ? chrome : null);
   const ChannelCtor = options.BroadcastChannel !== undefined
     ? options.BroadcastChannel
     : (typeof BroadcastChannel !== 'undefined' ? BroadcastChannel : null);
+  const offscreenPath = options.offscreenPath || OFFSCREEN_PATH;
+  const channelName = options.channelName || DOWNLOAD_CHANNEL;
   const logger = options.logger || null;
+  const defaultFallback = typeof options.fallback === 'function' ? options.fallback : null;
   const readyTimeoutMs = options.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS;
   const createdTimeoutMs = options.createdTimeoutMs ?? DEFAULT_CREATED_TIMEOUT_MS;
   const revokeFallbackMs = options.revokeFallbackMs ?? DEFAULT_REVOKE_FALLBACK_MS;
@@ -42,7 +88,7 @@ export function createBlobDownloader(options = {}) {
       ChannelCtor &&
       api?.offscreen?.createDocument &&
       api?.runtime?.getURL &&
-      api?.downloads?.onCreated?.addListener
+      api?.downloads?.onCreated?.addListener,
     );
   }
 
@@ -111,7 +157,7 @@ export function createBlobDownloader(options = {}) {
     if (listenersAttached) return;
     listenersAttached = true;
 
-    channel = new ChannelCtor(DOWNLOAD_CHANNEL);
+    channel = new ChannelCtor(channelName);
     channel.onmessage = (event) => {
       const msg = event.data;
       if (!msg || typeof msg !== 'object') return;
@@ -219,7 +265,7 @@ export function createBlobDownloader(options = {}) {
     if (ensurePromise) return ensurePromise;
 
     ensurePromise = (async () => {
-      const docUrl = api.runtime.getURL(OFFSCREEN_PATH);
+      const docUrl = api.runtime.getURL(offscreenPath);
       const exists = await hasOffscreenDocument(docUrl);
 
       if (exists) {
@@ -242,7 +288,7 @@ export function createBlobDownloader(options = {}) {
       const waiter = createReadyWaiter();
       try {
         await api.offscreen.createDocument({
-          url: OFFSCREEN_PATH,
+          url: offscreenPath,
           reasons: ['BLOBS'],
           justification: 'Create blob download links that preserve exported filenames',
         });
@@ -297,15 +343,24 @@ export function createBlobDownloader(options = {}) {
     });
   }
 
+  /**
+   * Download a Blob via offscreen `<a download>`, falling back to `fallback` or `options.fallback`.
+   * @param {Blob} blob
+   * @param {string} filename
+   * @param {Function} [fallback]
+   * @returns {Promise<number>}
+   */
   async function downloadBlob(blob, filename, fallback) {
+    const safeName = filename || MCP_IDENTITY.defaultFilename || 'document.md';
+    const fb = typeof fallback === 'function' ? fallback : defaultFallback;
     if (canUseOffscreen()) {
       try {
-        return await downloadViaOffscreen(blob, filename);
+        return await downloadViaOffscreen(blob, safeName);
       } catch (error) {
-        logger?.warn?.('Offscreen download failed, falling back to chrome.downloads.download:', error);
+        logger?.warn?.('Offscreen blob download failed, falling back:', error);
       }
     }
-    if (typeof fallback === 'function') return fallback();
+    if (fb) return fb(blob, safeName);
     throw new Error('offscreen_unavailable');
   }
 
