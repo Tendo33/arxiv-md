@@ -31,7 +31,7 @@ describe('离线 / 网络错误', () => {
       return { ok: false, status: 404, url: String(url), headers: { get: () => 'text/html' }, text: async () => 'Not Found' };
     });
     try {
-      const err = await converter.convert('1706.03762', null).catch((e) => e);
+      const err = await converter.convert('1706.03762').catch((e) => e);
       expect(err).toBeInstanceOf(Error);
       expect(isNetworkError(err, { onLine: true })).toBe(false);
       expect(err.code).toBe('SOURCE_BUSY');
@@ -45,7 +45,7 @@ describe('离线 / 网络错误', () => {
     const original = global.fetch;
     global.fetch = jest.fn(async (url) => ({ ok: false, status, url: String(url), headers: { get: () => 'text/html' }, text: async () => '' }));
     try {
-      await expect(converter.convert('1706.03762', null)).rejects.toMatchObject({ code });
+      await expect(converter.convert('1706.03762')).rejects.toMatchObject({ code });
     } finally {
       global.fetch = original;
     }
@@ -55,7 +55,7 @@ describe('离线 / 网络错误', () => {
     const original = global.fetch;
     global.fetch = jest.fn(async () => { throw new TypeError('Failed to fetch'); });
     try {
-      const err = await converter.convert('1706.03762', null).catch((e) => e);
+      const err = await converter.convert('1706.03762').catch((e) => e);
       expect(err.message).toBe('Failed to fetch');
       expect(err.code).toBe('NETWORK_OFFLINE');
     } finally {

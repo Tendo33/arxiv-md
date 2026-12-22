@@ -28,8 +28,8 @@ import {
 export function convertAr5ivDocument(doc, options = {}) {
   preprocessAuthorsAndMetadata(doc);
   const { doc: cleanedDoc, mathMap } = preprocessMathElements(doc);
+  preprocessReferences(cleanedDoc); // 在脚注之前：脚注正文里的引用也要换成占位符
   const footnotes = preprocessNotes(cleanedDoc);
-  preprocessReferences(cleanedDoc);
   fixEmptyMailto(cleanedDoc);
   convertImageObjects(cleanedDoc);
   preprocessLists(cleanedDoc);
@@ -56,29 +56,15 @@ export function convertAr5ivDocument(doc, options = {}) {
 
   // 后处理
   markdown = appendFootnotes(markdown, footnotes);
+  // 公式这时还是占位符，剩下的 $ 都是金额：不转义会被 Obsidian 当成公式开头。代码和 HTML 表格里保持原样
+  markdown = markdown.replace(/(```[\s\S]*?```|~~~~[\s\S]*?~~~~|`[^`\n]+`|<table[\s\S]*?<\/table>)|\$/g, (_, literal) => literal || '\\$');
   markdown = restoreMathPlaceholders(markdown, mathMap);
   markdown = postProcessMarkdown(markdown);
   markdown = finalizeReferences(markdown);
+  markdown = markdown.replace(/(```[\s\S]*?```)|\n{3,}/g, (_, code) => code || '\n\n'); // 代码块里的空行保留
 
   logger.debug(
     `Markdown conversion complete: ${markdown.length} bytes, ${mathMap.size} formulas`,
   );
   return markdown;
-}
-
-/**
- * 处理 HTML → Markdown 转换（在真实浏览器环境中）
- */
-export function handleHtmlToMarkdown(data, sendResponse) {
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(data.html, 'text/html');
-    const markdown = convertAr5ivDocument(doc, {
-      assetPageUrl: data.assetPageUrl,
-    });
-    sendResponse({ success: true, markdown });
-  } catch (error) {
-    logger.error('Markdown conversion failed:', error);
-    sendResponse({ success: false, error: error.message });
-  }
 }

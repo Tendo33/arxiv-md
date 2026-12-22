@@ -1,4 +1,4 @@
-import { yearFromArxivId, arxivApiUrl } from '../src/core/metadata-extractor';
+import { yearFromArxivId, arxivApiUrl } from '../src/core/arxiv-api';
 
 describe('PDF 页元数据', () => {
   test('新式 arXiv ID 推出年份作为兜底', () => {

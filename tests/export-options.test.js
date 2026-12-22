@@ -88,7 +88,7 @@ describe('export-options: Front Matter (Standard vs Obsidian) & custom tags', ()
   });
 
   test('standard mode keeps 100% backward-compatible YAML Front Matter', () => {
-    const md = ar5ivConverter._addMetadata('Body', {
+    const md = buildFrontMatter({
       title: 'Attention Is All You Need',
       arxivId: '1706.03762',
       source: 'arxiv-html',

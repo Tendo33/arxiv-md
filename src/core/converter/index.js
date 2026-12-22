@@ -156,7 +156,7 @@ class MainConverter {
         onProgress({ tier: 'html', stage: 'checking', progress: 0 });
       logger.info('Tier 1: Trying HTML conversion...');
 
-      const result = await ar5ivConverter.convert(arxivId, tabId, {
+      const result = await ar5ivConverter.convert(arxivId, {
         includeMetadata,
         paperInfo,
         exportOptions,

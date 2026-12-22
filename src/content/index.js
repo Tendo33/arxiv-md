@@ -8,7 +8,6 @@ import { REGEX } from '@config/constants';
 import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';
 import { handleFileDownload, handleBlobDownload } from './page-download';
-import { handleHtmlToMarkdown } from './markdown-convert';
 import { mountPdfFab } from './pdf-fab';
 import { clearHint, injectConvertButton, pdfButtonContent, setConversionHandler, setPageButtonText } from './page-buttons';
 import { svg, setChildren } from '@utils/dom';
@@ -103,11 +102,6 @@ async function init() {
     case 'CONVERSION_PROGRESS':
       updateProgressUI(message.data);
       break;
-
-    case 'CONVERT_HTML_TO_MARKDOWN':
-      // 在真实浏览器环境中执行 HTML → Markdown 转换
-      handleHtmlToMarkdown(message.data, sendResponse);
-      return true; // 保持消息通道打开以异步响应
 
     case 'DOWNLOAD_FILE':
       // 在页面环境中执行文本文件下载（使用 <a> download 属性）

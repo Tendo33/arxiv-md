@@ -324,7 +324,7 @@ export function preprocessLists(doc) {
   // 移除列表项中的孤立 • 符号
   doc.querySelectorAll('li').forEach((li) => {
     const firstChild = li.firstChild;
-    if (firstChild && firstChild.nodeType === Node.TEXT_NODE) {
+    if (firstChild && firstChild.nodeType === 3) {
       firstChild.textContent = firstChild.textContent.replace(/^[\s•]+/, '');
     }
     li.querySelectorAll('span').forEach((span) => {

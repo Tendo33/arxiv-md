@@ -6,7 +6,8 @@ import taskManager from '@core/task-manager';
 import logger from '@utils/logger';
 import storage from '@utils/storage';
 import { TASK_STATUS } from '@config/constants';
-import { arxivApiUrl } from '@core/metadata-extractor';
+import { arxivApiUrl } from '@core/arxiv-api';
+import { exportArxivPaper } from '@core/paper-export';
 import { installPaddleOriginRule } from './paddle-origin-rule';
 import { deletedTaskGuard, processMinerUTaskInBackground, providerRegistry, resumeParseTasks, abortParseTask } from './mineru-task-runner';
 import { KEEP_ALIVE_ALARM, syncKeepAlive } from './keep-alive';
@@ -14,9 +15,7 @@ import { isTrustedArxivSender, isValidArxivId, triggerConversionInActiveTab } fr
 import { createActionBadge, handleShortcutResult, conversionBadgeState } from './action-badge';
 import { createContextMenus } from './context-menu';
 import { runMigrations } from '@utils/migrations';
-import metadataExtractor from '@core/metadata-extractor';
-import { generateFilename } from '@utils/helpers';
-import { buildAbstractFallbackMarkdown, createMcpBridge } from './mcp-bridge';
+import { createMcpBridge } from './mcp-bridge';
 
 const actionBadge = createActionBadge(chrome.action);
 if (chrome.tabs && chrome.tabs.onUpdated) {
@@ -481,113 +480,12 @@ installPaddleOriginRule();
 // Local MCP WebSocket Bridge (opt-in, 127.0.0.1 only)
 // ============================================
 
-function openTabAndWait(props, timeoutMs = 20000) {
-  return new Promise((resolve, reject) => {
-    if (!chrome.tabs || typeof chrome.tabs.create !== 'function') {
-      reject(new Error('chrome.tabs.create unavailable'));
-      return;
-    }
-    chrome.tabs.create(props, (tab) => {
-      if (chrome.runtime?.lastError || !tab) {
-        reject(new Error(chrome.runtime?.lastError?.message || 'Failed to open tab'));
-        return;
-      }
-      if (tab.status === 'complete') {
-        resolve(tab);
-        return;
-      }
-      let settled = false;
-      const done = (val) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        chrome.tabs.onUpdated?.removeListener(onUpdated);
-        resolve(val);
-      };
-      const onUpdated = (id, info, updatedTab) => {
-        if (id === tab.id && info.status === 'complete') {
-          done(updatedTab || tab);
-        }
-      };
-      const timer = setTimeout(() => done({ ...tab, timedOut: true }), timeoutMs);
-      chrome.tabs.onUpdated?.addListener(onUpdated);
-    });
-  });
-}
-
-async function exportPaperForMcp({ arxivId, url, tabId = null, options = {}, requireHtml = false }) {
-  const storedOpts = typeof storage.getExportOptions === 'function'
-    ? await storage.getExportOptions().catch(() => ({}))
-    : {};
-  const includeMetadata = options.includeMetadata !== undefined
-    ? Boolean(options.includeMetadata)
-    : await storage.getIncludeMetadata().catch(() => true);
-  const exportOptions = { ...storedOpts, ...options, includeMetadata };
-
-  let meta = { arxivId, title: `arXiv:${arxivId}`, authors: [], year: '', url: url || `https://arxiv.org/abs/${arxivId}` };
-  try {
-    const apiMeta = await metadataExtractor.fetchMetadataFromApi(arxivId);
-    if (apiMeta) meta = { ...meta, ...apiMeta };
-  } catch (err) {
-    logger.debug('MCP metadata fetch fallback:', err?.message || err);
-  }
-
-  let workerTabId = tabId;
-  let createdTabId = null;
-  try {
-    if (workerTabId == null && chrome.tabs && typeof chrome.tabs.query === 'function') {
-      const existing = await chrome.tabs.query({ url: 'https://arxiv.org/*' }).catch(() => []);
-      if (Array.isArray(existing) && existing.length > 0 && existing[0].id != null) {
-        workerTabId = existing[0].id;
-      }
-    }
-    if (workerTabId == null) {
-      const opened = await openTabAndWait({ url: `https://arxiv.org/abs/${arxivId}`, active: false });
-      if (opened && !opened.timedOut && opened.id != null) {
-        workerTabId = opened.id;
-        createdTabId = opened.id;
-      }
-    }
-
-    if (workerTabId != null) {
-      try {
-        const result = await ar5ivConverter.convert(arxivId, workerTabId, {
-          includeMetadata,
-          paperInfo: meta,
-          exportOptions,
-        });
-        const fileMeta = {
-          title: result.title || meta.title,
-          authors: meta.authors,
-          year: meta.year,
-          arxivId,
-        };
-        const filename = generateFilename(fileMeta, 'md', exportOptions.filenameTemplate ? exportOptions : null);
-        return {
-          filename,
-          title: result.title || meta.title,
-          authors: meta.authors || [],
-          year: meta.year ? String(meta.year) : '',
-          arxivId,
-          url: meta.url || `https://arxiv.org/abs/${arxivId}`,
-          source: result.metadata?.source || 'arxiv-html',
-          content: result.markdown,
-          incomplete: Boolean(result.integrity && result.integrity.complete === false),
-          integrity: result.integrity || null,
-        };
-      } catch (htmlErr) {
-        // 存进笔记库的必须是正文：没有 HTML 时不能拿摘要冒充已保存
-        if (requireHtml) throw htmlErr;
-        logger.debug('MCP HTML conversion fell back to abstract:', htmlErr?.message || htmlErr);
-      }
-    }
-    if (requireHtml) throw new Error('No arXiv tab available for conversion');
-    return buildAbstractFallbackMarkdown(meta, exportOptions);
-  } finally {
-    if (createdTabId != null && chrome.tabs && typeof chrome.tabs.remove === 'function') {
-      Promise.resolve(chrome.tabs.remove(createdTabId)).catch(() => {});
-    }
-  }
+async function exportPaperForMcp({ arxivId, options = {}, requireHtml = false }) {
+  const [stored, includeMetadata] = await Promise.all([
+    storage.getExportOptions().catch(() => ({})),
+    storage.getIncludeMetadata().catch(() => true),
+  ]);
+  return exportArxivPaper({ arxivId, requireHtml, options: { ...stored, includeMetadata, ...options } });
 }
 
 async function handleMcpSaveToVault(message, sender, sendResponse) {
@@ -603,8 +501,6 @@ async function handleMcpSaveToVault(message, sender, sendResponse) {
       }
       const exported = await exportPaperForMcp({
         arxivId: message.arxivId,
-        url: message.url || `https://arxiv.org/abs/${message.arxivId}`,
-        tabId: message.tabId ?? null,
         requireHtml: true,
       });
       payload = {
@@ -626,7 +522,6 @@ const mcpBridge = createMcpBridge({
   tabs: chrome.tabs,
   storage: chrome.storage,
   runtime: chrome.runtime,
-  openAndWaitFn: openTabAndWait,
   exportPaperFn: exportPaperForMcp,
 });
 mcpBridge.start();

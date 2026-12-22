@@ -68,7 +68,7 @@ module.exports = [
     },
   },
   {
-    files: ['mcp/**', 'scripts/**', 'tests/**', 'e2e/**'],
+    files: ['scripts/**', 'tests/**', 'e2e/**'],
     languageOptions: {
       globals: {
         ...globals.node,

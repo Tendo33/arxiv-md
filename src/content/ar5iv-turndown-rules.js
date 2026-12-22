@@ -4,13 +4,13 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
   const assetPageUrl = options.assetPageUrl;
   const mathMap = options.mathMap;
 
-  // 表格：简单表格（无合并单元格、无嵌套表格、单元格里没有含 | 的公式）转 GFM，
-  // 其余保留去掉 class 的 HTML，以保住 colspan/rowspan。
+  // 表格：能用 GFM 表达的转 GFM；有纵向合并等情况保留去掉 class 的 HTML。
+  // 但 Obsidian / GitHub 不渲染 HTML 块里的 $…$ 和 [^n]，所以含公式或引用的合并表格摊开成 GFM。
   turndownService.addRule('arxivTables', {
     filter: 'table',
     replacement: (content, node) => {
       if (isEmptyTable(node)) return '';
-      if (isSimpleTable(node, mathMap)) {
+      if (isSimpleTable(node) || (!node.querySelector('table') && HAS_MATH_OR_CITE.test(node.textContent))) {
         return '\n\n' + tableToGfm(node, turndownService, mathMap) + '\n\n';
       }
       const clone = node.cloneNode(true);
@@ -31,32 +31,14 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
   turndownService.addRule('arxivImages', {
     filter: 'img',
     replacement: (content, node) => {
-      const alt = node.alt || 'image';
+      let alt = node.getAttribute('alt') || 'image';
+      // LaTeXML 的占位说明没有信息量，换成图号
+      if (/^(refer to caption|figure|image|\[uncaptioned image\])$/i.test(alt.trim())) alt = figureLabel(node) || 'figure';
       let src = node.getAttribute('src') || '';
 
       src = resolvePaperAssetUrl(src, assetPageUrl);
 
       return src ? `![${alt}](${src})` : '';
-    },
-  });
-
-  // 正文引用：链接到参考文献锚点并保留编号；其他站内链接只留文字
-  turndownService.addRule('citations', {
-    filter: (node) => {
-      if (node.nodeName !== 'A') return false;
-      const href = node.getAttribute('href') || '';
-      return href.includes('chrome-extension://')
-        || node.getAttribute('data-arxivmd-cite') === '1'
-        || href.startsWith('#')
-        || (node.classList && (node.classList.contains('ltx_ref') || node.classList.contains('ltx_cite')));
-    },
-    replacement: (content, node) => {
-      const href = node.getAttribute('href') || '';
-      const text = content.replace(/\s+/g, ' ').trim();
-      if (node.getAttribute('data-arxivmd-cite') === '1' && text) {
-        return `[${text}](${href})`;
-      }
-      return text;
     },
   });
 
@@ -113,7 +95,10 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
     },
     replacement: (content) => {
       // 格式化标题
-      const cleanContent = content.replace(/\s+/g, ' ').trim();
+      // (Figure 1:) The model → **Figure 1:** The model；子图的 (a) 不加粗
+      const cleanContent = content.replace(/\s+/g, ' ').trim()
+        .replace(/^\(((?:[A-Z][\w.]*\s)+[\w.]+)\s*:?\)\s*/, '**$1:** ')
+        .replace(/^\((\([^)]+\))\)/, '$1');
       return cleanContent ? `\n\n${cleanContent}\n\n` : '';
     },
   });
@@ -187,7 +172,9 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
       text = text.replace(/^\((\d+(?:\.\d+)*)\)\s*/, '$1 ');
 
       // 根据标题级别生成 Markdown
-      const level = parseInt(node.nodeName.charAt(1), 10);
+      // LaTeXML 把摘要、致谢这类不编号的整节标成 h6
+      const wholeSection = /\bltx_title_(abstract|acknowledgements|keywords|classification)\b/.test(node.className || '');
+      const level = wholeSection ? 2 : parseInt(node.nodeName.charAt(1), 10);
       const prefix = '#'.repeat(Math.min(level, 6));
 
       return `\n\n${prefix} ${text}\n\n`;
@@ -286,20 +273,6 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
       if (!lang && node.classList?.contains('ltx_verbatim')
         && !/\bltx_lst_language_/.test(node.className || '') && guessPythonByHints(text)) lang = 'python';
       return `\n\n${fence}${lang}\n${text}\n${fence}\n\n`;
-    },
-  });
-
-  // 自定义规则：处理 figure 中的表格标题
-  turndownService.addRule('arxivTableCaption', {
-    filter: (node) => {
-      return (
-        node.tagName === 'FIGCAPTION' &&
-          node.closest('figure.ltx_table, .ltx_float_table')
-      );
-    },
-    replacement: (content) => {
-      const trimmed = content.trim();
-      return trimmed ? `\n\n${trimmed}\n\n` : '';
     },
   });
 
@@ -423,9 +396,13 @@ function isEmptyTable(table) {
     && !table.querySelector('img, object, embed, math');
 }
 
-// GFM 表格没有 colspan/rowspan。rowspan 无法用空格子表达，仍回退 HTML；
-// colspan 可以拆成「内容 + 若干空格子」，这样论文里大量 colspan 的表能走 GFM ——
-// 关键收益是 HTML 块里 GitHub / Obsidian 不解析 $…$，而 GFM 单元格会。
+const HAS_MATH_OR_CITE = /MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END|ARXIVMDCITE\d+END/;
+
+function figureLabel(node) {
+  const tag = node.closest('figure')?.querySelector('figcaption .ltx_tag');
+  return tag ? tag.textContent.replace(/\s+/g, ' ').replace(/[\s:.]+$/, '').trim() : '';
+}
+
 function cellSpan(cell) {
   return {
     rs: parseInt(cell.getAttribute('rowspan') || '1', 10) || 1,
@@ -433,7 +410,10 @@ function cellSpan(cell) {
   };
 }
 
-function isSimpleTable(table, mathMap) {
+const cellsOf = (row) => Array.from(row.querySelectorAll('td, th'));
+
+/** 只有横向合并、每行一样宽、单元格里没有块级内容：转 GFM 不丢信息 */
+function isSimpleTable(table) {
   if (table.querySelector('table')) return false;
   const rows = Array.from(table.querySelectorAll('tr'));
   if (rows.length < 1) return false;
@@ -441,20 +421,42 @@ function isSimpleTable(table, mathMap) {
     if (cellSpan(cell).rs > 1) return false;
     if (cell.querySelector('ul, ol, figure, pre, blockquote')) return false;
   }
-  const widths = rows.map((r) => Array.from(r.querySelectorAll('td, th'))
-    .reduce((sum, cell) => sum + cellSpan(cell).cs, 0));
-  const width = widths[0];
-  if (!width || widths.some((w) => w !== width)) return false;
-  if (mathMap) {
-    const ids = table.textContent.match(/MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END/g) || [];
-    if (ids.some((id) => mathMap.get(id)?.isBlock)) return false;
-  }
-  return true;
+  const widths = rows.map((r) => cellsOf(r).reduce((sum, cell) => sum + cellSpan(cell).cs, 0));
+  return widths[0] > 0 && widths.every((w) => w === widths[0]);
+}
+
+/** 按 colspan / rowspan 摆成矩形网格；每格记下来源单元格，owner 为 true 的是它的左上角 */
+function tableGrid(table) {
+  const grid = [];
+  Array.from(table.querySelectorAll('tr')).forEach((tr, y) => {
+    grid[y] = grid[y] || [];
+    let x = 0;
+    cellsOf(tr).forEach((cell) => {
+      while (grid[y][x]) x += 1;
+      const { rs, cs } = cellSpan(cell);
+      for (let dy = 0; dy < rs; dy += 1) {
+        grid[y + dy] = grid[y + dy] || [];
+        for (let dx = 0; dx < cs; dx += 1) grid[y + dy][x + dx] = { cell, owner: dx === 0 && dy === 0, top: dy === 0 };
+      }
+      x += cs;
+    });
+  });
+  const rows = grid.slice(0, table.querySelectorAll('tr').length);
+  const width = Math.max(0, ...rows.map((r) => r.length));
+  return rows.map((r) => Array.from({ length: width }, (_, i) => r[i] || null));
+}
+
+/** GFM 只有一行表头：有纵向合并的多行表头要合成一行，否则「BLEU」和「EN-DE」会错位 */
+function headerRowCount(grid) {
+  const isHeader = (row) => row.every((slot) => !slot || slot.cell.nodeName === 'TH');
+  let count = 1;
+  for (const slot of grid[0]) if (slot) count = Math.max(count, cellSpan(slot.cell).rs);
+  if (count >= grid.length || !grid.slice(0, count).every(isHeader)) return 1;
+  return count;
 }
 
 function tableToGfm(table, turndownService, mathMap) {
-  // R1-03：单元格里公式含 |（如 $|\Theta|$）不再整表回退 HTML；公式在后面才还原，
-  // 这里先把它的 | 转义成 \|（GFM 表格解析会先去掉这个反斜杠，渲染结果不变）
+  // R1-03：公式在后面才还原，这里先把它的 | 转义成 \|（GFM 解析表格时会去掉这个反斜杠，渲染结果不变）
   if (mathMap) {
     const ids = table.textContent.match(/MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END/g) || [];
     ids.forEach((id) => {
@@ -465,22 +467,24 @@ function tableToGfm(table, turndownService, mathMap) {
       }
     });
   }
-  const rows = Array.from(table.querySelectorAll('tr')).map((tr) => {
-    const cells = [];
-    tr.querySelectorAll('td, th').forEach((cell) => {
-      const { cs } = cellSpan(cell);
-      cells.push(
-        turndownService
-          .turndown(cell.innerHTML)
-          .replace(/\s*\n+\s*/g, ' ')
-          .replace(/\|/g, '\\|')
-          .trim(),
-      );
-      for (let i = 1; i < cs; i += 1) cells.push('');
-    });
-    return cells;
-  });
-  const width = rows[0].length;
+  const texts = new Map();
+  const textOf = (cell) => {
+    if (!texts.has(cell)) {
+      texts.set(cell, turndownService.turndown(cell).replace(/\s*\n+\s*/g, ' ').replace(/\|/g, '\\|').trim());
+    }
+    return texts.get(cell);
+  };
+  const grid = tableGrid(table);
+  const headers = headerRowCount(grid);
+  const header = headers === 1
+    ? grid[0].map((slot) => (slot?.owner ? textOf(slot.cell) : ''))
+    : grid[0].map((_, x) => grid.slice(0, headers)
+      .map((row) => (row[x]?.top ? textOf(row[x].cell) : ''))
+      .filter(Boolean).join(' / '));
   const line = (cells) => `| ${cells.map((c) => c || ' ').join(' | ')} |`;
-  return [line(rows[0]), line(new Array(width).fill('---')), ...rows.slice(1).map(line)].join('\n');
+  return [
+    line(header),
+    line(header.map(() => '---')),
+    ...grid.slice(headers).map((row) => line(row.map((slot) => (slot?.owner ? textOf(slot.cell) : '')))),
+  ].join('\n');
 }

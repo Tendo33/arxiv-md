@@ -16,7 +16,7 @@ export function preprocessAr5ivElements(doc, options = {}) {
   // 处理章节标题中的编号标签
   doc
     .querySelectorAll(
-      '.ltx_title_section, .ltx_title_subsection, .ltx_title_subsubsection, .ltx_title_paragraph',
+      '.ltx_title_section, .ltx_title_appendix, .ltx_title_subsection, .ltx_title_subsubsection, .ltx_title_paragraph',
     )
     .forEach((title) => {
       const tagEl = title.querySelector('.ltx_tag');
@@ -31,6 +31,9 @@ export function preprocessAr5ivElements(doc, options = {}) {
         }
       }
     });
+
+  // 换行两侧是两段文字，直接删掉会粘在一起（DeepSeek-AIresearch@deepseek.com）
+  doc.querySelectorAll('br.ltx_break').forEach((br) => br.replaceWith(doc.createTextNode(' ')));
 
   // 移除不需要转换的元素
   [
@@ -185,9 +188,9 @@ export function preprocessAr5ivElements(doc, options = {}) {
         // 提取行内容（排除行号标签）
         let lineContent = '';
         line.childNodes.forEach((child) => {
-          if (child.nodeType === Node.TEXT_NODE) {
+          if (child.nodeType === 3) {
             lineContent += child.textContent;
-          } else if (child.nodeType === Node.ELEMENT_NODE) {
+          } else if (child.nodeType === 1) {
             // 跳过行号标签
             if (child.classList &&
               (child.classList.contains('ltx_tag') ||

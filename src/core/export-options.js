@@ -319,8 +319,7 @@ export function buildFrontMatter(meta = {}, options = {}) {
         lines.push(`  - ${yamlQuote(tag)}`);
       }
     }
-    lines.push('---', '', '');
-    return lines.join('\n');
+    return `${lines.filter(Boolean).join('\n')}\n---\n\n`;
   }
 
   // Obsidian preset

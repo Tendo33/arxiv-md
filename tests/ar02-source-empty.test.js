@@ -20,6 +20,6 @@ test('ar5iv-converter：arXiv HTML 404 + ar5iv 空 → 抛 EMPTY_HTML（不是�
   const orig = global.fetch;
   global.fetch = async (u) => (/ar5iv/.test(u) ? resp(200, noContent, 'https://ar5iv.labs.arxiv.org/html/hep-th/9711200') : resp(404, 'nf', u));
   try {
-    await expect(ar5ivConverter.convert('hep-th/9711200', null, {})).rejects.toMatchObject({ code: 'EMPTY_HTML' });
+    await expect(ar5ivConverter.convert('hep-th/9711200')).rejects.toMatchObject({ code: 'EMPTY_HTML' });
   } finally { global.fetch = orig; }
 });

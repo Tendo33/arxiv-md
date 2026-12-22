@@ -37,10 +37,10 @@
 ## Highlights
 
 - **Official HTML First, Graceful Fallback** — Injects `Markdown`, `PDF`, and `BibTeX` buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and when neither exists tells you so and lets you download the PDF (named after the paper title) or parse it.
-- **Math & Academic Structure Intact** — Keeps LaTeX as `$...$` / `$$...$$`, converts simple tables to GFM while preserving merged-cell tables as HTML, links in-text citations to numbered references, and turns footnotes into `[^n]`. Supports optional YAML frontmatter (`title`, `arxiv_id`, `source`, `authors`, `year`) and one-click BibTeX copy.
+- **Math & Academic Structure Intact** — Keeps LaTeX as `$...$` / `$$...$$`, converts tables to GFM (merged-cell tables without math stay HTML), and turns in-text citations into `[^n]` footnotes that show the reference on hover. Supports optional YAML frontmatter (`title`, `arxiv_id`, `source`, `authors`, `year`) and one-click BibTeX copy.
 - **Copy Directly to AI or Notes** — "Copy Markdown" in both the toolbar popup and the post-export result card writes straight to your clipboard without downloading a file—ready for Obsidian, Logseq, Zotero, or an LLM prompt. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused on hover or focus).
 - **Save to Obsidian in One Click** — Enter your vault name and folder in Settings and the popup gains a **Save to Obsidian** button: it copies the converted Markdown and opens it as a new Obsidian note, with no local service to install.
-- **Agent / MCP Local Bridge (Optional, Zero Extra Permissions)** — Disabled by default; connects to loopback `ws://127.0.0.1:17390` with a Pairing Token. Use the unified [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) router (`npx -y to-md-mcp`, manages arXiv + Zhihu + Journal in one MCP config) or run `node mcp/bin.js` standalone ([`mcp/README.md`](./mcp/README.md)).
+- **Agent / MCP Local Bridge (Optional, Zero Extra Permissions)** — Disabled by default; connects to loopback `ws://127.0.0.1:17390` with a Pairing Token. Use the unified [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) router (`npx -y to-md-mcp`, manages arXiv + Zhihu + Journal in one MCP config).
 - **Optional PDF Parsing (PaddleOCR / MinerU)** — For papers without an HTML version, supply your own API key to parse PDFs in the background via PaddleOCR (default, with a free quota) or MinerU. PaddleOCR results are saved as a ZIP laid out like MinerU's (`full.md` + `images/`), with live progress in the popup.
 - **Five Entry Points & Bilingual Themes** — Trigger exports from in-page buttons, the toolbar popup, right-click menus, `Alt+Shift+M`, or the floating button on `arxiv.org/pdf/*` pages. Built-in English and Chinese UI with light and dark theme support.
 - **Local-First, Zero Server** — No backend and no analytics. Standard mode runs entirely inside your browser talking only to arXiv and ar5iv; PDF provider API keys remain strictly on-device in `chrome.storage.local` and never sync.
@@ -146,6 +146,14 @@ flowchart LR
 > **Zero-server privacy boundary**: No backend, no analytics, and no data collection by the developer. Standard mode runs entirely in your browser and talks only to arXiv and ar5iv. Third-party services are contacted only when you opt into PDF parsing with your own key; see Privacy Boundary below and [PRIVACY.md](./PRIVACY.md).
 
 ---
+
+### Moving from the bundled `mcp/`
+
+`mcp/bin.js` is gone from this repository. [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) does everything it did, with no clone needed:
+
+1. In your AI client's config, replace `"command": "node", "args": ["…/arxiv-md/mcp/bin.js"]` with `"command": "npx", "args": ["-y", "to-md-mcp"]`.
+2. `ARXIV_MD_PORT` and `ARXIV_MD_TOKEN` still work, so the key in the extension stays as it is.
+3. Tools lost their prefix: `arxiv_save_paper` → `save_url`, `arxiv_read_paper` → `read_url`, `arxiv_save_active_tab` → `save_active_tab`, `arxiv_batch_save` → `batch_save` (the `papers` list is now `urls`), `arxiv_convert_html` → `convert_offline` (`html` is now `content`, with `format: "arxiv_html"`), `arxiv_bridge_status` → `bridge_status`.
 
 ## Reference
 
