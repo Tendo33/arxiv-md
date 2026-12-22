@@ -4,7 +4,7 @@ import path from 'path';
 
 const doc = fs.readFileSync(path.join(__dirname, '../PRIVACY.md'), 'utf8');
 test('定稿', () => {
-  expect(doc).toContain('**Last updated: 2026-12-12**');
+  expect(doc).toContain('**Last updated: 2026-12-22**');
   expect(doc).toContain('127.0.0.1');
   expect(doc).not.toMatch(/Pending review|Update the date above/);
   const mineru = doc.split('#### MinerU')[1];

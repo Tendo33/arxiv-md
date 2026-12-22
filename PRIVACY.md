@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: 2026-12-12**
+**Last updated: 2026-12-22**
 
 ## Overview
 
@@ -21,6 +21,7 @@ Used for settings and lightweight preferences, including:
 - auto-convert prompt preference
 - PDF floating button preference
 - Markdown metadata preference
+- Obsidian vault name and folder, if you fill them in
 - usage statistics
 
 Usage statistics are counters only and are never sent to a project server.
@@ -44,6 +45,8 @@ It also holds PDF parsing task state, including:
 - ids of PDF parsing tasks you deleted, so a restarted background worker does not download them
 
 This data is local to the browser profile that created the tasks.
+
+**Save to Obsidian** (shown only after you enter a vault name) writes the paper's Markdown to your device clipboard and opens an `obsidian://` link that contains the vault name, folder and note name. The link is handled by the Obsidian app on your device; the extension sends nothing to a server for this.
 
 Copying BibTeX writes that citation to your device clipboard. The extension requests it from arXiv and does not send it to a project server.
 
@@ -115,7 +118,7 @@ If you explicitly enable the optional **Agent / MCP & Direct Vault Save** bridge
 | `downloads` | Save Markdown, PDF, and PDF parsing results |
 | `offscreen` | Chrome / Edge only: open a hidden local extension page to trigger Blob downloads with their intended filenames so other extensions cannot reset exported filenames to `download.md` |
 | `activeTab` | Read metadata from the current arXiv page |
-| `clipboardWrite` | Copy the paper's Markdown to the clipboard when you click Copy Markdown in the popup |
+| `clipboardWrite` | Copy the paper's Markdown to the clipboard when you click Copy Markdown or Save to Obsidian in the popup |
 | `notifications` | Show optional task and completion notifications |
 | `alarms` | Periodically wake the background worker while PDF parsing tasks are running, to poll their progress; cleared when no task is active |
 | `contextMenus` | Add right-click menu items on arXiv abs/pdf/html pages and on links to arXiv papers (PDF parsing items appear only when a key is set for the selected provider) |
