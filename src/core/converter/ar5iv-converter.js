@@ -5,7 +5,7 @@ import logger from '@utils/logger';
 import { isNetworkError, offlineError } from '@utils/network-error';
 import { measureSource, measureMarkdown, assessIntegrity } from './integrity';
 import { assertSavableMarkdown, isEmptyResultError } from '@pdf-core/output/pre-save';
-import { HTML_PAPER_SOURCES, loadHtmlPaper, selectConversionSource } from '../html-paper';
+import { HTML_FAILURE, HTML_PAPER_SOURCES, htmlFailure, loadHtmlPaper, selectConversionSource } from '../html-paper';
 import { buildFrontMatter, escapeYamlString } from '../export-options';
 import { buildArxivBibtex } from '../../content/bibtex';
 
@@ -159,7 +159,8 @@ class Ar5ivConverter {
 
     const includeMetadata = options.includeMetadata !== false;
     const paperInfo = options.paperInfo || {};
-    let lastError = new Error('HTML version not available');
+    let conversionError = null; // 拿到了 HTML 但转换出错：不是「没有 HTML」
+    let busyError = null;
 
     let networkFailures = 0;
     let networkError = null;
@@ -170,8 +171,8 @@ class Ar5ivConverter {
           networkFailures += 1;
           networkError = error;
         } else {
-          lastError = error;
           if (isEmptyResultError(error)) emptyError = error;
+          else busyError = error;
         }
       });
       if (!paper) continue;
@@ -179,7 +180,7 @@ class Ar5ivConverter {
       try {
         const cleaned = this.cleanHtml(paper.html);
         const markdown = await this.toMarkdown(cleaned.content, tabId, paper.finalUrl);
-        // AR-02：共用写前检查。这个来源转出来没有正文 → 试下一个来源，最后都没有就按空内容退回 PDF
+        // AR-02：共用写前检查。这个来源转出来没有正文 → 试下一个来源，最后都没有就报「没有正文」
         assertSavableMarkdown(markdown, { provider: paper.source });
         const integrity = assessIntegrity(cleaned.integritySource, measureMarkdown(markdown));
         if (!integrity.complete) {
@@ -221,20 +222,24 @@ class Ar5ivConverter {
           },
         };
       } catch (error) {
-        lastError = error;
         if (isEmptyResultError(error)) emptyError = error;
+        else conversionError = error;
         logger.warn(`HTML source ${paper.source} conversion failed for ${arxivId}:`, error);
       }
     }
 
-    // 所有来源都是网络层失败：交给上层显示"网络连接失败"，而不是退回 PDF
+    // 所有来源都是网络层失败：断网
     if (networkFailures === HTML_PAPER_SOURCES.length) {
       logger.warn(`HTML conversion failed for ${arxivId}: network unavailable`);
       throw offlineError(networkError);
     }
-    // 部分来源可达（如 arXiv HTML 404、ar5iv 连接失败）：不是断网，抛普通错误让上层退回 PDF
-    logger.error(`HTML conversion failed for ${arxivId}:`, emptyError || lastError);
-    throw emptyError || lastError;
+    let failure = conversionError;
+    if (!failure && emptyError) failure = htmlFailure(HTML_FAILURE.EMPTY_HTML, 'HTML version has no content');
+    // 有来源没给出明确答复（限流、出错、连不上）时不能断言「没有 HTML 版」
+    if (!failure && (busyError || networkFailures > 0)) failure = htmlFailure(HTML_FAILURE.SOURCE_BUSY, busyError?.message || 'an HTML source is unreachable');
+    if (!failure) failure = htmlFailure(HTML_FAILURE.NO_HTML, 'HTML version not available');
+    logger.error(`HTML conversion failed for ${arxivId}:`, failure);
+    throw failure;
   }
 
   /**

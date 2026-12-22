@@ -10,6 +10,19 @@ export const HTML_PAPER_SOURCES = [
 
 const PDF_TIER = 'pdf';
 
+/** HTML 转换失败的三种原因。调用方据此告诉用户下一步，不再替用户改存 PDF */
+export const HTML_FAILURE = {
+  NO_HTML: 'NO_HTML', // 两个来源都没有这篇论文的 HTML
+  EMPTY_HTML: 'EMPTY_HTML', // 有页面但没有正文
+  SOURCE_BUSY: 'SOURCE_BUSY', // 限流、服务器出错或部分来源连不上：现在说不准有没有
+};
+
+export function htmlFailure(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+const isTemporaryStatus = (status) => status === 429 || status === 408 || status >= 500;
+
 /**
  * Official HTML and ar5iv both wrap the paper in `<article class="ltx_document">`.
  * An error page or an abstract redirect does not.
@@ -60,6 +73,7 @@ export async function loadHtmlPaper(source, arxivId, fetchImpl = fetch, onError 
       `HTML source ${source.id}: ${arxivId} -> ${usable}, status ${response.status}, url: ${finalUrl}`,
     );
     if (!usable) {
+      if (onError && isTemporaryStatus(response.status)) onError(htmlFailure(HTML_FAILURE.SOURCE_BUSY, `${source.label} returned ${response.status}`));
       // AR-02：页面在，但没有正文（ar5iv「No content available」等）→ 告诉调用方是“空内容”，不是“没有 HTML”
       if (onError && response.ok && hasLtxDocument(html) && isNoContentPage(html)) onError(new ParseError('PROVIDER_FAILED', { provider: source.id, reason: ERROR_REASONS.EMPTY_RESULT }));
       return null;

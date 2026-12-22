@@ -1,4 +1,5 @@
 import logger from '@utils/logger';
+import { providerLabel } from '@config/pdf-providers';
 
 /**
  * AB6-03：页面状态卡只显示本地化的通用文案；后台/异常的原始英文报错（如 "Invalid filename"）只写日志。
@@ -18,6 +19,13 @@ export function statusCardErrorText(failure, t, context = 'Conversion failed', {
   }
   const body = failure?.data?.success === false ? failure.data : failure;
   if (body?.errorCode === 'NETWORK_OFFLINE' || failure?.errorCode === 'NETWORK_OFFLINE') return t.content_error_offline;
+  const byCode = {
+    NO_HTML: t.content_error_no_html,
+    EMPTY_HTML: t.content_error_empty_html,
+    SOURCE_BUSY: t.content_error_source_busy,
+    NEED_KEY: String(t.popup_err_token_title || '').replace('{provider}', providerLabel(body?.provider)),
+  }[body?.errorCode];
+  if (byCode) return byCode;
   const raw = body?.error || failure?.error || failure?.data?.error || failure?.message;
   if (raw) logger.error(`${context}:`, raw);
   // batch8 AB7-01/02：PDF 下载失败时状态卡和通知用同一类文案（下载失败 / 已取消 / …），不再写「转换失败」
@@ -25,6 +33,12 @@ export function statusCardErrorText(failure, t, context = 'Conversion failed', {
   if (kind && t[`content_error_download_${kind}`]) return t[`content_error_download_${kind}`];
   if (kind || fallback) return t.content_error_download_other || t.content_error_generic;
   return t.content_error_generic;
+}
+
+/** 论文没有可转换的 HTML：不是出错，要让用户选存 PDF 或解析 PDF */
+export function isNoMarkdown(failure) {
+  const body = failure?.data?.success === false ? failure.data : failure;
+  return body?.errorCode === 'NO_HTML' || body?.errorCode === 'EMPTY_HTML';
 }
 
 /** batch9 M3：下载被取消（用户取消 / 已从下载列表移除）不算失败，状态卡用「已取消」 */

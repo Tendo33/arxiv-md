@@ -33,7 +33,7 @@
 
 能做什么
 • 一键导出：论文摘要页 Submission history 下方多出 Markdown、PDF、BibTeX 三个按钮。
-• 先用官方 HTML：优先转换 arXiv 官方 HTML 版，没有时用 ar5iv，都没有时保存 PDF。
+• 先用官方 HTML：优先转换 arXiv 官方 HTML 版，没有时用 ar5iv，都没有时可以下载或解析 PDF。
 • 结构完整：LaTeX 公式保留为 $…$ / $$…$$，表格转 Markdown（有合并单元格时保留 HTML），正文引用链接到参考文献，脚注转成 [^n]。
 • 元数据：可选 YAML 头信息（标题、作者、arXiv ID、年份），方便笔记软件索引。
 • PDF 按标题命名：下载的是「Attention Is All You Need (2017).pdf」，不是「1706.03762.pdf」。
@@ -69,7 +69,7 @@ Save arXiv papers as clean Markdown in one click — ready for Obsidian, Zotero,
 
 What it does
 • One-click export: adds Markdown, PDF and BibTeX buttons under Submission history on every abstract page.
-• Official HTML first: converts arXiv's own HTML, falls back to ar5iv, and saves the PDF if neither exists.
+• Official HTML first: converts arXiv's own HTML, falls back to ar5iv, and offers the PDF if neither exists.
 • Structure intact: LaTeX math as $…$ / $$…$$, tables as Markdown (HTML when cells are merged), in-text citations linked to the references, footnotes as [^n].
 • Metadata: optional YAML front matter (title, authors, arXiv ID, year) for note-taking apps.
 • PDFs named by title: "Attention Is All You Need (2017).pdf" instead of "1706.03762.pdf".

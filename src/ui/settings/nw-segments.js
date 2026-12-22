@@ -5,7 +5,7 @@
 export const NW_MAX = 12;
 
 export const NW_ZH = {
-  mode_standard_desc: ['转换 HTML 版本', '（先 arXiv，', '再 ar5iv），', '都没有时保存 PDF。'],
+  mode_standard_desc: ['转换 HTML 版', '（先 arXiv，', '再 ar5iv）。', '都没有时会告诉你，', '由你选择下载 PDF', ' ', '还是解析 PDF。'],
   mode_mineru_desc: ['总是用下方选择的服务', '解析 PDF。', '较慢，', '但没有 HTML 版本的', '论文也能用。'],
   welcome_desc: ['打开任意 arXiv 论文，', '点「Submission history」', '下方的', ' ', 'Markdown 按钮即可。', '下面的设置', '都是可选的。'],
   advanced_auto: ['打开论文时', '询问是否导出'],
@@ -16,7 +16,7 @@ export const NW_ZH = {
   pdf_card_mineru: ['只把 PDF 链接', '发给', ' ', 'mineru.net，', '免费账号', '每日有页数上限。'],
   // 设计复验 15fe0f9 必须改 3（R09）：弹窗无 Key / 未确认提示 #keyHereHint 不拆词（「解|析」「备|的」）
   popup_key_here_hint: ['Key 不会', '跨设备同步，', '请在', '设置 › PDF 解析', '里重新填写'],
-  popup_err_token_hint: ['在', '设置 › PDF 解析', '里填写，', '或改用「导出 Markdown」'],
+  popup_err_token_hint: ['在', '设置 › PDF 解析', '里填写'],
   advanced_pdf_fab: ['在 PDF 页显示', '悬浮导出按钮'],
   pdf_privacy_link_paddleocr: ['百度隐私权保护声明', '（中文）'],
   pdf_privacy_link_mineru: ['MinerU', ' ', '个人信息保护政策', '（OpenXLab，', '中文）'],

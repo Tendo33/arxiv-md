@@ -29,35 +29,16 @@ describe.each([
   ['ar5iv', { source: 'ar5iv' }],
 ])('AR-02 %s 路径空正文', (name, metadata) => {
   beforeEach(() => { showNotification.mockClear(); });
-  test('不写 .md、不发「完成」，改存 PDF 并说明原因', async () => {
+  test('不写 .md、不发「完成」、不替用户存 PDF，返回 EMPTY_HTML', async () => {
     ar5ivConverter.convert.mockResolvedValueOnce({ markdown: EMPTY_MD, title: 'X', metadata });
     const dl = jest.spyOn(converter, '_downloadViaContentScript').mockResolvedValue();
-    const pdf = jest.spyOn(converter, '_fallbackToPdf').mockImplementation(async (p, o, tab, opts) => ({ success: true, tier: 'pdf_fallback', filename: 'x.pdf', ...(opts.emptyHtml ? { emptyContent: true } : {}) }));
     try {
       const r = await converter.convert({ arxivId: 'hep-th/9711200', title: 'X' }, null, 7);
       expect(dl).not.toHaveBeenCalled();
-      expect(pdf).toHaveBeenCalledWith(expect.anything(), null, 7, { emptyHtml: true });
-      expect(r.emptyContent).toBe(true);
-      const titles = showNotification.mock.calls.map((c) => c[0]);
-      expect(titles).not.toContain(translations.zh.notify_done_title);
-    } finally { dl.mockRestore(); pdf.mockRestore(); }
+      expect(r).toMatchObject({ success: false, errorCode: 'EMPTY_HTML' });
+      expect(showNotification).not.toHaveBeenCalled();
+    } finally { dl.mockRestore(); }
   });
-});
-
-test('AR-02 回退 PDF 时通知用「HTML 没有正文」，不是普通的「已保存为 PDF」', async () => {
-  const dlMod = require('@utils/helpers');
-  showNotification.mockClear();
-  const spy = jest.spyOn(dlMod, 'downloadFile').mockResolvedValue(1);
-  try {
-    const r = await converter._fallbackToPdf({ arxivId: 'hep-th/9711200', title: 'X' }, null, null, { emptyHtml: true });
-    expect.hasAssertions();
-    // rp2：不再包在 if (r.success) 里——_fallbackToPdf 失败时测试必须失败，而不是悄悄空过
-    expect(r.success).toBe(true);
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(r.emptyContent).toBe(true);
-    expect(showNotification).toHaveBeenCalledTimes(1);
-    expect(showNotification.mock.calls[0][0]).toBe(translations.zh.notify_pdf_fallback_empty_title);
-  } finally { spy.mockRestore(); }
 });
 
 describe('AR-02 PDF 解析路径空正文', () => {
@@ -90,6 +71,5 @@ test('共用检查：判定与旧实现一致，三条路径都引用同一个�
   const src = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   expect(src('src/core/converter/index.js')).toMatch(/assertSavableMarkdown\(result\?\.markdown/);
   expect(src('src/background/parse-task-runner.js')).toMatch(/assertSavableMarkdown\(fetched\.markdown/);
-  expect(src('src/content/progress-ui.js')).toMatch(/content_progress_empty/);
-  for (const l of ['zh', 'en']) for (const k of ['content_progress_empty', 'content_result_empty', 'err_reason_empty_result', 'notify_pdf_fallback_empty_title']) expect(translations[l][k]).toBeTruthy();
+  for (const l of ['zh', 'en']) for (const k of ['content_error_empty_html', 'err_reason_empty_result']) expect(translations[l][k]).toBeTruthy();
 });

@@ -213,7 +213,7 @@ npm run package   # build/arxiv-md-v<version>-chrome.zip 与 -firefox.zip，外�
 <summary><strong>常见问题（FAQ）</strong></summary>
 
 **为什么有的论文导出的是 PDF？**
-arXiv 和 ar5iv 都没有这篇论文的 HTML 版本时，标准模式会保存 PDF。想要 Markdown 请用 PDF 解析。
+arXiv 和 ar5iv 都没有这篇论文的 HTML 版，无法直接转成 Markdown。弹窗会说明这一点，由你选「下载 PDF」或「解析 PDF」（需要自己的 Key），不会把 PDF 当成导出成功。
 
 **图片会下载到本地吗？**
 标准模式不会。Markdown 里的图片是指向 arXiv / ar5iv 的远程链接。

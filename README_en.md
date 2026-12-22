@@ -36,7 +36,7 @@
 
 ## Highlights
 
-- **Official HTML First, Graceful Fallback** — Injects `Markdown`, `PDF`, and `BibTeX` buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and downloads the PDF named after the paper title (e.g. `Attention Is All You Need (2017).pdf`) when neither exists.
+- **Official HTML First, Graceful Fallback** — Injects `Markdown`, `PDF`, and `BibTeX` buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and when neither exists tells you so and lets you download the PDF (named after the paper title) or parse it.
 - **Math & Academic Structure Intact** — Keeps LaTeX as `$...$` / `$$...$$`, converts simple tables to GFM while preserving merged-cell tables as HTML, links in-text citations to numbered references, and turns footnotes into `[^n]`. Supports optional YAML frontmatter (`title`, `arxiv_id`, `source`, `authors`, `year`) and one-click BibTeX copy.
 - **Copy Directly to AI or Notes** — "Copy Markdown" in both the toolbar popup and the post-export result card writes straight to your clipboard without downloading a file—ready for Obsidian, Logseq, Zotero, or an LLM prompt. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused on hover or focus).
 - **Save to Obsidian in One Click** — Enter your vault name and folder in Settings and the popup gains a **Save to Obsidian** button: it copies the converted Markdown and opens it as a new Obsidian note, with no local service to install.
@@ -213,7 +213,7 @@ Changes save automatically. "Restore defaults" also deletes saved API keys.
 <summary><strong>FAQ</strong></summary>
 
 **Why did I get a PDF instead of Markdown?**
-Neither arXiv nor ar5iv has an HTML version of that paper, so Standard mode saves the PDF. Use PDF parsing to get Markdown.
+Neither arXiv nor ar5iv has an HTML version of that paper, so it can’t be converted directly. The popup says so and lets you download the PDF or parse it (with your own key); a PDF is never reported as a successful Markdown export.
 
 **Are images downloaded?**
 Not in Standard mode. Images in the Markdown are remote links to arXiv / ar5iv.

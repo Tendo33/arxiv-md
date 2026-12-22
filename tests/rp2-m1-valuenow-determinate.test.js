@@ -65,7 +65,6 @@ test('isDeterminate 只认下载阶段 + bytesKnown + 数字', () => {
 test('converter：只有 downloadFile 的字节进度带 bytesKnown（null 时为 false）', () => {
   const src = fs.readFileSync(path.join(__dirname, '../src/core/converter/index.js'), 'utf8');
   expect(src).toMatch(/stage: 'downloading', progress, bytesKnown: typeof progress === 'number'/);
-  expect(src).toMatch(/stage: 'downloading', progress: p, bytesKnown: typeof p === 'number'/);
   const mineru = fs.readFileSync(path.join(__dirname, '../src/core/converter/mineru-client.js'), 'utf8');
   expect(mineru).not.toMatch(/bytesKnown/);
 });

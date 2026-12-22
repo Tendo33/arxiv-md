@@ -49,7 +49,7 @@
           </button>
         </div>
 
-        <div class="acts">
+        <div class="acts" id="acts">
           <button id="exportBtn" class="btn btn-primary" type="button" disabled>
             <svg class="btn-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><span class="spinner hidden" aria-hidden="true"></span><span class="label" data-i18n="popup_btn_export">导出 Markdown</span>
           </button>
@@ -77,6 +77,10 @@
           <div id="alertErr" class="alert err hidden" role="alert">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg>
             <div><b id="errTitle"></b><span id="errHint"></span><button id="refreshBtn" class="btn btn-secondary btn-xxs btn-refresh hidden" type="button" data-i18n="popup_btn_refresh">刷新页面</button></div>
+          </div>
+          <div id="alertNoHtml" class="alert warn hidden" role="status">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>
+            <div><b id="noHtmlTitle" data-i18n="content_progress_no_markdown">这篇论文没有 Markdown</b><span id="noHtmlText"></span></div>
           </div>
           <div id="alertKey" class="alert info hidden" role="status">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg>

@@ -16,6 +16,8 @@ import { svg } from '@utils/dom';
 import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@core/export-options';
 import { buildArxivBibtex, chooseBibtex } from '../../content/bibtex';
 import { STATUS_ICONS, splitStatusEmoji } from '../shared/status-icons';
+import { statusCardErrorText, isNoMarkdown } from '../../content/status-error';
+import { mcpStatusText } from '@utils/mcp-panel';
 import { buildObsidianNewUri } from '@core/obsidian-uri';
 
 let currentTasks = [];
@@ -32,6 +34,8 @@ let active = { id: 'paddleocr', hasKey: false };
 let vaultMode = null;
 let vaultDirName = '';
 let obsidianTarget = { vault: '', folder: '' };
+// 上一次失败的动作：主按钮变成「重试」并重跑它；开始任何新动作时清掉
+let retryAction = null;
 
 const $ = (id) => document.getElementById(id);
 const t = () => translations[currentLang];
@@ -65,12 +69,12 @@ async function init() {
     if (tabId != null) Promise.resolve(chrome.tabs.reload(tabId)).catch(() => {});
     window.close();
   });
-  $('exportBtn').addEventListener('click', () => runExport('markdown'));
+  $('exportBtn').addEventListener('click', () => runPrimary('exportBtn', () => runExport('markdown')));
   $('copyBtn').addEventListener('click', runCopy);
   $('quickBibtex')?.addEventListener('click', runCopyBibtex);
   $('mineruBtn').addEventListener('click', () => runExport('mineru'));
   $('pdfBtn').addEventListener('click', () => runExport('pdf'));
-  $('vaultBtn')?.addEventListener('click', runVaultSave);
+  $('vaultBtn')?.addEventListener('click', () => runPrimary('vaultBtn', runVaultSave));
   $('footerVersion').textContent = `v${chrome.runtime.getManifest().version}`;
   bindTaskActions();
   loadShortcut();
@@ -169,6 +173,25 @@ function updateLanguage(lang) {
   renderVaultBtn();
 }
 
+function primaryId() {
+  return vaultMode ? 'vaultBtn' : 'exportBtn';
+}
+
+function runPrimary(id, action) {
+  const retry = id === primaryId() ? retryAction : null;
+  return (retry || action)();
+}
+
+/** 失败后主按钮显示「重试」；没有可重试的动作时恢复原来的名字 */
+function renderPrimary() {
+  const tr = t();
+  const exportLabel = $('exportBtn')?.querySelector('.label');
+  if (exportLabel) exportLabel.textContent = tr.popup_btn_export;
+  renderVaultLabel();
+  const label = $(primaryId())?.querySelector('.label');
+  if (retryAction && label) label.textContent = tr.err_action_retry;
+}
+
 function setBadge(cls, text) {
   const b = $('ctxBadge');
   b.className = `badge ${cls}`;
@@ -212,6 +235,38 @@ function hideAlerts() {
   $('alertOk').classList.add('hidden');
   $('alertOk').removeAttribute('title');
   $('alertErr').classList.add('hidden');
+  $('alertNoHtml').classList.add('hidden');
+  setNoHtml(false);
+  retryAction = null;
+  renderPrimary();
+}
+
+function setNoHtml(on) {
+  $('acts').classList.toggle('no-html', on);
+  $('mineruBtn').classList.toggle('btn-primary', on);
+  $('mineruBtn').classList.toggle('btn-secondary', !on);
+}
+
+/** 没有 HTML 版：说明没有 Markdown，按钮区只留「PDF 解析」和「下载 PDF」 */
+function showNoHtml(text) {
+  hideAlerts();
+  ctx.state = 'nohtml';
+  $('noHtmlText').textContent = text;
+  setNoHtml(true);
+  $('alertNoHtml').classList.remove('hidden');
+}
+
+/** 三个导出动作共用：把失败结果变成提示和「重试」 */
+function showFailure(res, retry, fallbackTitle) {
+  const tr = t();
+  if (isNoMarkdown(res)) {
+    showNoHtml(res.error);
+  } else if (res?.unreachable) {
+    showErr(res.error, '');
+    showRefresh(true);
+  } else {
+    showErr(res?.error || fallbackTitle, tr.popup_err_generic_hint, retry);
+  }
 }
 
 // 设计验收 B1：PDF 解析只是「已提交」，不能显示「已完成 / 已保存」；title 缺省时是「已保存」
@@ -235,8 +290,10 @@ function showNeedKey(title, hint) {
   $('alertKey').classList.remove('hidden');
 }
 
-function showErr(title, hint) {
+function showErr(title, hint, retry = null) {
   hideAlerts();
+  retryAction = retry;
+  renderPrimary();
   ctx.state = 'err';
   showRefresh(false);
   $('errTitle').textContent = title;
@@ -267,7 +324,7 @@ async function runExport(mode) {
     }
   }
   setBusy(true);
-  let res = null;
+  let res;
   try {
     res = await chrome.tabs.sendMessage(tabId, { type: 'TRIGGER_CONVERSION', mode, reply: true });
   } catch (error) {
@@ -279,8 +336,7 @@ async function runExport(mode) {
     if (mode === 'mineru') showOk(tr.popup_saved_bg.replace('{provider}', providerLabel(active.id)), tr.content_progress_submitted, 'submitted');
     else showOk(res.filename || res.message || '');
   } else {
-    showErr(res?.error || tr.popup_badge_err, res?.unreachable ? '' : tr.popup_err_generic_hint);
-    showRefresh(!!res?.unreachable);
+    showFailure(res, () => runExport(mode), tr.content_error_generic);
   }
   renderContext();
 }
@@ -401,7 +457,7 @@ async function runCopy() {
   icon?.classList.add('hidden');
   label.textContent = tr.popup_copying || 'Copying…';
   renderContext();
-  let res = null;
+  let res;
   try {
     res = await chrome.tabs.sendMessage(tabId, { type: 'TRIGGER_CONVERSION', mode: 'copy', reply: true });
   } catch (error) {
@@ -410,20 +466,24 @@ async function runCopy() {
   }
   restore();
   if (res && res.ok && typeof res.markdown === 'string' && res.markdown) {
-    try {
-      await navigator.clipboard.writeText(res.markdown);
-      const tokenStr = formatTokenCount(estimateMarkdownStats(res.markdown).estimatedTokens);
-      const detail = res.incomplete ? `${tr.popup_copied_incomplete} · ${tokenStr}` : tokenStr;
-      showOk(detail, tr.popup_copied || 'Copied');
-    } catch (error) {
-      logger.warn('clipboard write failed:', error);
-      showErr(tr.popup_copy_failed || 'Couldn’t copy', '');
-    }
-  } else if (res && !res.ok) {
-    showErr(res.error || tr.popup_err_generic, res.unreachable ? '' : tr.popup_err_generic_hint);
-    showRefresh(!!res.unreachable);
-  } else {
-    showErr(tr.popup_copy_failed || 'Couldn’t copy', '');
+    await writeCopied(res);
+    return;
+  }
+  // 复制失败时标题要说「复制失败」，而不是通用的「导出失败」
+  showFailure(res?.errorCode || res?.unreachable ? res : null, runCopy, tr.popup_copy_failed);
+  renderContext();
+}
+
+/** 正文已经拿到，只差写剪贴板；被浏览器拒绝时「重试」只重写剪贴板，不重新转换 */
+async function writeCopied(res) {
+  const tr = t();
+  try {
+    await navigator.clipboard.writeText(res.markdown);
+    const tokenStr = formatTokenCount(estimateMarkdownStats(res.markdown).estimatedTokens);
+    showOk(res.incomplete ? `${tr.popup_copied_incomplete} · ${tokenStr}` : tokenStr, tr.popup_copied);
+  } catch (error) {
+    logger.warn('clipboard write failed:', error);
+    showErr(tr.popup_copy_failed, tr.popup_copy_failed_hint, () => writeCopied(res));
   }
   renderContext();
 }
@@ -490,7 +550,7 @@ async function runVaultSave() {
   icon?.classList.add('hidden');
   if (label) label.textContent = tr.popup_vault_saving || 'Saving to Vault…';
   renderContext();
-  let res = null;
+  let res;
   try {
     res = await chrome.runtime.sendMessage({
       type: 'mcpSaveToVault',
@@ -510,8 +570,10 @@ async function runVaultSave() {
       : (info.relativePath || '');
     const tokenHint = info.estimatedTokens ? ` · ${formatTokenCount(info.estimatedTokens)}` : '';
     showOk(`${target}${tokenHint}`, tr.popup_vault_saved || 'Saved to Vault');
+  } else if (res?.errorCode) {
+    showFailure({ ...res, error: statusCardErrorText(res, tr, 'Vault save failed') }, runVaultSave);
   } else {
-    showErr(tr.popup_vault_failed || 'Vault save failed', res?.error || '');
+    showErr(tr.popup_vault_failed || 'Vault save failed', res?.error || '', runVaultSave);
   }
   renderContext();
 }
@@ -529,7 +591,7 @@ async function runObsidianSave() {
   spinner?.classList.remove('hidden');
   icon?.classList.add('hidden');
   renderContext();
-  let res = null;
+  let res;
   try {
     res = await chrome.tabs.sendMessage(tabId, { type: 'TRIGGER_CONVERSION', mode: 'copy', reply: true });
   } catch (error) {
@@ -560,10 +622,9 @@ async function runObsidianSave() {
     showOk(res.incomplete ? `${tr.popup_copied_incomplete} · ${notePath}` : notePath, tr.popup_obsidian_sent || 'Copied, opening Obsidian');
     $('alertOk').title = tr.popup_obsidian_sent_hint || '';
   } else if (res && !res.ok) {
-    showErr(res.error || tr.popup_err_generic, res.unreachable ? '' : tr.popup_err_generic_hint);
-    showRefresh(!!res.unreachable);
+    showFailure(res, runObsidianSave, tr.popup_obsidian_failed);
   } else {
-    showErr(tr.popup_obsidian_failed || 'Couldn’t send to Obsidian', tr.popup_obsidian_failed_hint || '');
+    showErr(tr.popup_obsidian_failed || 'Couldn’t send to Obsidian', tr.popup_obsidian_failed_hint || '', runObsidianSave);
   }
   renderContext();
 }
@@ -572,17 +633,20 @@ function renderVaultBtn() {
   const btn = $('vaultBtn');
   if (!btn) return;
   const tr = t();
-  const label = btn.querySelector('.label');
   btn.classList.toggle('hidden', !vaultMode);
   if (vaultMode === 'obsidian') {
-    if (label) label.textContent = tr.popup_btn_obsidian || 'Save to Obsidian';
     btn.title = (tr.popup_btn_obsidian_title || 'Copy the Markdown and open it as a new note in {vault}').replace('{vault}', obsidianTarget.vault);
   } else {
-    if (label) label.textContent = tr.popup_btn_vault || 'Save to Vault';
     if (vaultDirName) btn.title = (tr.popup_btn_vault_title || 'Save directly to {dir}').replace('{dir}', vaultDirName);
     else btn.removeAttribute('title');
   }
   setVaultFirst(Boolean(vaultMode));
+  renderPrimary();
+}
+
+function renderVaultLabel() {
+  const label = $('vaultBtn')?.querySelector('.label');
+  if (label) label.textContent = vaultMode === 'obsidian' ? t().popup_btn_obsidian : t().popup_btn_vault;
 }
 
 /** Vault connected → the vault is where this user saves, so it becomes the primary action and Export steps down. */
@@ -615,14 +679,7 @@ async function loadMcpStatus() {
     const res = await chrome.runtime.sendMessage({ type: 'mcpGetStatus' });
     const st = res?.status?.state || 'disabled';
     pill.dataset.state = st;
-    const tr = t();
-    const labelMap = {
-      connected: tr.popup_mcp_connected || 'MCP connected',
-      connecting: tr.popup_mcp_connecting || 'MCP connecting…',
-      error: tr.popup_mcp_error || 'MCP server offline',
-      disabled: tr.popup_mcp_disabled || 'MCP disabled',
-    };
-    const tip = labelMap[st] || tr.popup_mcp_title || 'Agent / MCP';
+    const tip = `MCP · ${mcpStatusText(res?.status, currentLang).title}`;
     pill.title = tip;
     pill.setAttribute('aria-label', tip);
     const vaultReady = st === 'connected' && Boolean(res?.status?.vaultEnabled);

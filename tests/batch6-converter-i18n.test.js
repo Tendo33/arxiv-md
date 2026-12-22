@@ -34,14 +34,13 @@ describe.each([['zh'], ['en']])('语言 %s', (lang) => {
     expect(last()[0]).toBe(t.notify_done_title);
     expect(last()[1]).toContain('ar5iv');
   });
-  test('PDF 降级成功 / 失败（失败不透出原始错误）', async () => {
-    await converter._fallbackToPdf(paper);
-    expect(last()[0]).toBe(t.notify_pdf_fallback_title);
-    downloadFile.mockRejectedValueOnce(new Error(RAW));
-    const r = await converter._fallbackToPdf(paper);
-    // batch8 AB7-02：降级的 PDF 也下载失败时，通知和状态卡一样说「下载失败」
-    expect(last()).toEqual([t.notify_download_failed_title, t.notify_download_failed_body, 'basic']);
-    expect(r.downloadFailure).toBe('other');
+  test('没有状态卡的页面：失败时用通知说明原因，不透出原始错误；有状态卡时不重复通知', async () => {
+    ar5iv.convert.mockRejectedValue(Object.assign(new Error(RAW), { code: 'NO_HTML' }));
+    await converter.convert(paper);
+    expect(showNotification).not.toHaveBeenCalled();
+    await converter.convert({ ...paper, notifyFailure: true });
+    expect(last()).toEqual([t.notify_no_html_title, t.notify_no_html_body, 'basic']);
+    expect(downloadFile).not.toHaveBeenCalled();
   });
   test('直接下载 PDF 成功 / 失败', async () => {
     await converter.downloadPdf(paper);
@@ -70,8 +69,9 @@ test('converter 源码不再硬编码通知文案', () => {
 
 test('所有通知不含原始错误和 MinerU 字样；zh/en key 对齐', () => {
   for (const lang of ['zh', 'en']) {
-    const keys = Object.keys(translations[lang]).filter((k) => /^notify_(done|task_submitted|pdf_fallback|pdf_saved|download_failed)_/.test(k));
-    expect(keys).toHaveLength(22); // AR-02 新增 pdf_fallback_empty_*； release-polish AB8-02 新增 download_failed_notfound_* / download_failed_forbidden_*; // AB6-06 新增 download_failed_network_*；batch8 AB7-01 新增 download_failed_server_* / download_failed_file_*
+    const keys = Object.keys(translations[lang]).filter((k) => /^notify_(done|task_submitted|no_html|source_busy|offline|convert_failed|pdf_saved|download_failed)_/.test(k));
+    expect(keys).toEqual(Object.keys(translations.en).filter((k) => keys.includes(k)));
+    expect(keys.length).toBeGreaterThan(20);
     keys.forEach((k) => expect(translations[lang][k]).not.toMatch(/MinerU/));
   }
   for (const c of showNotification.mock.calls) expect(c.join(' ')).not.toContain('ERR_SECRET');

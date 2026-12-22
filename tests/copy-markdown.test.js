@@ -17,6 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import storage from '@utils/storage';
 import ar5iv from '@core/converter/ar5iv-converter';
+import { downloadFile } from '@utils/helpers';
 import converter from '@core/converter';
 import { translations } from '../src/config/locales';
 
@@ -26,7 +27,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   converter._downloadViaContentScript = jest.fn(async () => {});
   converter._convertWithMinerU = jest.fn(async () => ({ success: true, tier: 'mineru' }));
-  converter._fallbackToPdf = jest.fn(async () => ({ success: true, tier: 'pdf' }));
   storage.getConversionMode.mockResolvedValue('always');
 });
 
@@ -39,15 +39,15 @@ describe('copyOnly：只复制，不下载', () => {
     expect(converter._downloadViaContentScript).not.toHaveBeenCalled();
     expect(storage.incrementConversion).not.toHaveBeenCalled();
     expect(converter._convertWithMinerU).not.toHaveBeenCalled();
-    expect(converter._fallbackToPdf).not.toHaveBeenCalled();
+    expect(downloadFile).not.toHaveBeenCalled();
   });
 
   test('没有 HTML 版 → 明确告知无法复制，不偷偷下载 PDF', async () => {
-    ar5iv.convert.mockRejectedValue(new Error('404'));
+    ar5iv.convert.mockRejectedValue(Object.assign(new Error('404'), { code: 'NO_HTML' }));
     const r = await converter.convert(paper({ copyOnly: true }));
     expect(r.success).toBe(false);
-    expect(r.errorCode).toBe('COPY_UNAVAILABLE');
-    expect(converter._fallbackToPdf).not.toHaveBeenCalled();
+    expect(r.errorCode).toBe('NO_HTML');
+    expect(downloadFile).not.toHaveBeenCalled();
     expect(converter._downloadViaContentScript).not.toHaveBeenCalled();
   });
 
@@ -74,7 +74,7 @@ describe('popup 入口', () => {
   });
 
   test('中英文案齐全，英文里没有中文', () => {
-    for (const k of ['popup_btn_copy', 'popup_copying', 'popup_copied', 'popup_copy_failed', 'content_copy_no_html']) {
+    for (const k of ['popup_btn_copy', 'popup_copying', 'popup_copied', 'popup_copy_failed', 'popup_copy_failed_hint']) {
       expect(translations.zh[k]).toBeTruthy();
       expect(translations.en[k]).toBeTruthy();
       expect(translations.en[k]).not.toMatch(/[一-鿿]/);

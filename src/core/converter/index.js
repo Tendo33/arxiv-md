@@ -1,6 +1,7 @@
 // 主转换器
 
 import ar5ivConverter from './ar5iv-converter';
+import { HTML_FAILURE } from '@core/html-paper';
 import { assertSavableMarkdown, isEmptyResultError } from '@pdf-core/output/pre-save';
 import storage from '@utils/storage';
 import logger from '@utils/logger';
@@ -29,7 +30,7 @@ function notifyLang() {
 import { ParseError } from '@pdf-core/errors';
 
 /**
- * 主转换器 - 智能三层降级架构
+ * 主转换器：HTML（arXiv 官方 → ar5iv）或 PDF 解析。没有 HTML 时返回失败原因，由用户决定存 PDF 还是解析
  */
 // batch8 AB7-01：PDF 下载失败 → 失败类别 + 通知 key。网络类沿用 AB6-06 的 NETWORK_OFFLINE（状态卡显示网络文案）。
 // batch9 ①：4 分钟后还没完成 → 不算失败，通知「仍在下载」；如果之后完成，补发「已保存」通知
@@ -121,6 +122,10 @@ class MainConverter {
       return this._convertWithMinerU(paperInfo, onProgress, tabId, provider);
     }
 
+    if (paperInfo.forceMineru && !copyOnly) {
+      return { success: false, errorCode: 'NEED_KEY', provider, error: 'PDF parsing key missing' };
+    }
+
     return this._convertWithTieredStrategy(
       paperInfo,
       mode,
@@ -156,7 +161,7 @@ class MainConverter {
         paperInfo,
         exportOptions,
       });
-      // AR-02：空正文不算转换成功，退回 PDF
+      // AR-02：空正文不算转换成功
       assertSavableMarkdown(result?.markdown, { provider: result?.metadata?.source || 'html' });
       const fileMeta = {
         title: result.title || title,
@@ -219,33 +224,21 @@ class MainConverter {
     } catch (ar5ivError) {
       logger.warn('Tier 1 failed:', ar5ivError.message);
 
-      // 断网时不再退回 PDF 下载（下载同样会失败，却会被当成"已保存"），直接给出明确提示
-      if (isNetworkError(ar5ivError)) {
-        return {
-          success: false,
-          tier: CONVERSION_TIER.AR5IV_LOCAL,
-          errorCode: 'NETWORK_OFFLINE',
-          error: ERROR_MESSAGES.NETWORK_OFFLINE,
-        };
-      }
-
-      // 复制 Markdown 只接受 HTML 正文：没有 HTML 版就没有可复制的文字，退回 PDF 也复制不了
-      if (copyOnly) {
-        return {
-          success: false,
-          tier: CONVERSION_TIER.AR5IV_LOCAL,
-          errorCode: 'COPY_UNAVAILABLE',
-          error: 'No HTML version to copy',
-        };
-      }
-
-      // Tier 2: PDF Fallback
-      // AR-02：HTML/ar5iv 没有正文 → 不写空 .md，改下载 PDF，并明确告诉用户原因（不显示「完成」）
-      return this._fallbackToPdf(paperInfo, onProgress, tabId, { emptyHtml: isEmptyResultError(ar5ivError) });
+      const failed = async (errorCode, error) => {
+        // PDF / HTML 页没有状态卡，快捷键和悬浮按钮失败时用系统通知说明原因和下一步
+        if (paperInfo.notifyFailure) {
+          const key = { NO_HTML: 'no_html', EMPTY_HTML: 'no_html', SOURCE_BUSY: 'source_busy', NETWORK_OFFLINE: 'offline' }[errorCode] || 'convert_failed';
+          const n = converterNotification(key, {}, await notifyLang());
+          showNotification(n.title, n.message, 'basic');
+        }
+        return { success: false, tier: CONVERSION_TIER.AR5IV_LOCAL, errorCode, error };
+      };
+      if (isNetworkError(ar5ivError)) return failed('NETWORK_OFFLINE', ERROR_MESSAGES.NETWORK_OFFLINE);
+      if (isEmptyResultError(ar5ivError)) return failed(HTML_FAILURE.EMPTY_HTML, ar5ivError.message);
+      // 没有 HTML 版时不替用户改存 PDF：交给界面说明原因，让用户选下载 PDF 或 PDF 解析
+      return failed(HTML_FAILURE[ar5ivError.code] || 'CONVERSION_FAILED', ar5ivError.message);
     }
   }
-
-
 
   async _convertWithMinerU(paperInfo, onProgress, tabId, providerId = null) {
     const { arxivId, title } = paperInfo;
@@ -360,62 +353,6 @@ class MainConverter {
     }
   }
 
-
-
-  async _fallbackToPdf(paperInfo, onProgress, tabId = null, { emptyHtml = false } = {}) {
-    const { arxivId, title } = paperInfo;
-    logger.info('Tier 2: Falling back to PDF download...');
-
-    if (onProgress)
-      onProgress({ tier: 'pdf', stage: 'downloading', progress: 0 });
-
-    try {
-      const filename = generateFilename(
-        {
-          title: title,
-          authors: paperInfo.authors,
-          year: paperInfo.year,
-          arxivId: arxivId,
-        },
-        'pdf',
-      );
-
-      const pdfUrl = paperInfo.pdfUrl || `${API.ARXIV_PDF}/${arxivId}.pdf`;
-      try {
-        await downloadFile(pdfUrl, filename, { onLateComplete: lateSavedNotifier('pdf_fallback', filename, tabId), onLateFailure: lateFailureNotifier(tabId), onProgress: onProgress ? (p) => onProgress({ tier: 'pdf', stage: 'downloading', progress: p, bytesKnown: typeof p === 'number' }) : null });
-      } catch (error) {
-        if (!isStillRunning(error)) throw error;
-        logger.warn('PDF download still running after timeout:', filename);
-        await notifyStillRunning();
-        return { success: true, pending: true, tier: CONVERSION_TIER.PDF_FALLBACK, filename, downloadId: error.downloadId ?? null };
-      }
-      await storage.incrementConversion(CONVERSION_TIER.PDF_FALLBACK);
-
-      if (onProgress)
-        onProgress({ tier: 'pdf', stage: 'completed', progress: 100 });
-      const n = converterNotification(emptyHtml ? 'pdf_fallback_empty' : 'pdf_fallback', { filename }, await notifyLang());
-      showNotification(n.title, n.message, 'basic');
-      logger.info('Tier 2 success:', filename);
-
-      return { success: true, tier: CONVERSION_TIER.PDF_FALLBACK, filename, ...(emptyHtml ? { emptyContent: true } : {}) };
-    } catch (error) {
-      logger.error('PDF download failed:', error);
-      // 原始错误只进日志（上一行）。batch8 AB7-01：按下载失败原因选通知，状态卡用同一类别（downloadFailure）
-      const { notifyKey, fields } = pdfDownloadFailure(error);
-      // batch9 P3③：页面发起的下载被取消时，状态卡会显示「已取消」，不再额外弹系统通知
-      if (!(tabId != null && isCancelKind(fields.downloadFailure))) {
-        const n = converterNotification(notifyKey, {}, await notifyLang());
-        showNotification(n.title, n.message, 'basic');
-      }
-      return {
-        success: false,
-        tier: CONVERSION_TIER.PDF_FALLBACK,
-        error: error.message,
-        ...fields,
-      };
-    }
-  }
-
   async downloadPdf(paperInfo, tabId = null) {
     const { arxivId } = paperInfo;
     logger.info('Direct PDF download requested:', arxivId);
@@ -447,6 +384,7 @@ class MainConverter {
 
       const n = converterNotification('pdf_saved', { filename }, await notifyLang());
       showNotification(n.title, n.message, 'basic');
+      await storage.incrementConversion(CONVERSION_TIER.PDF_DOWNLOAD);
       logger.info('PDF download success:', filename);
 
       return { success: true, filename };

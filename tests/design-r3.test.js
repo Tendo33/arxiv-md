@@ -26,7 +26,7 @@ test('无法连接页面：有刷新按钮并调用 tabs.reload', () => {
   expect(read('src/ui/popup/popup.html')).toMatch(/id="refreshBtn"[^>]*data-i18n="popup_btn_refresh"/);
   const js = read('src/ui/popup/popup.js');
   expect(js).toContain('chrome.tabs.reload(tabId)');
-  expect(js).toContain('showRefresh(!!res?.unreachable)');
+  expect(js).toMatch(/res\?\.unreachable\) \{[\s\S]{0,60}showRefresh\(true\)/);
 });
 
 test('行内时间短格式', () => {

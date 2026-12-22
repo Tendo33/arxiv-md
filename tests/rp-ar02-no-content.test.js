@@ -63,18 +63,4 @@ describe('AR-02 ar5iv No content available', () => {
     expect(hasMarkdownBody('# X\n\nConversion to HTML had a Fatal error and exited abruptly. This document may be truncated or damaged.\n')).toBe(false);
     expect(hasMarkdownBody('# X\n\nReal body text.')).toBe(true);
   });
-
-  test('转换结果正文为空 → 退回 PDF，不发「转换完成」', async () => {
-    ar5ivConverter.convert.mockResolvedValueOnce({ markdown: '---\ntitle: X\n---\n\n# X\n', title: 'X', metadata: { source: 'ar5iv' } });
-    const spy = jest.spyOn(converter, '_fallbackToPdf').mockResolvedValue({ success: true, tier: 'pdf_fallback' });
-    const dl = jest.spyOn(converter, '_downloadViaContentScript').mockResolvedValue();
-    try {
-      const r = await converter.convert({ arxivId: 'hep-th/9711200', title: 'X' }, null, 42);
-      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ arxivId: 'hep-th/9711200' }), null, 42, { emptyHtml: true });
-      expect(dl).not.toHaveBeenCalled();
-      expect(r.tier).toBe('pdf_fallback');
-      const done = translations.zh.notify_done_title;
-      expect(showNotification.mock.calls.some(([title]) => title === done)).toBe(false);
-    } finally { spy.mockRestore(); dl.mockRestore(); }
-  });
 });

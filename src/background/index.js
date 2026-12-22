@@ -122,6 +122,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     return false;
 
+  case 'OPEN_SETTINGS':
+    chrome.tabs.create({ url: chrome.runtime.getURL(`settings.html${/^[a-z]+$/.test(message.tab || '') ? `#${message.tab}` : ''}`) });
+    return false;
+
   case 'PING':
     sendResponse({ success: true, message: 'pong' });
     return false;
@@ -133,6 +137,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   case 'mcpReconnect':
     mcpBridge.connect();
     sendResponse({ success: true, status: mcpBridge.getStatus() });
+    return false;
+
+  case 'mcpDecidePairing':
+    // 放行别的扩展等于交出密钥：只接受本扩展自己的页面，内容脚本不行
+    if (String(sender?.url || '').startsWith(chrome.runtime.getURL(''))) mcpBridge.decidePairing(message.ids, message.approve === true);
+    sendResponse({ success: true });
     return false;
 
   case 'mcpSaveToVault':
@@ -505,7 +515,7 @@ function openTabAndWait(props, timeoutMs = 20000) {
   });
 }
 
-async function exportPaperForMcp({ arxivId, url, tabId = null, options = {} }) {
+async function exportPaperForMcp({ arxivId, url, tabId = null, options = {}, requireHtml = false }) {
   const storedOpts = typeof storage.getExportOptions === 'function'
     ? await storage.getExportOptions().catch(() => ({}))
     : {};
@@ -566,9 +576,12 @@ async function exportPaperForMcp({ arxivId, url, tabId = null, options = {} }) {
           integrity: result.integrity || null,
         };
       } catch (htmlErr) {
+        // 存进笔记库的必须是正文：没有 HTML 时不能拿摘要冒充已保存
+        if (requireHtml) throw htmlErr;
         logger.debug('MCP HTML conversion fell back to abstract:', htmlErr?.message || htmlErr);
       }
     }
+    if (requireHtml) throw new Error('No arXiv tab available for conversion');
     return buildAbstractFallbackMarkdown(meta, exportOptions);
   } finally {
     if (createdTabId != null && chrome.tabs && typeof chrome.tabs.remove === 'function') {
@@ -592,6 +605,7 @@ async function handleMcpSaveToVault(message, sender, sendResponse) {
         arxivId: message.arxivId,
         url: message.url || `https://arxiv.org/abs/${message.arxivId}`,
         tabId: message.tabId ?? null,
+        requireHtml: true,
       });
       payload = {
         filename: exported.filename,
@@ -603,7 +617,7 @@ async function handleMcpSaveToVault(message, sender, sendResponse) {
     sendResponse({ success: true, result });
   } catch (error) {
     logger.warn('Direct Vault Save failed:', error);
-    sendResponse({ success: false, error: error?.message || 'Vault save failed' });
+    sendResponse({ success: false, error: error?.message || 'Vault save failed', ...(error?.code ? { errorCode: error.code } : {}) });
   }
 }
 

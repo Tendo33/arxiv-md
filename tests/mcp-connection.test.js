@@ -116,12 +116,19 @@ describe('shared mcp-connection', () => {
     connection.stop();
   });
 
-  test('a token mismatch stops reconnecting until the user acts', async () => {
+  test('a rejected token asks to be paired once, then stops until the user acts', async () => {
     const { connection, socket } = await connected();
     socket.onclose({ code: CLOSE_CODE_TOKEN_MISMATCH });
-    expect(connection.getStatus()).toMatchObject({ state: 'error', lastError: 'Token mismatch' });
+    expect(FakeSocket.instances).toHaveLength(2);
+    const pairSocket = FakeSocket.instances[1];
+    pairSocket.open();
+    expect(pairSocket.sent[0]).toMatchObject({ type: 'pair_request', code: expect.stringMatching(/^\d{6}$/) });
+    expect(connection.getStatus()).toMatchObject({ state: 'error', errorCode: 'token_mismatch', pairing: { code: pairSocket.sent[0].code } });
+    // An older server does not know pair_request and rejects it the same way.
+    pairSocket.onclose({ code: CLOSE_CODE_TOKEN_MISMATCH });
+    expect(connection.getStatus()).toMatchObject({ state: 'error', errorCode: 'token_mismatch', pairing: null });
     jest.advanceTimersByTime(60000);
-    expect(FakeSocket.instances).toHaveLength(1);
+    expect(FakeSocket.instances).toHaveLength(2);
     connection.stop();
   });
 

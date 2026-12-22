@@ -240,22 +240,6 @@ describe.each([['zh'], ['en']])('通知与状态卡（%s）', (lang) => {
     expect(`${last()[0]}${last()[1]}${t[cardKey]}`).not.toMatch(/SERVER_|NETWORK_|USER_CANCELED|FILE_|Invalid filename/);
   });
 
-  test.each(CASES)('快捷键的 PDF 回退 %j → 同一通知，状态卡同一文案', async (mode, notifyKey, cardKey) => {
-    fakeChrome(mode);
-    const r = await converter._fallbackToPdf(paper);
-    expect(r.success).toBe(false);
-    expect(last()).toEqual([t[`notify_${notifyKey}_title`], t[`notify_${notifyKey}_body`], 'basic']);
-    // content/index.js 快捷键路径：response.data 是后台结果
-    expect(statusCardErrorText({ success: true, data: r }, t, 'Export failed')).toBe(t[cardKey]);
-  });
-
-  test('快捷键的 PDF 回退：complete 才提示已保存为 PDF', async () => {
-    fakeChrome({ complete: true });
-    const r = await converter._fallbackToPdf(paper);
-    expect(r.success).toBe(true);
-    expect(last()[0]).toBe(t.notify_pdf_fallback_title);
-  });
-
   test('AB7-02：PDF 按钮失败、没有类别（如消息异常）时状态卡也写下载失败，不写转换失败', () => {
     expect(statusCardErrorText(new Error('boom'), t, 'PDF download failed', { download: true })).toBe(t.content_error_download_other);
     expect(t.content_error_download_other).not.toBe(t.content_error_generic);
@@ -368,7 +352,6 @@ describe('batch9 ①：4 分钟后仍在下载 → 不报失败、不取消；�
   // batch9 M2：pending 卡片不自动收起，补完成时后台给发起页发 PDF_DOWNLOAD_SETTLED 把卡片换掉
   test.each([
     ['downloadPdf', (p) => converter.downloadPdf(p, 42)],
-    ['_fallbackToPdf', (p) => converter._fallbackToPdf(p, null, 42)],
   ])('%s：补完成时通知发起页 PDF_DOWNLOAD_SETTLED', async (_n, run) => {
     jest.useFakeTimers();
     const c = fakeChrome({ completeAt: 300_000 });
@@ -380,18 +363,6 @@ describe('batch9 ①：4 分钟后仍在下载 → 不报失败、不取消；�
     expect(c.tabs.sendMessage).toHaveBeenCalledWith(42, { type: 'PDF_DOWNLOAD_SETTLED', data: { ok: true, filename: 'p.pdf', downloadId: 7 } });
   });
 
-  // release-polish batch9 P3②：Tier 1 失败退回 PDF 时把发起页 tabId 一路带下去
-  test('P3②：convert 退回 _fallbackToPdf 时传 tabId', async () => {
-    fakeChrome({ complete: true });
-    const ar5iv = require('@core/converter/ar5iv-converter').default;
-    ar5iv.convert.mockRejectedValueOnce(new Error('No content available'));
-    const spy = jest.spyOn(converter, '_fallbackToPdf').mockResolvedValue({ success: true });
-    try {
-      await converter.convert(paper, null, 42);
-      expect(spy).toHaveBeenCalledWith(paper, null, 42, { emptyHtml: false });
-    } finally { spy.mockRestore(); }
-  });
-
   test('P3②：发起页已关闭（sendMessage reject）→ 被吃掉，没有 unhandledRejection', async () => {
     jest.useFakeTimers();
     const unhandled = jest.fn();
@@ -400,7 +371,7 @@ describe('batch9 ①：4 分钟后仍在下载 → 不报失败、不取消；�
       for (const mode of [{ completeAt: 300_000 }, {}]) {
         const c = fakeChrome(mode);
         c.tabs = { sendMessage: jest.fn(() => Promise.reject(new Error('Could not establish connection'))) };
-        converter._fallbackToPdf(paper, null, 42);
+        converter.downloadPdf(paper, 42);
         await jest.advanceTimersByTimeAsync(240_001);
         if (!mode.completeAt) [...c.listeners].forEach((l) => l({ id: 7, state: { current: 'interrupted' }, error: { current: 'NETWORK_FAILED' } }));
         await jest.advanceTimersByTimeAsync(60_000);
@@ -458,7 +429,6 @@ describe('batch9 ①：4 分钟后仍在下载 → 不报失败、不取消；�
     });
     test.each([
       ['downloadPdf', (p, tab) => converter.downloadPdf(p, tab)],
-      ['_fallbackToPdf', (p, tab) => converter._fallbackToPdf(p, null, tab)],
     ])('%s：4 分钟内取消——有发起页不通知，没有才通知', async (_n, run) => {
       jest.useFakeTimers();
       fakeChrome({ interruptAt: 1000 });
@@ -500,7 +470,7 @@ describe('batch9 ①：4 分钟后仍在下载 → 不报失败、不取消；�
       expect(c.listeners.size).toBe(0);
     });
 
-    test.each([['downloadPdf', 'pdf_saved'], ['_fallbackToPdf', 'pdf_fallback']])('%s：先通知仍在下载、结果 pending，之后完成补发 %s', async (fn, savedKey) => {
+    test.each([['downloadPdf', 'pdf_saved']])('%s：先通知仍在下载、结果 pending，之后完成补发 %s', async (fn, savedKey) => {
       jest.useFakeTimers();
       const c = fakeChrome({ completeAt: 300_000 });
       c.downloads.cancel = jest.fn();

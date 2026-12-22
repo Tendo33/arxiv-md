@@ -177,8 +177,39 @@ export function notifyOutcome(outcome) {
   list.forEach((cb) => { try { cb(outcome); } catch { /* popup 已关闭 */ } });
 }
 
-export function showError(message) {
-  notifyOutcome({ ok: false, error: message || t.content_error_generic });
+function appendActions(buttons) {
+  const progressIndicator = document.querySelector('.arxiv-md-progress');
+  if (!progressIndicator) return;
+  const actions = document.createElement('div');
+  actions.className = 'arxiv-md-result-actions';
+  for (const [label, onClick, cls = ''] of buttons) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `arxiv-md-result-btn ${cls}`.trim();
+    button.textContent = label;
+    button.addEventListener('click', onClick);
+    actions.appendChild(button);
+  }
+  actions.appendChild(createCloseButton());
+  progressIndicator.appendChild(actions);
+}
+
+/**
+ * 没有 HTML 版（或 HTML 没有正文）：说明没有 Markdown，让用户选下载 PDF 还是解析 PDF。
+ * 不自动收起，也不当成导出成功。
+ */
+export function showNoMarkdown(message, { errorCode = 'NO_HTML', onPdf, onParse } = {}) {
+  notifyOutcome({ ok: false, error: message, errorCode });
+  setProgressState({ text: t.content_progress_no_markdown, detail: message, percent: null, state: 'warning' });
+  appendActions([
+    [t.popup_btn_pdf, onPdf, 'primary'],
+    [t.popup_btn_mineru, onParse, 'primary'],
+  ]);
+  reportShortcutFailure();
+}
+
+export function showError(message, { onRetry = null, errorCode = null, action = null } = {}) {
+  notifyOutcome({ ok: false, error: message || t.content_error_generic, ...(errorCode ? { errorCode } : {}) });
   setProgressState({
     text: t.content_progress_failed,
     detail: message || t.content_error_generic,
@@ -186,13 +217,10 @@ export function showError(message) {
     state: 'error',
   });
   // abs-buttons v2（A2）：失败行也有「关闭」（不自动收起，R5-05）
-  const progressIndicator = document.querySelector('.arxiv-md-progress');
-  if (progressIndicator) {
-    const actions = document.createElement('div');
-    actions.className = 'arxiv-md-result-actions';
-    actions.appendChild(createCloseButton());
-    progressIndicator.appendChild(actions);
-  }
+  appendActions([
+    ...(action ? [[action.label, action.onClick, 'primary']] : []),
+    ...(onRetry ? [[t.err_action_retry, onRetry, 'primary']] : []),
+  ]);
   reportShortcutFailure();
 }
 
@@ -454,19 +482,8 @@ export async function copyTextToClipboard(text, doc = document) {
  * 转换完成后的结果态：保留在页面上直到用户关闭或开始下一次转换，
  * 显示文件名，有 Markdown 时提供“复制 Markdown”按钮。
  */
-export function showResult({ filename = '', markdown = '', integrity = null, emptyContent = false } = {}) {
-  notifyOutcome({ ok: true, filename, incomplete: !!integrity || emptyContent });
-  // AR-02：HTML 没有正文，已改存 PDF——警告态，不显示「已完成」，提示可用 PDF 解析
-  if (emptyContent) {
-    setProgressState({
-      text: t.content_progress_empty,
-      detail: t.content_result_empty,
-      file: filename ? t.content_result_saved.replace('{filename}', filename) : '',
-      percent: null,
-      state: 'warning',
-    });
-    return;
-  }
+export function showResult({ filename = '', markdown = '', integrity = null } = {}) {
+  notifyOutcome({ ok: true, filename, incomplete: !!integrity });
   const saved = filename ? t.content_result_saved.replace('{filename}', filename) : '';
   // AF3-01：导出明显少于页面——文件照常保存，提示改为警告并给出节数
   const warning = integrity

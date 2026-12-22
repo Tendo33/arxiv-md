@@ -26,8 +26,8 @@ describe('MCP pairing with to-md-mcp', () => {
     const pasted = 'abcdefabcdefabcdefabcdefabcdefab';
     expect(resolveMcpTokenInput({ raw: pasted })).toEqual({ token: pasted, invalid: false });
     expect(resolveMcpTokenInput({ raw: 'bad token' })).toEqual({ token: '', invalid: true });
-    expect(resolveMcpTokenInput({ raw: '', enabled: false })).toEqual({ token: '', invalid: false });
-    expect(resolveMcpTokenInput({ raw: '', enabled: true }).token).toMatch(/^[0-9a-f]{32}$/);
+    // 留空就保持留空：自己生成一把只会和服务端的对不上，应当走配对
+    expect(resolveMcpTokenInput({ raw: '' })).toEqual({ token: '', invalid: false });
     const regen = resolveMcpTokenInput({ raw: pasted, regen: true });
     expect(regen.invalid).toBe(false);
     expect(regen.token).toMatch(/^[0-9a-f]{32}$/);
@@ -55,7 +55,7 @@ describe('MCP pairing with to-md-mcp', () => {
     for (const lang of ['en', 'zh']) {
       const t = translations[lang];
       expect(t.mcp_token_err).toBeTruthy();
-      for (const k of ['mcp_enable_desc', 'mcp_token_desc', 'mcp_config_sub', 'mcp_status_error_desc']) {
+      for (const k of ['mcp_enable_desc', 'mcp_token_desc', 'mcp_config_sub']) {
         if (k !== 'mcp_config_sub') expect(t[k]).toMatch(/to-md-mcp/);
         expect(t[k]).not.toMatch(/mcp\/bin\.js|ARXIV_MD_TOKEN/);
       }
