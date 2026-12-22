@@ -9,7 +9,7 @@ import {
   parseCustomTags,
   renderFilename,
 } from '../src/core/export-options';
-import { generateFilename } from '../src/utils/helpers';
+import { generateFilename } from '../src/core/export-options';
 import ar5ivConverter from '../src/core/converter/ar5iv-converter';
 
 describe('export-options: filename template & sanitization', () => {

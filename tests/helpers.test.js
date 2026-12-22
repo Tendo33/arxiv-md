@@ -1,4 +1,5 @@
-import { extractArxivId, generateFilename } from '../src/utils/helpers';
+import { extractArxivId } from '../src/core/arxiv-ids';
+import { generateFilename } from '../src/core/export-options';
 
 describe('extractArxivId', () => {
   test('reads a bare modern id and strips nothing when there is no version', () => {

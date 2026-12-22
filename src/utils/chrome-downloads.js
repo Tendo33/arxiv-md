@@ -1,26 +1,7 @@
+// Chrome 下载进度跟踪、Blob 下载和桌面通知
 import { toDownloadUrl } from '@pdf-core/output/save';
-import { REGEX, STORAGE_KEYS } from '@config/constants';
-import { renderFilename } from '@core/export-options';
+import { STORAGE_KEYS } from '@config/constants';
 import { getSharedBlobDownloader } from './blob-download';
-
-export function extractArxivId(text) {
-  if (typeof text !== 'string') return null;
-  const normalized = text.trim();
-  const match = normalized.match(REGEX.ARXIV_ID);
-  if (match) return match[1];
-  // Accept bare modern/legacy identifiers and strip version suffix safely.
-  const bare = normalized.match(/^((?:\d{4}\.\d{4,5}|[a-z-]+\/[0-9]{7})(?:v\d+)?)$/i);
-  return bare ? bare[1] : null;
-}
-
-/** 没有设过模板时用默认的「标题 (年份)」 */
-export function generateFilename(metadata, extension = 'md', options = null) {
-  return renderFilename(options?.filenameTemplate, metadata, extension);
-}
-
-export function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 // batch8 AB7-01：拿到 downloadId 只代表下载开始了，不代表保存成功（404/403/429/500、DNS 失败、用户取消都会先给 id）。
 // 这里等到 chrome.downloads.onChanged 报 complete / interrupted 才 resolve / reject：
@@ -48,10 +29,10 @@ export function downloadFile(url, filename, { timeoutMs = DOWNLOAD_TIMEOUT_MS, k
     let timer = null;
     let keepalive = null;
     let progressTimer = null;
-    let lastPercent = null; // 开始时页面已不显示百分比，未知大小不必再发
+    let lastPercent = null;
     const early = [];
 
-    let lingering = false; // 超时后仍在等 complete，用于补发「已保存」
+    let lingering = false;
     const stopTimers = () => {
       if (timer) clearTimeout(timer);
       if (keepalive) clearInterval(keepalive);
@@ -71,10 +52,9 @@ export function downloadFile(url, filename, { timeoutMs = DOWNLOAD_TIMEOUT_MS, k
       const error = new Error(`Download interrupted: ${reason || 'UNKNOWN'}`);
       error.code = 'DOWNLOAD_INTERRUPTED';
       error.downloadError = reason || 'UNKNOWN';
-      error.downloadId = id; // batch9 P3①：补发的 SETTLED 带上 id，页面只更新同一次下载的卡片
+      error.downloadId = id;
       return error;
     };
-    // item 可以是 onChanged 的 delta（state.current / error.current）或 search() 的 DownloadItem（state / error）
     const settle = (item) => {
       const state = item?.state && typeof item.state === 'object' ? item.state.current : item?.state;
       const err = item?.error && typeof item.error === 'object' ? item.error.current : item?.error;
@@ -91,7 +71,6 @@ export function downloadFile(url, filename, { timeoutMs = DOWNLOAD_TIMEOUT_MS, k
         if (state === 'complete' && onLateComplete) {
           try { onLateComplete(id); } catch { /* 补发通知失败不影响任何东西 */ }
         }
-        // batch9 审查 P3②：超时后又中断——补发失败通知（按 AB7 的失败原因）
         if (state === 'interrupted' && onLateFailure) {
           const err = delta.error && typeof delta.error === 'object' ? delta.error.current : delta.error;
           try { onLateFailure(interrupted(err)); } catch { /* 同上 */ }
@@ -111,7 +90,6 @@ export function downloadFile(url, filename, { timeoutMs = DOWNLOAD_TIMEOUT_MS, k
       error.downloadId = id;
       done = true;
       stopTimers();
-      // 还没拿到 id 时没有可等的下载，直接移除监听
       if (id !== null && (onLateComplete || onLateFailure)) lingering = true;
       else downloads.onChanged.removeListener(onChanged);
       reject(error);
@@ -128,7 +106,6 @@ export function downloadFile(url, filename, { timeoutMs = DOWNLOAD_TIMEOUT_MS, k
         if (done) return;
         const poll = () => Promise.resolve(downloads.search({ id })).then((items) => {
           if (done) return;
-          // batch9 ②（审查 P3）：search 返回空数组 = 下载已被取消并从列表里清掉，或用户把它从列表移除了，不必等到超时
           if (Array.isArray(items) && items.length === 0) {
             const error = new Error('Download removed from the download list');
             error.code = 'DOWNLOAD_REMOVED';
@@ -162,8 +139,6 @@ export function downloadFile(url, filename, { timeoutMs = DOWNLOAD_TIMEOUT_MS, k
 
 /**
  * batch8 AB7-01：下载失败归类，用于选 zh/en 文案；原始原因只进日志。
- * release-polish AB8-02：SERVER_* 细分——BAD_CONTENT 是 404/文件不存在（notfound），FORBIDDEN/UNAUTHORIZED 是拒绝/限流
- * （forbidden），CONTENT_LENGTH_MISMATCH 是传输中断（按网络处理），其余 SERVER_* 是服务器出错（server）。
  * @returns {'network'|'notfound'|'forbidden'|'server'|'canceled'|'file'|'pending'|'removed'|'other'}
  */
 export function downloadFailureKind(error) {
@@ -180,12 +155,10 @@ export function downloadFailureKind(error) {
 }
 
 export function downloadBlob(blob, filename) {
-  // 验证并清理文件名
   if (!filename || typeof filename !== 'string' || filename.trim() === '') {
     filename = `arxiv_document_${Date.now()}.md`;
   }
 
-  // 清理非法字符
   let cleanFilename =
     filename
       .replace(/[<>:"/\\|?*[\]]/g, '_')
@@ -197,7 +170,6 @@ export function downloadBlob(blob, filename) {
     cleanFilename += '.md';
   }
 
-  // 转换为 ASCII 安全格式（Chrome 对非 ASCII 文件名支持不佳）
   const asciiSafeFilename = cleanFilename
     .replace(/[^ -~]+/g, '_')
     .replace(/_+/g, '_')
@@ -213,7 +185,6 @@ export function downloadBlob(blob, filename) {
       },
       (downloadId) => {
         if (chrome.runtime.lastError) {
-          // 回退：使用保存对话框
           chrome.downloads.download({
             url,
             filename: cleanFilename,
@@ -231,7 +202,6 @@ export function downloadBlob(blob, filename) {
   if (bd.canUseOffscreen()) {
     return bd.downloadBlob(blob, cleanFilename, viaApi);
   }
-  // R4-10：Chrome SW 用 data URL；有 URL.createObjectURL 的环境（Firefox 后台/页面）用 blob URL
   return viaApi();
 }
 

@@ -2,10 +2,9 @@
 import { scheduleReloadWhenIdle } from './dnr-reinit';
 import taskManager from '@core/task-manager';
 import logger from '@utils/logger';
-import { generateFilename } from '@utils/helpers';
+import { generateFilename } from '@core/export-options';
 import storage from '@utils/storage';
 import { createDeletedTaskGuard } from '@core/deleted-task-guard';
-import { downloadZip } from '@core/converter/mineru-client';
 import { createDefaultRegistry } from '@pdf-core/providers/index';
 import { saveDeliverable } from '@pdf-core/output/save';
 import { createParseTaskRunner } from './parse-task-runner';
@@ -34,7 +33,10 @@ async function deliverZip(zipUrl, filename) {
     if (!response.ok) throw new Error(`ZIP download returned ${response.status}`);
     return readMineruZip(new Uint8Array(await response.arrayBuffer()));
   });
-  return saved || { id: await downloadZip(zipUrl, filename), filename };
+  return saved || {
+    id: await downloadViaChrome({ url: zipUrl, filename, saveAs: false, conflictAction: 'uniquify' }),
+    filename,
+  };
 }
 
 /** 任务通知；id 前缀沿用 mineru_task_（点击处理兼容）。文案按扩展设置的语言，见 task-notification-text.js */

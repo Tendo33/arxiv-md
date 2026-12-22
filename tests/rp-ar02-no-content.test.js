@@ -12,9 +12,9 @@ jest.mock('@utils/storage', () => ({
   },
 }));
 jest.mock('@core/converter/ar5iv-converter', () => ({ __esModule: true, default: { convert: jest.fn() } }));
-jest.mock('@utils/helpers', () => ({
+jest.mock('@utils/chrome-downloads', () => ({
   __esModule: true,
-  ...jest.requireActual('@utils/helpers'),
+  ...jest.requireActual('@utils/chrome-downloads'),
   showNotification: jest.fn(),
 }));
 const fs = require('fs');
@@ -22,7 +22,7 @@ const path = require('path');
 import { isUsableHtmlPaper, isNoContentPage, hasMarkdownBody, selectConversionSource } from '../src/core/html-paper';
 import ar5ivConverter from '@core/converter/ar5iv-converter';
 import converter from '@core/converter';
-import { showNotification } from '@utils/helpers';
+import { showNotification } from '@utils/chrome-downloads';
 import { translations } from '@config/locales';
 
 const noContent = fs.readFileSync(path.join(__dirname, 'fixtures/ar5iv-no-content-hep-th-9711200.html'), 'utf8');

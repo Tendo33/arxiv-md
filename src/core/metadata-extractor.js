@@ -1,6 +1,6 @@
 // 从 arXiv 页面提取论文元数据（标题、作者、年份、ID 等）
 
-import { extractArxivId } from '@utils/helpers';
+import { extractArxivId } from './arxiv-ids';
 import logger from '@utils/logger';
 import { parseArxivAtom, yearFromArxivId } from './arxiv-api';
 

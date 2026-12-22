@@ -12,12 +12,12 @@ import {
   ERROR_MESSAGES,
   API,
 } from '@config/constants';
+import { generateFilename } from '@core/export-options';
 import {
-  generateFilename,
   downloadFile,
   downloadFailureKind,
   showNotification,
-} from '@utils/helpers';
+} from '@utils/chrome-downloads';
 import { incompleteNotification, resolveNotifyLanguage } from './incomplete-notification';
 import { converterNotification } from './converter-notifications';
 import { deliverNote } from '@background/deliver';

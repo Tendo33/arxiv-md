@@ -8,13 +8,13 @@ jest.mock('@utils/storage', () => ({
   },
 }));
 jest.mock('@core/converter/ar5iv-converter', () => ({ __esModule: true, default: { convert: jest.fn() } }));
-jest.mock('@utils/helpers', () => ({
+jest.mock('@utils/chrome-downloads', () => ({
   __esModule: true, generateFilename: jest.fn(() => 'p.pdf'), downloadFile: jest.fn(async () => {}), showNotification: jest.fn(),
-  downloadFailureKind: jest.requireActual('@utils/helpers').downloadFailureKind,
+  downloadFailureKind: jest.requireActual('@utils/chrome-downloads').downloadFailureKind,
 }));
 import storage from '@utils/storage';
 import ar5iv from '@core/converter/ar5iv-converter';
-import { downloadFile, showNotification } from '@utils/helpers';
+import { downloadFile, showNotification } from '@utils/chrome-downloads';
 import converter from '@core/converter';
 import { translations } from '@config/locales';
 

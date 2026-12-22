@@ -217,6 +217,11 @@ export function renderFilename(template, meta = {}, extension = 'md') {
   return `${cleaned}.${ext}`;
 }
 
+/** 没有设过模板时用默认的「标题 (年份)」 */
+export function generateFilename(metadata, extension = 'md', options = null) {
+  return renderFilename(options?.filenameTemplate, metadata, extension);
+}
+
 /**
  * Normalize Front Matter style.
  * @param {string} value

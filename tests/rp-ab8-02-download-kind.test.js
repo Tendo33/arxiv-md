@@ -1,5 +1,5 @@
 // release-polish AB8-02：下载中断原因细分，zh/en 文案各自对应
-import { downloadFailureKind } from '../src/utils/helpers';
+import { downloadFailureKind } from '../src/utils/chrome-downloads';
 import { statusCardErrorText } from '../src/content/status-error';
 import { translations } from '../src/config/locales';
 
