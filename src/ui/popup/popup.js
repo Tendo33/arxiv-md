@@ -556,7 +556,8 @@ async function runObsidianSave() {
   icon?.classList.remove('hidden');
   if (sent) {
     // 浏览器不告诉扩展 Obsidian 有没有接住链接，所以说「已复制并请求打开」，并给出手动粘贴的退路
-    showOk(`${obsidianTarget.vault}/${sent.path}.md`, tr.popup_obsidian_sent || 'Copied, opening Obsidian');
+    const notePath = `${obsidianTarget.vault}/${sent.path}.md`;
+    showOk(res.incomplete ? `${tr.popup_copied_incomplete} · ${notePath}` : notePath, tr.popup_obsidian_sent || 'Copied, opening Obsidian');
     $('alertOk').title = tr.popup_obsidian_sent_hint || '';
   } else if (res && !res.ok) {
     showErr(res.error || tr.popup_err_generic, res.unreachable ? '' : tr.popup_err_generic_hint);

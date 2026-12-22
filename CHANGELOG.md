@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### 新增
-- **不开本地服务也能存入 Obsidian**：设置页「PDF 与输出格式」新增「Obsidian 库名 / 库内文件夹」。填好后，本地 MCP 直存不可用时弹窗会出现「存入 Obsidian」：先把 Markdown 复制到剪贴板，再通过 `obsidian://new?…&clipboard` 让 Obsidian 新建笔记（走剪贴板是为了绕开长论文的 URL 长度上限）。本地直存可用时仍优先走直存。
+- **不开本地服务也能存入 Obsidian**：设置页「PDF 与输出格式」新增「Obsidian 库名 / 库内文件夹」。填好后，本地 MCP 直存不可用时弹窗会出现「存入 Obsidian」：先把 Markdown 复制到剪贴板，再通过 `obsidian://new?…&clipboard` 让 Obsidian 新建笔记（走剪贴板是为了绕开长论文的 URL 长度上限）。本地直存可用时仍优先走直存。正文转换可能不完整时，会和「复制 Markdown」一样提示对照原文。
 
 ### 改进
 - **直存优先**：本地 Vault 可用（或已填 Obsidian 库名）时，「直存知识库 / 存入 Obsidian」成为弹窗主按钮，「导出 Markdown」降为次按钮。按钮是真实移动 DOM 节点，键盘 Tab 与读屏顺序和视觉一致。

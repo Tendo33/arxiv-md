@@ -7,11 +7,12 @@ import { translations } from '../src/config/locales';
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
 const html = fs.readFileSync(path.join(__dirname, '../src/ui/popup/popup.html'), 'utf8').replace(/<script[^>]*><\/script>/g, '');
 
-function area() {
+function area(extra = {}) {
+  const data = { language: 'zh', ...extra };
   return {
     get: async (keys) => {
-      if (typeof keys === 'string') return keys === 'language' ? { language: 'zh' } : {};
-      return { ...keys, language: 'zh' };
+      if (typeof keys === 'string') return keys in data ? { [keys]: data[keys] } : {};
+      return { ...keys, ...data };
     },
     set: async () => {},
     remove: async () => {},
@@ -65,4 +66,36 @@ test('点击复制：回填剪贴板并显示已复制', async () => {
   await flush();
   expect(copied).toContain('@misc{arxiv240100001');
   expect($('quickBibtex').classList.contains('is-done')).toBe(true);
+});
+
+test('存入 Obsidian：写剪贴板、打开链接，正文不完整时给出提示', async () => {
+  jest.resetModules();
+  const { window, document } = parseHTML(html);
+  globalThis.window = window;
+  globalThis.document = document;
+  let copied = null;
+  let opened = null;
+  let incomplete = true;
+  globalThis.navigator.clipboard.writeText = async (text) => { copied = text; };
+  globalThis.chrome.storage.sync = area({ obsidianVault: 'Research' });
+  globalThis.chrome.tabs.update = async (id, { url }) => { opened = url; };
+  globalThis.chrome.tabs.sendMessage = async (id, message) => (message.mode === 'copy'
+    ? { ok: true, markdown: '# 正文', filename: 'Paper.md', incomplete }
+    : { received: true });
+
+  await import('../src/ui/popup/popup.js');
+  document.dispatchEvent(new window.Event('DOMContentLoaded'));
+  await flush();
+  const $ = (id) => document.getElementById(id);
+  $('vaultBtn').dispatchEvent(new window.Event('click'));
+  await flush();
+  expect(copied).toBe('# 正文');
+  expect(opened).toBe('obsidian://new?vault=Research&file=Paper&clipboard');
+  expect($('okFile').textContent).toContain(translations.zh.popup_copied_incomplete);
+  expect($('okFile').textContent).toContain('Research/Paper.md');
+
+  incomplete = false;
+  $('vaultBtn').dispatchEvent(new window.Event('click'));
+  await flush();
+  expect($('okFile').textContent).toBe(' · Research/Paper.md');
 });
