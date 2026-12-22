@@ -16,6 +16,7 @@ import { svg } from '@utils/dom';
 import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@core/export-options';
 import { buildArxivBibtex, chooseBibtex } from '../../content/bibtex';
 import { STATUS_ICONS, splitStatusEmoji } from '../shared/status-icons';
+import { buildObsidianNewUri } from '@core/obsidian-uri';
 
 let currentTasks = [];
 let currentLang = 'en';
@@ -27,6 +28,10 @@ let showAll = false;
 let busy = false;
 let lastMode = 'markdown';
 let active = { id: 'paddleocr', hasKey: false };
+// 存储按钮的去向：'mcp' 走本地守护进程直存；'obsidian' 走 obsidian:// 链接；null 不显示
+let vaultMode = null;
+let vaultDirName = '';
+let obsidianTarget = { vault: '', folder: '' };
 
 const $ = (id) => document.getElementById(id);
 const t = () => translations[currentLang];
@@ -92,6 +97,7 @@ async function init() {
       $('obsidianPill').setAttribute('aria-pressed', changes.frontMatterStyle.newValue === 'obsidian' ? 'true' : 'false');
     }
     if ((area === 'sync' && changes.pdfProvider) || (area === 'local' && changes.providerKeys)) loadActiveProvider();
+    if (area === 'sync' && (changes.obsidianVault || changes.obsidianFolder)) loadMcpStatus();
   });
 }
 
@@ -160,6 +166,7 @@ function updateLanguage(lang) {
   renderContext();
   renderRecent();
   renderShortcut();
+  renderVaultBtn();
 }
 
 function setBadge(cls, text) {
@@ -203,6 +210,7 @@ function setBusy(on) {
 
 function hideAlerts() {
   $('alertOk').classList.add('hidden');
+  $('alertOk').removeAttribute('title');
   $('alertErr').classList.add('hidden');
 }
 
@@ -460,6 +468,7 @@ async function runCopyBibtex() {
 }
 
 async function runVaultSave() {
+  if (vaultMode === 'obsidian') return runObsidianSave();
   if (busy || !ctx.supported || !ctx.arxivId) return;
   busy = true;
   hideAlerts();
@@ -473,7 +482,7 @@ async function runVaultSave() {
     btn?.removeAttribute('aria-busy');
     spinner?.classList.add('hidden');
     icon?.classList.remove('hidden');
-    if (label) label.textContent = tr.popup_btn_vault || 'Save to Vault';
+    renderVaultBtn();
     renderContext();
   };
   btn?.setAttribute('aria-busy', 'true');
@@ -507,9 +516,101 @@ async function runVaultSave() {
   renderContext();
 }
 
+/** 存入 Obsidian（无守护进程）：转换 → 写剪贴板 → obsidian://new?clipboard，由 Obsidian 建笔记 */
+async function runObsidianSave() {
+  if (busy || !ctx.supported || tabId == null) return;
+  busy = true;
+  hideAlerts();
+  const tr = t();
+  const btn = $('vaultBtn');
+  const spinner = btn?.querySelector('.spinner');
+  const icon = btn?.querySelector('.btn-icon');
+  btn?.setAttribute('aria-busy', 'true');
+  spinner?.classList.remove('hidden');
+  icon?.classList.add('hidden');
+  renderContext();
+  let res = null;
+  try {
+    res = await chrome.tabs.sendMessage(tabId, { type: 'TRIGGER_CONVERSION', mode: 'copy', reply: true });
+  } catch (error) {
+    logger.warn('Obsidian conversion failed:', error);
+    res = { ok: false, error: tr.popup_err_unreachable, unreachable: true };
+  }
+  let sent = null;
+  if (res && res.ok && typeof res.markdown === 'string' && res.markdown) {
+    const target = buildObsidianNewUri({ ...obsidianTarget, filename: res.filename || ctx.title || ctx.arxivId });
+    if (target) {
+      try {
+        await navigator.clipboard.writeText(res.markdown);
+        // 外部协议在当前标签页打开：浏览器只弹「打开 Obsidian？」，不会离开 arXiv 页面
+        await chrome.tabs.update(tabId, { url: target.uri });
+        sent = target;
+      } catch (error) {
+        logger.warn('Obsidian handoff failed:', error);
+      }
+    }
+  }
+  busy = false;
+  btn?.removeAttribute('aria-busy');
+  spinner?.classList.add('hidden');
+  icon?.classList.remove('hidden');
+  if (sent) {
+    // 浏览器不告诉扩展 Obsidian 有没有接住链接，所以说「已复制并请求打开」，并给出手动粘贴的退路
+    const notePath = `${obsidianTarget.vault}/${sent.path}.md`;
+    showOk(res.incomplete ? `${tr.popup_copied_incomplete} · ${notePath}` : notePath, tr.popup_obsidian_sent || 'Copied, opening Obsidian');
+    $('alertOk').title = tr.popup_obsidian_sent_hint || '';
+  } else if (res && !res.ok) {
+    showErr(res.error || tr.popup_err_generic, res.unreachable ? '' : tr.popup_err_generic_hint);
+    showRefresh(!!res.unreachable);
+  } else {
+    showErr(tr.popup_obsidian_failed || 'Couldn’t send to Obsidian', tr.popup_obsidian_failed_hint || '');
+  }
+  renderContext();
+}
+
+function renderVaultBtn() {
+  const btn = $('vaultBtn');
+  if (!btn) return;
+  const tr = t();
+  const label = btn.querySelector('.label');
+  btn.classList.toggle('hidden', !vaultMode);
+  if (vaultMode === 'obsidian') {
+    if (label) label.textContent = tr.popup_btn_obsidian || 'Save to Obsidian';
+    btn.title = (tr.popup_btn_obsidian_title || 'Copy the Markdown and open it as a new note in {vault}').replace('{vault}', obsidianTarget.vault);
+  } else {
+    if (label) label.textContent = tr.popup_btn_vault || 'Save to Vault';
+    if (vaultDirName) btn.title = (tr.popup_btn_vault_title || 'Save directly to {dir}').replace('{dir}', vaultDirName);
+    else btn.removeAttribute('title');
+  }
+  setVaultFirst(Boolean(vaultMode));
+}
+
+/** Vault connected → the vault is where this user saves, so it becomes the primary action and Export steps down. */
+// 真移动 DOM 而不是 CSS order，让 Tab 与读屏顺序跟视觉一致；位置已对就不动，避免打断焦点
+function moveVaultBtn(acts, vaultBtn, first) {
+  if (!acts || !vaultBtn) return;
+  if (first && acts.firstElementChild !== vaultBtn) acts.prepend(vaultBtn);
+  else if (!first && acts.lastElementChild !== vaultBtn) acts.append(vaultBtn);
+}
+
+function setVaultFirst(on) {
+  const exportBtn = $('exportBtn');
+  const vaultBtn = $('vaultBtn');
+  const acts = exportBtn?.closest('.acts');
+  acts?.classList.toggle('vault-first', on);
+  moveVaultBtn(acts, vaultBtn, on);
+  exportBtn?.classList.toggle('btn-primary', !on);
+  exportBtn?.classList.toggle('btn-secondary', on);
+  vaultBtn?.classList.toggle('btn-primary', on);
+  vaultBtn?.classList.toggle('btn-secondary', !on);
+}
+
 async function loadMcpStatus() {
   const pill = $('mcpPill');
   if (!pill || !chrome.runtime?.sendMessage) return;
+  try {
+    if (typeof storage.getObsidianTarget === 'function') obsidianTarget = await storage.getObsidianTarget();
+  } catch { /* keep previous target */ }
   try {
     const res = await chrome.runtime.sendMessage({ type: 'mcpGetStatus' });
     const st = res?.status?.state || 'disabled';
@@ -524,15 +625,15 @@ async function loadMcpStatus() {
     const tip = labelMap[st] || tr.popup_mcp_title || 'Agent / MCP';
     pill.title = tip;
     pill.setAttribute('aria-label', tip);
-    const vaultBtn = $('vaultBtn');
-    if (vaultBtn) {
-      const vaultReady = st === 'connected' && Boolean(res?.status?.vaultEnabled);
-      vaultBtn.classList.toggle('hidden', !vaultReady);
-      if (vaultReady && res?.status?.vaultDirName) {
-        vaultBtn.title = (tr.popup_btn_vault_title || 'Save directly to {dir}').replace('{dir}', res.status.vaultDirName);
-      }
-    }
-  } catch { /* background not ready */ }
+    const vaultReady = st === 'connected' && Boolean(res?.status?.vaultEnabled);
+    vaultDirName = vaultReady ? (res?.status?.vaultDirName || '') : '';
+    // 本地直存能用就优先它（能带图片、不经剪贴板）；否则填了 Obsidian 库名就走 obsidian://
+    vaultMode = vaultReady ? 'mcp' : (obsidianTarget.vault ? 'obsidian' : null);
+  } catch {
+    /* background not ready */
+    vaultMode = obsidianTarget.vault ? 'obsidian' : null;
+  }
+  renderVaultBtn();
 }
 
 function openSettings(tab = '') {
