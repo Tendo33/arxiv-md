@@ -36,7 +36,7 @@ export function isBlockFormula(mathEl, latex) {
     // 检查 childNodes（包括文本节点），确认除了 math 元素外只有空白文本
     const hasOnlyMathContent = Array.from(parent.childNodes).every((node) => {
       if (node === mathEl) return true;
-      if (node.nodeType === Node.TEXT_NODE) {
+      if (node.nodeType === 3) {
         // 只允许空白文本节点
         return !node.textContent.trim();
       }

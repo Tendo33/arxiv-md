@@ -70,7 +70,7 @@ export function createTaskRow(task, doc = globalThis.document) {
   const side = busy ? el(doc, 'small', { class: 'pct' }, [`${Number(progress) || 0}%`]) : el(doc, 'small', { class: 't' }, [String(timeAgo)]);
   const row = el(doc, 'div', { class: 'row', 'data-task-id': eid, 'data-status': status ?? '' }, [
     el(doc, 'span', { class: `badge ${cls}` }, [String(label ?? '')]),
-    el(doc, 'span', { class: 'n', title }, [title]),
+    el(doc, 'span', { class: 'n', title: task.filename ? `${title}\n${t.content_result_saved.replace('{filename}', task.filename)}` : title }, [title]),
     el(doc, 'span', { class: 'prov' }, [providerLabel(task.provider)]),
     side,
     el(doc, 'span', { class: 'row-act' }, act),

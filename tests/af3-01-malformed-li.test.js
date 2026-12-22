@@ -31,7 +31,7 @@ describe('AF3-01 不规范 </li></li> 不再截断正文', () => {
     const html = zlib.gunzipSync(fs.readFileSync(path.join(DIR, '2402.19173-article.html.gz'))).toString('utf8');
     const md = convert(html);
     for (let n = 1; n <= 10; n += 1) expect(md).toMatch(new RegExp(`^## ${n}\\s`, 'm'));
-    ['A', 'B', 'C'].forEach((a) => expect(md).toMatch(new RegExp(`^## \\(Appendix ${a}\\)`, 'm')));
+    ['A', 'B', 'C'].forEach((a) => expect(md).toMatch(new RegExp(`^## Appendix ${a} `, 'm')));
     expect(md).toContain('```');
     expect(md.length).toBeGreaterThan(150000);
   });

@@ -33,19 +33,23 @@
 
 能做什么
 • 一键导出：论文摘要页 Submission history 下方多出 Markdown、PDF、BibTeX 三个按钮。
-• 先用官方 HTML：优先转换 arXiv 官方 HTML 版，没有时用 ar5iv，都没有时保存 PDF。
-• 结构完整：LaTeX 公式保留为 $…$ / $$…$$，表格转 Markdown（有合并单元格时保留 HTML），正文引用链接到参考文献，脚注转成 [^n]。
+• 先用官方 HTML：优先转换 arXiv 官方 HTML 版，没有时用 ar5iv，都没有时可以下载或解析 PDF。
+• 结构完整：LaTeX 公式保留为 $…$ / $$…$$，表格转 Markdown（不含公式的合并单元格表格保留 HTML），正文引用转成脚注 [^n]，悬停就能看到参考文献。
 • 元数据：可选 YAML 头信息（标题、作者、arXiv ID、年份），方便笔记软件索引。
 • PDF 按标题命名：下载的是「Attention Is All You Need (2017).pdf」，不是「1706.03762.pdf」。
 • BibTeX 一键复制。
+• 直接存进笔记库：选一次笔记文件夹，之后点一下就写入 .md 和图片；也可以填 Obsidian 库名，一键新建笔记。
+• 批量导出：粘贴一组论文编号或链接，或加入已打开的论文标签页，后台逐篇转换，可暂停和重试。
+• 图片存到本地：和正文一起保存；直接下载时打成 ZIP。
 • PDF 解析（可选）：没有 HTML 版的论文，填入你自己的 PaddleOCR 或 MinerU Key 后解析 PDF，结果是含图片的 ZIP。
 • 多个入口：页面按钮、工具栏弹窗、右键菜单、快捷键 Alt+Shift+M，PDF 页还有悬浮按钮。
+• 首次安装有引导：打开示例页、导出、选好保存去处。
 • 中英文界面，跟随系统浅色 / 深色。
 
 怎么用
 1. 打开任意 arXiv 论文页，例如 arxiv.org/abs/1706.03762。
 2. 点页面上的「Markdown」按钮，或点工具栏图标后选「导出 Markdown」。
-3. 文件保存到浏览器的下载目录。
+3. 文件保存到你选的笔记文件夹；没选时在浏览器的下载目录。
 
 隐私
 • 没有自己的服务器，不收集数据，没有统计或埋点。
@@ -68,19 +72,23 @@ Save arXiv papers as clean Markdown in one click — ready for Obsidian, Zotero,
 
 What it does
 • One-click export: adds Markdown, PDF and BibTeX buttons under Submission history on every abstract page.
-• Official HTML first: converts arXiv's own HTML, falls back to ar5iv, and saves the PDF if neither exists.
-• Structure intact: LaTeX math as $…$ / $$…$$, tables as Markdown (HTML when cells are merged), in-text citations linked to the references, footnotes as [^n].
+• Official HTML first: converts arXiv's own HTML, falls back to ar5iv, and offers the PDF if neither exists.
+• Structure intact: LaTeX math as $…$ / $$…$$, tables as Markdown (HTML when cells are merged without math), in-text citations as [^n] footnotes that show the reference on hover.
 • Metadata: optional YAML front matter (title, authors, arXiv ID, year) for note-taking apps.
 • PDFs named by title: "Attention Is All You Need (2017).pdf" instead of "1706.03762.pdf".
 • Copy BibTeX in one click.
+• Save straight into your notes: pick a folder once, then one click writes the .md file and its images there. Or enter your Obsidian vault name and create the note in one click.
+• Batch export: paste a list of paper IDs or links, or add your open paper tabs. Papers are converted one by one in the background; pause and retry any time.
+• Save images locally: figures are kept with the note, or packed in a ZIP when you download.
 • PDF parsing (optional): for papers without an HTML version, parse the PDF with your own PaddleOCR or MinerU key; the result is a ZIP with images.
 • Several ways in: page buttons, toolbar popup, right-click menu, Alt+Shift+M, and a floating button on PDF pages.
+• A short first-use guide: open a sample page, export it, choose where notes go.
 • English and Chinese interface; follows your light or dark theme.
 
 How to use
 1. Open any arXiv paper, e.g. arxiv.org/abs/1706.03762.
 2. Click the Markdown button on the page, or click the toolbar icon and choose Export Markdown.
-3. The file lands in your downloads folder.
+3. The file is saved to the notes folder you picked, or to your downloads folder if you haven't.
 
 Privacy
 • No servers of our own, no data collection, no analytics.
@@ -98,14 +106,15 @@ Open source (MIT): github.com/Tendo33/arxiv-md
 
 ## 图片素材（中文，可直接上传）
 
-全部由真实扩展界面截取后合成，三款插件同一版式。生成方式：无界面 Chromium 加载 `dist/`，截取弹窗、设置页和页面内元素，导出的 Markdown 来自真实导出结果。
+全部由真实扩展界面截取后合成，三款插件同一版式。生成方式：在浏览器里加载发布版界面，填入演示数据后截取弹窗和设置页；导出的 Markdown 来自真实导出结果。
 
 | 文件 | 尺寸 | 内容 |
 | --- | --- | --- |
-| `docs/store/screenshot-1.png` | 1280×800 | 一键把 arXiv 论文存为 Markdown（论文页按钮 + 弹窗） |
+| `docs/store/screenshot-1.png` | 1280×800 | 一键把 arXiv 论文存进笔记库（论文页按钮 + 弹窗） |
 | `docs/store/screenshot-2.png` | 1280×800 | 公式、表格、参考文献原样保留（导出的 Markdown） |
 | `docs/store/screenshot-3.png` | 1280×800 | 没有 HTML 版？用 PDF 解析（设置页） |
 | `docs/store/screenshot-4.png` | 1280×800 | 浅色、深色都顺眼（深色模式） |
+| `docs/store/screenshot-5.png` | 1280×800 | 一组论文排队导出（批量导出页） |
 | `docs/store/promo-small-440x280.png` | 440×280 | 小型宣传图块（必填） |
 | `docs/store/promo-marquee-1400x560.png` | 1400×560 | 顶部宣传图块（可选） |
 | `docs/store/description.zh.txt` | — | 中文详细说明，粘贴到「说明」 |

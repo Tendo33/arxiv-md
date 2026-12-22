@@ -3,56 +3,66 @@
  * 在数学公式占位之后、Turndown 之前调用；产生的占位符在 finalizeReferences 中还原。
  */
 
-const BIB_ANCHOR = (id) => `ARXIVMDBIBANCHOR${id}END`;
+// 占位符：Turndown 会转义方括号，所以最后再换成 [^n] / [^note-n]
+const CITE_REF = (n) => `ARXIVMDCITE${n}END`;
+const BIB_DEF = (n) => `ARXIVMDBIBDEF${n}END`;
 const FOOTNOTE_REF = (n) => `ARXIVMDFNREF${n}END`;
-
-function safeId(id) {
-  return String(id || '').replace(/[^A-Za-z0-9._-]/g, '');
-}
 
 function collapse(text) {
   return String(text || '').replace(/\s+/g, ' ').trim();
 }
 
 /**
- * 参考文献列表改成带编号、带锚点的段落；正文引用链接到对应条目；
- * 文内交叉引用（Section/Figure/Equation）去掉没有目标的链接，只保留文字。
+ * 正文引用和参考文献改成脚注（[^13]），与期刊导出一致：Obsidian 里能悬停预览、点击跳转。
+ * 数字式引用 [35, 2] 整组换成脚注；作者年份式保留文字，在后面加脚注。
+ * 文内交叉引用（Section/Figure/Equation）没有目标可跳，只保留文字。
  */
 export function preprocessReferences(doc) {
+  const items = Array.from(doc.querySelectorAll('.ltx_biblist .ltx_bibitem'));
+  const numbers = new Map(items.map((item, i) => [item.getAttribute('id'), i + 1]).filter(([id]) => id));
+  let cited = false;
+
+  const cite = (a) => {
+    const n = numbers.get((a.getAttribute('href') || '').slice(1));
+    // 代码块和算法里不能放脚注，留原文
+    if (!n || a.closest('.ltx_listing, .ltx_verbatim, pre, figure.ltx_float_algorithm')) return '';
+    cited = true;
+    return CITE_REF(n);
+  };
+  doc.querySelectorAll('cite.ltx_cite').forEach((el) => {
+    const links = Array.from(el.querySelectorAll('a[href^="#bib."]'));
+    if (!links.length) return;
+    const numeric = links.every((a) => /^\W*\d+\W*$/.test(a.textContent));
+    const rest = links.reduce((text, a) => text.replace(a.textContent, ''), el.textContent);
+    if (!numeric || /[^\s[\](),;–-]/.test(rest)) return;
+    const refs = links.map(cite);
+    if (refs.every(Boolean)) el.replaceWith(doc.createTextNode(refs.join('')));
+  });
+  doc.querySelectorAll('a.ltx_ref, a[href^="#"]').forEach((a) => {
+    const href = a.getAttribute('href') || '';
+    if (!href.startsWith('#') && !a.classList.contains('ltx_ref')) return;
+    const text = a.textContent;
+    const ref = href.startsWith('#bib.') ? cite(a) : '';
+    // 「[35, Section 2]」这类带说明的数字引用：编号本身就是脚注号
+    a.replaceWith(doc.createTextNode(ref && /^\d+$/.test(text.trim()) ? ref : `${text}${ref}`));
+  });
+
   doc.querySelectorAll('.ltx_biblist').forEach((list) => {
     const container = doc.createElement('div');
-    list.querySelectorAll('li.ltx_bibitem, .ltx_bibitem').forEach((item) => {
-      const id = safeId(item.getAttribute('id'));
-      const tagEl = item.querySelector('.ltx_tag_bibitem, .ltx_tag');
-      const tag = tagEl ? collapse(tagEl.textContent) : '';
-      if (tagEl) tagEl.remove();
-      const blocks = Array.from(item.querySelectorAll('.ltx_bibblock'));
+    list.querySelectorAll('.ltx_bibitem').forEach((item) => {
+      item.querySelector('.ltx_tag_bibitem, .ltx_tag')?.remove();
       const p = doc.createElement('p');
-      const prefix = `${id ? BIB_ANCHOR(id) : ''}${tag ? `${tag} ` : ''}`;
-      p.appendChild(doc.createTextNode(prefix));
-      if (blocks.length) {
-        blocks.forEach((block, index) => {
-          if (index > 0) p.appendChild(doc.createTextNode(' '));
-          while (block.firstChild) p.appendChild(block.firstChild);
-        });
-      } else {
-        while (item.firstChild) p.appendChild(item.firstChild);
-      }
+      // 正文一处都没引用时脚注会被渲染器丢掉，退回普通编号
+      const n = numbers.get(item.getAttribute('id')) || items.indexOf(item) + 1;
+      p.appendChild(doc.createTextNode(cited ? `${BIB_DEF(n)} ` : `[${n}] `));
+      const blocks = Array.from(item.querySelectorAll('.ltx_bibblock'));
+      (blocks.length ? blocks : [item]).forEach((block, index) => {
+        if (index > 0) p.appendChild(doc.createTextNode(' '));
+        while (block.firstChild) p.appendChild(block.firstChild);
+      });
       container.appendChild(p);
     });
     list.replaceWith(container);
-  });
-
-  doc.querySelectorAll('a.ltx_ref, a[href^="#"]').forEach((a) => {
-    const href = a.getAttribute('href') || '';
-    if (/^#bib\.bib[\w.-]+$/.test(href)) {
-      a.setAttribute('href', `#${safeId(href.slice(1))}`);
-      a.setAttribute('data-arxivmd-cite', '1');
-      return;
-    }
-    if (href.startsWith('#') || a.classList.contains('ltx_ref')) {
-      a.replaceWith(doc.createTextNode(a.textContent));
-    }
   });
 }
 
@@ -176,20 +186,21 @@ export function fixEmptyMailto(doc) {
 
 /** 还原脚注引用并在文末追加脚注定义（在公式还原之前调用，定义里可能有公式占位） */
 export function appendFootnotes(markdown, definitions = []) {
-  let result = markdown.replace(/[ \t]*ARXIVMDFNREF(\d+)END/g, (_, n) => `[^${n}]`);
+  let result = markdown.replace(/[ \t]*ARXIVMDFNREF(\d+)END/g, (_, n) => `[^note-${n}]`);
   if (definitions.length) {
-    const defs = definitions.map((text, i) => `[^${i + 1}]: ${text}`).join('\n');
+    const defs = definitions.map((text, i) => `[^note-${i + 1}]: ${text}`).join('\n');
     result = `${result.replace(/\s+$/, '')}\n\n${defs}\n`;
   }
   return result;
 }
 
-/** 还原参考文献锚点并去掉引用两侧多余的转义（在 postProcessMarkdown 之后调用） */
+/** 还原引用脚注；参考文献条目之间不留空行（在 postProcessMarkdown 之后调用） */
 export function finalizeReferences(markdown) {
   return markdown
-    .replace(/ARXIVMDBIBANCHOR([A-Za-z0-9._-]+?)END/g, (_, id) => `<a id="${id}"></a>`)
-    .replace(/\\\[(?=\[)/g, '[')
-    .replace(/(\]\(#bib[\w.-]*\))\\\]/g, '$1]');
+    .replace(/[ \t]*((?:ARXIVMDCITE\d+END)+)/g, (_, refs) => refs.replace(/ARXIVMDCITE(\d+)END/g, '[^$1]'))
+    .replace(/\n{2,}(?=ARXIVMDBIBDEF(?!1END))/g, '\n')
+    .replace(/ARXIVMDBIBDEF(\d+)END/g, '[^$1]:')
+    .replace(/et al\.,,/g, 'et al.,'); // 个别 bst 样式让 LaTeXML 多输出一个逗号
 }
 
 /**

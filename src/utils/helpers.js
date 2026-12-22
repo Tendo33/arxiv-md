@@ -13,40 +13,9 @@ export function extractArxivId(text) {
   return bare ? bare[1] : null;
 }
 
-export function sanitizeFilename(filename) {
-  const withoutInvalidChars = Array.from(filename, (char) => char.charCodeAt(0) < 32 ? '' : char).join('');
-  return withoutInvalidChars
-    .replace(/[<>:"/\\|?*]/g, '') // 移除非法字符
-    .replace(/\s+/g, ' ') // 合并多个空格
-    .trim()
-    .substring(0, 200); // 限制长度
-}
-
+/** 没有设过模板时用默认的「标题 (年份)」 */
 export function generateFilename(metadata, extension = 'md', options = null) {
-  if (options && typeof options.filenameTemplate === 'string' && options.filenameTemplate.trim()) {
-    return renderFilename(options.filenameTemplate, metadata, extension);
-  }
-  const { title, year, arxivId } = metadata;
-  let filename = '';
-
-  // 添加标题
-  if (title && typeof title === 'string' && title.trim() !== '') {
-    filename += sanitizeFilename(title);
-  } else {
-    filename += `arxiv_${arxivId || 'unknown'}`;
-  }
-
-  // 添加年份（如果存在）
-  if (year) {
-    filename += ` (${year})`;
-  }
-
-  // 兜底：如果文件名为空
-  if (!filename || filename.trim() === '') {
-    filename = `arxiv_${arxivId || Date.now()}`;
-  }
-
-  return `${filename.trim()}.${extension}`;
+  return renderFilename(options?.filenameTemplate, metadata, extension);
 }
 
 export function sleep(ms) {

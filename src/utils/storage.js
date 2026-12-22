@@ -261,6 +261,12 @@ class StorageManager {
     }
   }
 
+  /** 设置页的选项：auto 跟随浏览器，或用户指定的 zh / en */
+  async getLanguageChoice() {
+    const v = await this.get(STORAGE_KEYS.LANGUAGE, null);
+    return v === 'zh' || v === 'en' ? v : 'auto';
+  }
+
   async setLanguage(lang) {
     await this.set(STORAGE_KEYS.LANGUAGE, lang);
   }
@@ -304,14 +310,6 @@ class StorageManager {
       this.get(STORAGE_KEYS.OBSIDIAN_FOLDER, ''),
     ]);
     return { vault: String(vault || ''), folder: String(folder || '') };
-  }
-
-  async setObsidianVault(name) {
-    await this.set(STORAGE_KEYS.OBSIDIAN_VAULT, String(name ?? '').trim());
-  }
-
-  async setObsidianFolder(folder) {
-    await this.set(STORAGE_KEYS.OBSIDIAN_FOLDER, String(folder ?? '').trim());
   }
 
   async getExportOptions() {

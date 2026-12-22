@@ -1,4 +1,5 @@
 // C-2 补测：forceMineru 路由不改变「无 Token」时的 ar5iv / PDF 原路径
+jest.mock('@background/deliver', () => ({ __esModule: true, deliverNote: jest.fn(async ({ filename }) => ({ target: 'download', path: filename, images: 0, imagesFailed: 0 })) }));
 jest.mock('@utils/storage', () => ({
   __esModule: true,
   default: {
@@ -12,32 +13,37 @@ jest.mock('@utils/helpers', () => ({
 }));
 import storage from '@utils/storage';
 import ar5iv from '@core/converter/ar5iv-converter';
+import { downloadFile } from '@utils/helpers';
 import converter from '@core/converter';
 
 const paper = (extra = {}) => ({ arxivId: '2401.00001', title: 'T', ...extra });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  converter._downloadViaContentScript = jest.fn(async () => {});
   converter._convertWithMinerU = jest.fn(async () => ({ success: true, tier: 'mineru' }));
-  converter._fallbackToPdf = jest.fn(async () => ({ success: true, tier: 'pdf' }));
 });
 
-describe.each([[false], [true]])('无 Token（forceMineru=%s）', (force) => {
+describe('无 Key 的标准导出', () => {
   beforeEach(() => { storage.getConversionMode.mockResolvedValue('fast'); storage.getMinerUToken.mockResolvedValue(null); });
   test('ar5iv 成功 → 仍走 Tier 1，不碰 MinerU', async () => {
     ar5iv.convert.mockResolvedValue({ markdown: '# x\n\nbody', title: 'T', metadata: { source: 'ar5iv' } });
-    const r = await converter.convert(paper(force ? { forceMineru: true } : {}));
+    const r = await converter.convert(paper());
     expect(r.success).toBe(true);
     expect(r.markdown).toBe('# x\n\nbody');
     expect(converter._convertWithMinerU).not.toHaveBeenCalled();
-    expect(converter._fallbackToPdf).not.toHaveBeenCalled();
+    expect(downloadFile).not.toHaveBeenCalled();
   });
-  test('ar5iv 失败（非断网）→ 仍降级 PDF', async () => {
-    ar5iv.convert.mockRejectedValue(new Error('404'));
-    const r = await converter.convert(paper(force ? { forceMineru: true } : {}));
-    expect(r.tier).toBe('pdf');
+  test.each(['NO_HTML', 'EMPTY_HTML', 'SOURCE_BUSY'])('转换失败 %s → 原样返回原因，不下载 PDF、不提交解析', async (code) => {
+    ar5iv.convert.mockRejectedValue(Object.assign(new Error('x'), { code }));
+    const r = await converter.convert(paper());
+    expect(r).toMatchObject({ success: false, errorCode: code });
+    expect(downloadFile).not.toHaveBeenCalled();
     expect(converter._convertWithMinerU).not.toHaveBeenCalled();
+  });
+  test('点了 PDF 解析但没有 Key → NEED_KEY，不悄悄改走 HTML', async () => {
+    const r = await converter.convert(paper({ forceMineru: true }));
+    expect(r).toMatchObject({ success: false, errorCode: 'NEED_KEY', provider: 'mineru' });
+    expect(ar5iv.convert).not.toHaveBeenCalled();
   });
 });
 

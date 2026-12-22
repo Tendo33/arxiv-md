@@ -26,7 +26,7 @@ test('无法连接页面：有刷新按钮并调用 tabs.reload', () => {
   expect(read('src/ui/popup/popup.html')).toMatch(/id="refreshBtn"[^>]*data-i18n="popup_btn_refresh"/);
   const js = read('src/ui/popup/popup.js');
   expect(js).toContain('chrome.tabs.reload(tabId)');
-  expect(js).toContain('showRefresh(!!res?.unreachable)');
+  expect(js).toMatch(/res\?\.unreachable\) \{[\s\S]{0,60}showRefresh\(true\)/);
 });
 
 test('行内时间短格式', () => {
@@ -46,7 +46,7 @@ test('PDF 悬浮按钮：不跟随深色、2px 白环、蓝色焦点环、统一
 });
 
 test('英文句首大写', () => {
-  for (const k of ['mode_title', 'advanced_title', 'btn_reset', 'popup_btn_settings', 'popup_btn_clear_completed']) {
+  for (const k of ['mode_title', 'nav_page', 'popup_btn_settings', 'popup_btn_clear_completed']) {
     const words = translations.en[k].split(' ').slice(1);
     expect(words.filter((w) => /^[A-Z][a-z]/.test(w) && !['MinerU', 'Markdown', 'PDF', 'HTML'].includes(w))).toEqual([]);
   }

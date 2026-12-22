@@ -22,22 +22,30 @@
         </header>
 
         <nav class="sidebar-nav" role="tablist" aria-label="Settings sections">
-          <button class="nav-item is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-general" tabindex="0" data-tab="general" id="tab-general">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/></svg>
-            <span data-i18n="nav_general">General &amp; Behavior</span>
-          </button>
-          <button class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-export" tabindex="-1" data-tab="export" id="tab-export">
+          <button class="nav-item is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-save" tabindex="0" data-tab="save" id="tab-save">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
-            <span data-i18n="nav_export">PDF &amp; Formatting</span>
+            <span data-i18n="nav_save">Saving</span>
           </button>
-          <button class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-mcp" tabindex="-1" data-tab="mcp" id="tab-mcp">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m6.8 14-3.5 2"/><path d="m20.7 16-3.5-2"/><path d="M6.8 10 3.3 8"/><path d="m20.7 8-3.5 2"/><circle cx="12" cy="12" r="4"/><path d="M12 18v4"/></svg>
-            <span data-i18n="nav_mcp">Agent / MCP</span>
+          <button class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-format" tabindex="-1" data-tab="format" id="tab-format">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h13"/></svg>
+            <span data-i18n="nav_format">Format</span>
+          </button>
+          <button class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-page" tabindex="-1" data-tab="page" id="tab-page">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/></svg>
+            <span data-i18n="nav_page">Page &amp; appearance</span>
+          </button>
+          <button class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-pdf" tabindex="-1" data-tab="pdf" id="tab-pdf">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+            <span data-i18n="nav_pdf">PDF &amp; keys</span>
+          </button>
+          <button class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-advanced" tabindex="-1" data-tab="advanced" id="tab-advanced">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M19 7h1"/><path d="M4 17h1"/><path d="M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
+            <span data-i18n="nav_advanced">Advanced</span>
             <span id="sidebarMcpDot" class="nav-dot" aria-hidden="true"></span>
           </button>
           <button class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-about" tabindex="-1" data-tab="about" id="tab-about">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-            <span data-i18n="nav_about">About &amp; Series</span>
+            <span data-i18n="nav_about">About</span>
           </button>
         </nav>
 
@@ -48,19 +56,139 @@
       </aside>
 
       <main class="opt-main main-content">
-        <!-- Welcome Message (shown on first install) -->
-        <div class="welcome" id="welcomeBanner" hidden>
-          <h2 data-i18n="welcome_title">Welcome to arXiv to Markdown</h2>
-          <p data-i18n="welcome_desc">
-            Open any arXiv paper and click Markdown under Submission history. Everything below is optional.
-          </p>
+        <div class="panel is-active" role="tabpanel" id="panel-save" aria-labelledby="tab-save" data-panel="save">
+          <div class="panel-hd">
+            <h2 data-i18n="nav_save">Saving</h2>
+            <p class="panel-sub" data-i18n="sec_save_sub">Choose where notes go once; after that one click saves the note with its images.</p>
+          </div>
+
+          <section class="settings-section grp-flush" id="savePanel"></section>
+
+          <section class="settings-section grp-flush">
+            <div class="option-item option-item--stack">
+              <div class="option-row-top">
+                <div class="option-content">
+                  <label class="option-label" id="labelFilenameTemplate" for="filenameTemplate" data-i18n="export_tpl_label">Filename template</label>
+                  <div class="option-desc" id="descFilenameTemplate" data-i18n="export_tpl_desc">Leave blank for default Title (Year).md, or use {title}, {id}, {author}, {date}.</div>
+                </div>
+                <div class="field-col">
+                  <input type="text" id="filenameTemplate" name="filenameTemplate" value="{title} ({year})" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelFilenameTemplate" aria-describedby="descFilenameTemplate noteFilenameTemplate" />
+                  <div class="field-note" id="noteFilenameTemplate" role="status" aria-live="polite"></div>
+                </div>
+              </div>
+              <div class="preset-row">
+                <button type="button" class="preset-chip" data-tpl="{title} ({year})">{title} ({year})</button>
+                <button type="button" class="preset-chip" data-tpl="{title}">{title}</button>
+                <button type="button" class="preset-chip" data-tpl="{citekey}-{title}">{citekey}-{title}</button>
+                <button type="button" class="preset-chip" data-tpl="{id}-{title}">{id}-{title}</button>
+                <button type="button" class="preset-chip" data-tpl="{date}-{title}">{date}-{title}</button>
+                <button type="button" class="preset-chip" data-tpl="{author}-{id}-{title}">{author}-{id}-{title}</button>
+              </div>
+              <div class="live-preview">
+                <span class="preview-tag" data-i18n="export_preview_label">Preview</span>
+                <code id="filenamePreview">Attention Is All You Need (2017).md</code>
+              </div>
+            </div>
+          </section>
         </div>
 
-        <!-- Panel 1: General & Language -->
-        <div class="panel is-active" role="tabpanel" id="panel-general" aria-labelledby="tab-general" data-panel="general">
+        <div class="panel" role="tabpanel" id="panel-format" aria-labelledby="tab-format" data-panel="format">
           <div class="panel-hd">
-            <h2 data-i18n="sec_general_title">General &amp; Behavior</h2>
-            <p class="panel-sub" data-i18n="sec_general_sub">Export mode, interface language, page controls, and notifications.</p>
+            <h2 data-i18n="nav_format">Format</h2>
+            <p class="panel-sub" data-i18n="sec_format_sub">What goes into a note.</p>
+          </div>
+
+          <section class="settings-section grp-flush">
+            <div class="option-item">
+              <div class="option-content"><label class="option-label" for="includeMetadata" data-i18n="advanced_metadata">Include metadata in Markdown (title, authors, ID, etc.)</label></div>
+              <span class="switch"><input type="checkbox" role="switch" id="includeMetadata" checked /><span class="slider" aria-hidden="true"></span></span>
+            </div>
+
+            <div class="option-item option-item--stack">
+              <div class="option-row-top">
+                <div class="option-content">
+                  <div class="option-label" id="labelFrontMatterStyle" data-i18n="export_fm_label">Front Matter style</div>
+                  <div class="option-desc" id="descFrontMatterStyle" data-i18n="export_fm_desc">Standard keeps compact arXiv metadata; Obsidian adds tags, aliases, saved_at, and source: "arxiv".</div>
+                </div>
+                <div class="segmented" role="radiogroup" aria-labelledby="labelFrontMatterStyle">
+                  <label><input type="radio" name="frontMatterStyle" value="standard" checked /><span data-i18n="export_fm_standard">Standard</span></label>
+                  <label><input type="radio" name="frontMatterStyle" value="obsidian" /><span data-i18n="export_fm_obsidian">Obsidian</span></label>
+                </div>
+              </div>
+
+              <div class="option-row-top option-sub-row">
+                <div class="option-content">
+                  <label class="option-label" id="labelCustomTags" for="customTags" data-i18n="export_tags_label">Custom tags</label>
+                  <div class="option-desc" id="descCustomTags" data-i18n="export_tags_desc">Optional comma-separated tags (e.g. ML, reading) written into YAML tags.</div>
+                </div>
+                <input type="text" id="customTags" name="customTags" data-i18n-placeholder="export_tags_placeholder" placeholder="ml, reading" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelCustomTags" aria-describedby="descCustomTags" />
+              </div>
+
+              <pre class="code-preview"><code id="frontmatterPreview"></code></pre>
+            </div>
+
+            <div class="option-item">
+              <div class="option-content">
+                <label class="option-label" id="labelAppendBibtex" for="appendBibtex" data-i18n="export_bibtex_label">Append BibTeX citation</label>
+                <div class="option-desc" id="descAppendBibtex" data-i18n="export_bibtex_desc">Add a ## BibTeX fenced code block at the end of exported Markdown.</div>
+              </div>
+              <span class="switch">
+                <input type="checkbox" role="switch" id="appendBibtex" aria-labelledby="labelAppendBibtex" aria-describedby="descAppendBibtex" />
+                <span class="slider" aria-hidden="true"></span>
+              </span>
+            </div>
+          </section>
+        </div>
+
+        <div class="panel" role="tabpanel" id="panel-page" aria-labelledby="tab-page" data-panel="page">
+          <div class="panel-hd">
+            <h2 data-i18n="nav_page">Page &amp; appearance</h2>
+            <p class="panel-sub" data-i18n="sec_page_sub">Interface language, appearance and the buttons on arXiv pages.</p>
+          </div>
+
+          <section class="settings-section grp-flush">
+            <div class="option-item">
+              <div class="option-content">
+                <div class="option-label" id="uiLanguageLabel" data-i18n="lang_label">Interface language</div>
+                <div class="option-desc" id="uiLanguageDesc" data-i18n="lang_desc">Follows the browser by default.</div>
+              </div>
+              <fieldset class="segmented" id="uiLanguage" aria-labelledby="uiLanguageLabel" aria-describedby="uiLanguageDesc">
+                <label><input type="radio" name="uiLanguage" value="auto" checked /><span data-i18n="lang_auto">Browser</span></label>
+                <label><input type="radio" name="uiLanguage" value="zh" /><span>中文</span></label>
+                <label><input type="radio" name="uiLanguage" value="en" /><span>English</span></label>
+              </fieldset>
+            </div>
+
+            <div class="option-item">
+              <div class="option-content"><span class="option-label" id="themePrefLabel" data-i18n="theme_label">Appearance</span></div>
+              <fieldset class="segmented" id="themePreference" aria-labelledby="themePrefLabel">
+                <label><input type="radio" name="themePreference" value="auto" checked /><span data-i18n="theme_auto">System</span></label>
+                <label><input type="radio" name="themePreference" value="light" /><span data-i18n="theme_light">Light</span></label>
+                <label><input type="radio" name="themePreference" value="dark" /><span data-i18n="theme_dark">Dark</span></label>
+              </fieldset>
+            </div>
+
+            <div class="option-item">
+              <div class="option-content"><label class="option-label" for="autoConvert" data-i18n="advanced_auto">Ask whether to export when a paper opens</label></div>
+              <span class="switch"><input type="checkbox" role="switch" id="autoConvert" /><span class="slider" aria-hidden="true"></span></span>
+            </div>
+
+            <div class="option-item">
+              <div class="option-content"><label class="option-label" for="showPdfFab" data-i18n="advanced_pdf_fab">Show a floating export button on PDF pages</label></div>
+              <span class="switch"><input type="checkbox" role="switch" id="showPdfFab" checked /><span class="slider" aria-hidden="true"></span></span>
+            </div>
+
+            <div class="option-item">
+              <div class="option-content"><label class="option-label" for="showNotifications" data-i18n="advanced_notifications">Show desktop notifications</label></div>
+              <span class="switch"><input type="checkbox" role="switch" id="showNotifications" checked /><span class="slider" aria-hidden="true"></span></span>
+            </div>
+          </section>
+        </div>
+
+        <div class="panel" role="tabpanel" id="panel-pdf" aria-labelledby="tab-pdf" data-panel="pdf">
+          <div class="panel-hd">
+            <h2 data-i18n="nav_pdf">PDF &amp; keys</h2>
+            <p class="panel-sub" data-i18n="sec_pdf_sub">For papers without an HTML version.</p>
           </div>
 
           <section class="settings-section">
@@ -92,53 +220,6 @@
             </div>
           </section>
 
-          <section class="settings-section" aria-labelledby="advancedTitle">
-            <h2 id="advancedTitle" data-i18n="advanced_title">Options</h2>
-            <div class="it">
-              <div class="tx"><span class="lbl" id="uiLanguageLabel" data-i18n="lang_label">Language</span></div>
-              <fieldset class="segmented" id="uiLanguage" aria-labelledby="uiLanguageLabel">
-                <label><input type="radio" name="uiLanguage" value="zh" /><span>中文</span></label>
-                <label><input type="radio" name="uiLanguage" value="en" /><span>English</span></label>
-              </fieldset>
-            </div>
-            <div class="it">
-              <div class="tx"><span class="lbl" id="themePrefLabel" data-i18n="theme_label">Appearance</span></div>
-              <fieldset class="segmented" id="themePreference" aria-labelledby="themePrefLabel">
-                <label><input type="radio" name="themePreference" value="auto" checked /><span data-i18n="theme_auto">System</span></label>
-                <label><input type="radio" name="themePreference" value="light" /><span data-i18n="theme_light">Light</span></label>
-                <label><input type="radio" name="themePreference" value="dark" /><span data-i18n="theme_dark">Dark</span></label>
-              </fieldset>
-            </div>
-            <div class="it">
-              <div class="tx"><label class="lbl" for="autoConvert" data-i18n="advanced_auto">Ask whether to export when a paper opens</label></div>
-              <span class="switch"><input type="checkbox" role="switch" id="autoConvert" /><span class="slider" aria-hidden="true"></span></span>
-            </div>
-            <div class="it">
-              <div class="tx"><label class="lbl" for="includeMetadata" data-i18n="advanced_metadata">Include metadata in Markdown (title, authors, ID, etc.)</label></div>
-              <span class="switch"><input type="checkbox" role="switch" id="includeMetadata" checked /><span class="slider" aria-hidden="true"></span></span>
-            </div>
-            <div class="it">
-              <div class="tx"><label class="lbl" for="showNotifications" data-i18n="advanced_notifications">Show desktop notifications</label></div>
-              <span class="switch"><input type="checkbox" role="switch" id="showNotifications" checked /><span class="slider" aria-hidden="true"></span></span>
-            </div>
-            <div class="it">
-              <div class="tx"><label class="lbl" for="showPdfFab" data-i18n="advanced_pdf_fab">Show a floating export button on PDF pages</label></div>
-              <span class="switch"><input type="checkbox" role="switch" id="showPdfFab" checked /><span class="slider" aria-hidden="true"></span></span>
-            </div>
-          </section>
-
-          <div class="actions-bar">
-            <button class="btn btn-secondary" type="button" id="resetBtn" data-i18n="btn_reset">Restore defaults</button>
-          </div>
-        </div>
-
-        <!-- Panel 2: PDF & Export Formatting -->
-        <div class="panel" role="tabpanel" id="panel-export" aria-labelledby="tab-export" data-panel="export">
-          <div class="panel-hd">
-            <h2 data-i18n="sec_export_title">PDF &amp; Export Formatting</h2>
-            <p class="panel-sub" data-i18n="sec_export_sub">Configure PDF parsing providers, filename templates, and YAML Front Matter.</p>
-          </div>
-
           <section class="settings-section" id="pdfProviderSection" aria-labelledby="pdfProviderTitle">
             <h2 id="pdfProviderTitle" data-i18n="pdf_title">PDF parsing</h2>
             <p class="section-description" data-i18n="pdf_desc">
@@ -169,13 +250,6 @@
                 <a id="privacyLinkPaddleocr" class="key-link" href="https://www.baidu.com/duty/yinsiquan.html" target="_blank" rel="noopener noreferrer"><span data-i18n="pdf_privacy_link_paddleocr">Baidu privacy policy (in Chinese)</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg><span class="sr-only" data-i18n="link_new_tab">(opens in a new tab)</span></a>
                 <a id="privacyLinkMineru" class="key-link" href="https://sso.openxlab.org.cn/protocol/privacy" target="_blank" rel="noopener noreferrer"><span data-i18n="pdf_privacy_link_mineru">MinerU privacy policy (OpenXLab, in Chinese)</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg><span class="sr-only" data-i18n="link_new_tab">(opens in a new tab)</span></a>
               </p>
-              <details class="troubleshoot" id="reinitDetails" hidden>
-                <summary data-i18n="pdf_troubleshoot">Troubleshooting</summary>
-                <p class="form-hint" data-i18n="pdf_reinit_hint">Use this if PDF parsing says the network rule isn’t ready. It reloads the extension; your tasks are kept and can be retried from the popup.</p>
-                <div class="reinit-row" id="reinitRow" hidden>
-                  <button type="button" id="reinitBtn" class="btn btn-ghost" data-i18n="pdf_reinit_btn" hidden>Reinitialize network rule</button>
-                </div>
-              </details>
             </div>
 
             <div class="form-group">
@@ -214,105 +288,31 @@
               <div class="form-hint key-here" id="keyHereHint" role="status" hidden></div>
             </div>
           </section>
-
-          <section class="settings-section grp-flush" aria-labelledby="exportFmtTitle">
-            <div class="grp-title" id="exportFmtTitle" data-i18n="export_fmt_title">Output Formatting</div>
-
-            <div class="option-item option-item--stack">
-              <div class="option-row-top">
-                <div class="option-content">
-                  <label class="option-label" id="labelFilenameTemplate" for="filenameTemplate" data-i18n="export_tpl_label">Filename template</label>
-                  <div class="option-desc" id="descFilenameTemplate" data-i18n="export_tpl_desc">Leave blank for default Title (Year).md, or use {title}, {id}, {author}, {date}.</div>
-                </div>
-                <div class="field-col">
-                  <input type="text" id="filenameTemplate" name="filenameTemplate" placeholder="{title}" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelFilenameTemplate" aria-describedby="descFilenameTemplate noteFilenameTemplate" />
-                  <div class="field-note" id="noteFilenameTemplate" role="status" aria-live="polite"></div>
-                </div>
-              </div>
-              <div class="preset-row">
-                <button type="button" class="preset-chip" data-tpl="">Default</button>
-                <button type="button" class="preset-chip" data-tpl="{title}">{title}</button>
-                <button type="button" class="preset-chip" data-tpl="{citekey}-{title}">{citekey}-{title}</button>
-                <button type="button" class="preset-chip" data-tpl="{id}-{title}">{id}-{title}</button>
-                <button type="button" class="preset-chip" data-tpl="{date}-{title}">{date}-{title}</button>
-                <button type="button" class="preset-chip" data-tpl="{author}-{id}-{title}">{author}-{id}-{title}</button>
-              </div>
-              <div class="live-preview">
-                <span class="preview-tag" data-i18n="export_preview_label">Preview</span>
-                <code id="filenamePreview">Attention Is All You Need (2017).md</code>
-              </div>
-            </div>
-
-            <div class="option-item option-item--stack">
-              <div class="option-row-top">
-                <div class="option-content">
-                  <div class="option-label" id="labelFrontMatterStyle" data-i18n="export_fm_label">Front Matter style</div>
-                  <div class="option-desc" id="descFrontMatterStyle" data-i18n="export_fm_desc">Standard keeps compact arXiv metadata; Obsidian adds tags, aliases, saved_at, and source: "arxiv".</div>
-                </div>
-                <div class="segmented" role="radiogroup" aria-labelledby="labelFrontMatterStyle">
-                  <label><input type="radio" name="frontMatterStyle" value="standard" checked /><span data-i18n="export_fm_standard">Standard</span></label>
-                  <label><input type="radio" name="frontMatterStyle" value="obsidian" /><span data-i18n="export_fm_obsidian">Obsidian</span></label>
-                </div>
-              </div>
-
-              <div class="option-row-top option-sub-row">
-                <div class="option-content">
-                  <label class="option-label" id="labelCustomTags" for="customTags" data-i18n="export_tags_label">Custom tags</label>
-                  <div class="option-desc" id="descCustomTags" data-i18n="export_tags_desc">Optional comma-separated tags (e.g. ML, reading) written into YAML tags.</div>
-                </div>
-                <input type="text" id="customTags" name="customTags" data-i18n-placeholder="export_tags_placeholder" placeholder="ml, reading" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelCustomTags" aria-describedby="descCustomTags" />
-              </div>
-
-              <pre class="code-preview"><code id="frontmatterPreview"></code></pre>
-            </div>
-
-            <div class="option-item option-item--stack">
-              <div class="option-row-top">
-                <div class="option-content">
-                  <label class="option-label" id="labelObsidianVault" for="obsidianVault" data-i18n="export_obsidian_vault_label">Obsidian vault name</label>
-                  <div class="option-desc" id="descObsidianVault" data-i18n="export_obsidian_vault_desc">Fill this in to get a Save to Obsidian button in the popup. It copies the Markdown and hands it to Obsidian, so no local MCP server is needed. The name must match the vault name shown in Obsidian.</div>
-                </div>
-                <input type="text" id="obsidianVault" name="obsidianVault" data-i18n-placeholder="export_obsidian_vault_placeholder" placeholder="My Vault" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelObsidianVault" aria-describedby="descObsidianVault" />
-              </div>
-              <div class="option-row-top option-sub-row">
-                <div class="option-content">
-                  <label class="option-label" id="labelObsidianFolder" for="obsidianFolder" data-i18n="export_obsidian_folder_label">Folder in vault</label>
-                  <div class="option-desc" id="descObsidianFolder" data-i18n="export_obsidian_folder_desc">Optional, relative to the vault root (e.g. Papers/arXiv).</div>
-                </div>
-                <input type="text" id="obsidianFolder" name="obsidianFolder" placeholder="Papers/arXiv" autocomplete="off" spellcheck="false" class="field text-input text-input--wide" aria-labelledby="labelObsidianFolder" aria-describedby="descObsidianFolder" />
-              </div>
-            </div>
-
-            <div class="option-item">
-              <div class="option-content">
-                <label class="option-label" id="labelAppendBibtex" for="appendBibtex" data-i18n="export_bibtex_label">Append BibTeX citation</label>
-                <div class="option-desc" id="descAppendBibtex" data-i18n="export_bibtex_desc">Add a ## BibTeX fenced code block at the end of exported Markdown.</div>
-              </div>
-              <span class="switch">
-                <input type="checkbox" role="switch" id="appendBibtex" aria-labelledby="labelAppendBibtex" aria-describedby="descAppendBibtex" />
-                <span class="slider" aria-hidden="true"></span>
-              </span>
-            </div>
-          </section>
         </div>
 
-        <!-- Panel 3: Agent / MCP Bridge -->
-        <div class="panel" role="tabpanel" id="panel-mcp" aria-labelledby="tab-mcp" data-panel="mcp">
+        <div class="panel" role="tabpanel" id="panel-advanced" aria-labelledby="tab-advanced" data-panel="advanced">
           <div class="panel-hd">
-            <h2 data-i18n="sec_mcp_title">Agent / MCP Bridge</h2>
-            <p class="panel-sub" data-i18n="sec_mcp_sub">Let Claude Code, Cursor, or Claude Desktop read or save arXiv papers through your local extension.</p>
+            <h2 data-i18n="nav_advanced">Advanced</h2>
+            <p class="panel-sub" data-i18n="sec_advanced_sub">Local AI tools, troubleshooting and restoring defaults.</p>
+          </div>
+
+          <div class="sub-hd">
+            <h3 data-i18n="sec_mcp_title">Connect local AI tools (MCP)</h3>
+            <p class="panel-sub" data-i18n="sec_mcp_sub">Lets tools such as Claude Code read arXiv papers.</p>
           </div>
 
           <div class="mcp-status-banner" id="mcpStatusBanner" data-state="disabled">
             <div class="mcp-status-left">
               <span class="mcp-status-dot" aria-hidden="true"></span>
               <div>
-                <b id="mcpStatusTitle" data-i18n="mcp_status_disabled">Local bridge disabled</b>
-                <span id="mcpStatusDesc" data-i18n="mcp_status_disabled_desc">Loopback 127.0.0.1 only · zero additional browser permissions</span>
+                <b id="mcpStatusTitle"></b>
+                <span id="mcpStatusDesc"></span>
               </div>
             </div>
             <button id="mcpReconnectBtn" class="btn btn-secondary btn-xs" type="button" data-i18n="mcp_reconnect_btn">Reconnect</button>
           </div>
+
+          <div class="mcp-pair hidden" id="mcpPairing" role="status" aria-live="polite"></div>
 
           <section class="settings-section grp-flush">
             <div class="option-item">
@@ -364,7 +364,7 @@
             </div>
           </section>
 
-          <section class="settings-section code-card">
+          <section class="settings-section code-card" id="mcpConfigCard">
             <div class="code-card-hd">
               <div>
                 <b data-i18n="mcp_config_title">MCP Client Config (Claude Code / Cursor / Claude Desktop)</b>
@@ -374,18 +374,36 @@
             </div>
             <pre class="code-preview"><code id="mcpConfigJson"></code></pre>
           </section>
+
+          <details class="settings-section troubleshoot" id="reinitDetails" hidden>
+            <summary data-i18n="pdf_troubleshoot">Troubleshooting</summary>
+            <p class="form-hint" data-i18n="pdf_reinit_hint">Use this if PDF parsing says the network rule isn’t ready. It reloads the extension; your tasks are kept and can be retried from the popup.</p>
+            <div class="reinit-row" id="reinitRow" hidden>
+              <button type="button" id="reinitBtn" class="btn btn-ghost" data-i18n="pdf_reinit_btn" hidden>Reinitialize network rule</button>
+            </div>
+          </details>
+
+          <section class="settings-section grp-flush" id="resetCard"></section>
         </div>
 
-        <!-- Panel 4: About & Series -->
         <div class="panel" role="tabpanel" id="panel-about" aria-labelledby="tab-about" data-panel="about">
           <div class="panel-hd">
-            <h2 data-i18n="sec_about_title">About &amp; Series</h2>
+            <h2 data-i18n="nav_about">About</h2>
             <p class="panel-sub" data-i18n="sec_about_sub">Usage statistics, privacy commitment, and sibling "to Markdown" extensions.</p>
           </div>
 
+          <section class="settings-section grp-flush">
+            <div class="option-item">
+              <div class="option-content">
+                <div class="option-label" data-i18n="guide_label">Getting started</div>
+                <div class="option-desc" data-i18n="guide_desc">See again how to open an example, export it and choose where notes go.</div>
+              </div>
+              <button id="openGuide" class="btn btn-secondary btn-xs" type="button" data-i18n="guide_open">Open guide</button>
+            </div>
+          </section>
+
           <section class="settings-section" id="aboutSection" aria-labelledby="aboutTitle">
-            <h2 id="aboutTitle" data-i18n="about_title">About</h2>
-            <h3 data-i18n="stats_title">Usage</h3>
+            <h2 id="aboutTitle" data-i18n="stats_title">Usage</h2>
 
             <div class="stats-grid">
               <div class="stat-item">
@@ -427,7 +445,7 @@
       </main>
     </div>
 
-    <!-- 确认对话框（恢复默认 / 重置统计） -->
+    <!-- 确认对话框（重置统计） -->
     <div class="confirm-overlay" id="confirmOverlay" hidden inert>
       <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmMessage" tabindex="-1">
         <h2 class="confirm-title" id="confirmTitle" hidden></h2>

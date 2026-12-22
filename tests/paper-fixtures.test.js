@@ -97,10 +97,12 @@ describe('arXiv HTML 夹具转换', () => {
       expect(markdown).not.toMatch(/\]\(mailto:\)/);
     });
 
-    test('正文引用可跳转到参考文献', () => {
-      const ids = [...markdown.matchAll(/\]\(#(bib\.[\w.-]+)\)/g)].map((m) => m[1]);
-      expect(ids.length).toBeGreaterThan(0);
-      ids.forEach((id) => expect(markdown).toContain(`<a id="${id}"></a>`));
+    test('正文引用是脚注，每个引用都有定义', () => {
+      const defined = new Set([...markdown.matchAll(/^\[\^([\w-]+)\]: \S/gm)].map((m) => m[1]));
+      const cited = [...markdown.matchAll(/\[\^([\w-]+)\](?!:)/g)].map((m) => m[1]);
+      expect(cited.length).toBeGreaterThan(0);
+      expect(cited.filter((id) => !defined.has(id))).toEqual([]);
+      expect(markdown).not.toMatch(/\]\(#bib/);
     });
 
     test('<object> SVG 图被保留为图片链接', () => {

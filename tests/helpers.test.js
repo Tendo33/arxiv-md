@@ -1,4 +1,4 @@
-import { extractArxivId, generateFilename, sanitizeFilename } from '../src/utils/helpers';
+import { extractArxivId, generateFilename } from '../src/utils/helpers';
 
 describe('extractArxivId', () => {
   test('reads a bare modern id and strips nothing when there is no version', () => {
@@ -23,7 +23,7 @@ describe('extractArxivId', () => {
 
 describe('filenames', () => {
   test('drops control characters and reserved path characters', () => {
-    expect(sanitizeFilename('a\u0001b<c>:d')).toBe('abcd');
+    expect(generateFilename({ title: 'a\u0001b<c>:d' })).toBe('a b c d.md');
   });
 
   test('uses the title and year, and falls back to the arXiv id', () => {

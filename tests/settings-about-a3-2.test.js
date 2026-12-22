@@ -18,8 +18,8 @@ describe('A3-2 设置页「关于」', () => {
     expect(js).toMatch(/versionDisplay'\)\.textContent = `v\$\{manifest\.version\}`/);
   });
   test('文案：中英齐全；英文统计区句首大写一致（设计复验建议 2）', () => {
-    expect(translations.zh.about_title).toBe('关于');
-    expect(translations.en.about_title).toBe('About');
+    expect(translations.zh.nav_about).toBe('关于');
+    expect(translations.en.nav_about).toBe('About');
     for (const k of ['stats_title', 'stats_total', 'stats_ar5iv', 'stats_mineru', 'stats_pdf', 'stats_reset']) {
       const words = translations.en[k].split(' ').slice(1).filter((w) => !/^(MinerU|PDF|HTML|ar5iv)$/.test(w));
       for (const w of words) expect(w[0]).toBe(w[0].toLowerCase());

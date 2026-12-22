@@ -176,18 +176,6 @@ body.opt-body {
   gap: 16px;
 }
 
-.welcome {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 18px;
-  border-radius: var(--r-xl);
-  border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--border));
-  background: color-mix(in srgb, var(--brand) 5%, var(--surface));
-}
-.welcome[hidden] { display: none; }
-.welcome h2 { margin: 0; font: 600 var(--fs-md)/1.4 var(--font-sans); color: var(--text); }
-.welcome p { margin: 0; font-size: var(--fs-xs); color: var(--text-2); }
 
 .panel {
   display: none;
@@ -226,7 +214,7 @@ body.opt-body {
   padding: 0;
   overflow: hidden;
 }
-.settings-section > h2 {
+.settings-section > h2:not(.grp-title) {
   margin: 0 0 4px;
   font-size: 15px;
   font-weight: 600;
@@ -240,6 +228,7 @@ body.opt-body {
   margin: 16px 0 10px;
   color: var(--text-secondary);
 }
+#aboutTitle { margin-bottom: 12px; }
 .section-description {
   color: var(--text-secondary);
   margin: 0 0 18px;
@@ -247,11 +236,11 @@ body.opt-body {
   max-width: 60ch;
 }
 .grp-title {
+  margin: 0;
   padding: 14px 18px 10px;
   font: 600 var(--fs-xs)/1 var(--font-sans);
   letter-spacing: 0.02em;
   color: var(--text-2);
-  border-bottom: 1px solid var(--border);
 }
 
 /* Mode & Provider radio cards */
@@ -331,21 +320,6 @@ body.opt-body {
 .mode-description { font-size: 12.5px; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.5; }
 .mode-badge { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 6px; line-height: 18px; background: var(--fill); color: var(--text-secondary); font-weight: 500; }
 .mode-badge-recommended { background: var(--success-bg); color: var(--success); }
-
-/* Switch list rows (.it) */
-.settings-section .it {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border);
-}
-.settings-section .it:last-child { padding-bottom: 0; }
-.settings-section > h2 + .it { border-top: 0; padding-top: 10px; }
-.settings-section .it .tx { flex: 1; min-width: 0; }
-.settings-section .it .lbl { font: 500 var(--fs-md)/1.4 var(--font-sans); color: var(--text); cursor: pointer; }
-.settings-section .it .segmented { flex: none; }
 
 /* Flush option items (Formatting & MCP cards) */
 .option-item {
@@ -554,7 +528,6 @@ body.opt-body {
 .form-hint a.key-link svg { width: 14px; height: 14px; flex: none; }
 .privacy-links { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; margin-top: 8px; }
 
-.troubleshoot { margin-top: 8px; }
 .troubleshoot[hidden] { display: none; }
 .troubleshoot > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 4px; margin-left: -4px; border-radius: 4px; color: var(--text-secondary); font-size: 13px; font-weight: 500; cursor: pointer; list-style: none; }
 .troubleshoot > summary::-webkit-details-marker { display: none; }
@@ -592,8 +565,6 @@ a:focus-visible {
 }
 
 /* Actions Bar (R03: static in flow) */
-.actions-bar { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; display: flex; position: static; margin-top: 8px; padding: 4px 0; background: transparent; border-top: 0; box-shadow: none; }
-.actions-bar .btn { width: auto; }
 
 /* MCP Status Hero Banner */
 .mcp-status-banner {
@@ -683,6 +654,7 @@ a:focus-visible {
 @media (max-width: 760px) {
   .opt-shell {
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     gap: 18px;
     padding: 16px 14px 36px;
   }

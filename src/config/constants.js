@@ -41,7 +41,7 @@ export const STORAGE_KEYS = {
  * 转换模式
  */
 export const CONVERSION_MODE = {
-  FAST: 'fast', // arXiv HTML，再 ar5iv，失败时下载 PDF
+  FAST: 'fast', // arXiv HTML，再 ar5iv；都没有时说明原因，由用户选 PDF
   ALWAYS_MINERU: 'always', // 仅 MinerU（手动模式）
 };
 
@@ -51,7 +51,7 @@ export const CONVERSION_MODE = {
 export const CONVERSION_TIER = {
   AR5IV_LOCAL: 'ar5iv_local',
   MINERU_API: 'mineru_api', // 保留用于手动 MinerU 模式
-  PDF_FALLBACK: 'pdf_fallback',
+  PDF_DOWNLOAD: 'pdf_fallback', // 统计字段沿用旧名，老用户的计数不丢
 };
 
 /**

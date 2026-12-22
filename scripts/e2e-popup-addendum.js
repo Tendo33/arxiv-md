@@ -45,7 +45,7 @@ SECTIONS.shift = async (p) => p.evaluate((STATES) => {
   for (const s of STATES) {
     reset();
     if (s === 'progress') $('ctxProg').classList.remove('hidden');
-    else if (s === 'saved' || s === 'submitted') { $('okTitle').textContent = s; $('okFile').textContent = ` · ${long}`; $('alertOk').classList.remove('hidden'); }
+    else if (s === 'saved' || s === 'submitted') { $('okTitle').textContent = s; $('okFile').textContent = long; $('alertOk').classList.remove('hidden'); }
     else if (s === 'needkey' || s === 'notice') { $('keyHereTitle').textContent = s; $('keyHereHint').textContent = long; $('alertKey').classList.remove('hidden'); }
     else { $('errTitle').textContent = s; $('errHint').textContent = ` ${long}`; $('alertErr').classList.remove('hidden'); }
     out[s] = Math.round((top() - base) * 10) / 10;

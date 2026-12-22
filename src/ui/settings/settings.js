@@ -3,7 +3,7 @@
 import { NW_ZH, setNwText, nwNodes } from './nw-segments';
 import { svg, setChildren } from '@utils/dom';
 import storage from '@utils/storage';
-import { CONVERSION_MODE } from '@config/constants';
+import { STORAGE_KEYS } from '@config/constants';
 import logger from '@utils/logger';
 import { translations } from '@config/locales';
 import { bindInstantSave } from './instant-save';
@@ -14,6 +14,7 @@ import { createSaveStatus } from './save-status';
 import { showConfirm } from '../popup/confirm-dialog';
 import { showTokenStatus, clearTokenStatus, hasTestedResult } from './token-status';
 import {
+  DEFAULT_FILENAME_TEMPLATE,
   applyThemePreference,
   buildFrontMatter,
   normalizeFilenameTemplate,
@@ -21,15 +22,16 @@ import {
   renderFilename,
 } from '@core/export-options';
 import {
-  DEFAULT_MCP_PORT,
   MCP_STORAGE_DEFAULTS,
   buildUnifiedMcpClientConfig,
-  generateMcpToken,
   normalizeMcpPort,
   normalizeMcpToken,
   resolveMcpTokenInput,
   normalizeVaultSubdir,
 } from '@utils/mcp-protocol';
+import { createMcpPanel, mcpStatusText } from '@utils/mcp-panel';
+import { createSavePanel } from '@utils/save-panel';
+import { createResetCard, createSettingsTabs } from '@utils/settings-page';
 
 const showSaveStatus = createSaveStatus({ doc: document, t: () => translations[currentLang] });
 
@@ -43,7 +45,17 @@ const pdfSection = createPdfProviderSection({
 });
 
 let currentLang = 'en';
-let lastMcpStatus = null;
+
+const savePanel = createSavePanel({
+  root: () => document.getElementById('savePanel'),
+  lang: () => currentLang,
+  example: 'Papers/arXiv',
+  load: () => chrome.storage.sync.get(['saveImages', 'obsidianVault', 'obsidianFolder']),
+  save: async (patch) => {
+    await chrome.storage.sync.set(patch);
+    showSaveStatus(translations[currentLang].toast_saved, 'success');
+  },
+});
 
 document.addEventListener('DOMContentLoaded', init);
 
@@ -51,15 +63,14 @@ async function init() {
   logger.debug('Settings page initialized');
   renderCopyrightYear(document);
 
-  const savedLang = await storage.getLanguage();
-  updateLanguage(savedLang);
-
-  const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('welcome') === 'true') {
-    document.getElementById('welcomeBanner').hidden = false;
-  }
-
-  initTabs();
+  updateLanguage(await storage.getLanguage());
+  createSettingsTabs({
+    onShow: (tab) => {
+      if (tab === 'advanced') mcpPanel.refresh();
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncSegmentedIndicators);
+      else syncSegmentedIndicators();
+    },
+  });
   await loadSettings();
   await loadMcpSettings();
   await loadStatistics();
@@ -69,57 +80,6 @@ async function init() {
   bindEvents();
   updateLivePreviews();
   updateMcpConfigPreview();
-}
-
-function activateTab(tabName) {
-  const valid = ['general', 'export', 'mcp', 'about'];
-  const target = valid.includes(tabName) ? tabName : 'general';
-  document.querySelectorAll('.nav-item').forEach((btn) => {
-    const active = btn.dataset.tab === target;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-selected', active ? 'true' : 'false');
-    btn.setAttribute('tabindex', active ? '0' : '-1');
-  });
-  document.querySelectorAll('.panel').forEach((panel) => {
-    panel.classList.toggle('is-active', panel.dataset.panel === target);
-  });
-  if (target === 'mcp') pollMcpStatus();
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(syncSegmentedIndicators);
-  } else {
-    syncSegmentedIndicators();
-  }
-}
-
-function initTabs() {
-  const tabs = Array.from(document.querySelectorAll('.nav-item'));
-  tabs.forEach((btn, idx) => {
-    btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab;
-      activateTab(tab);
-      try { window.history.replaceState(null, '', `#${tab}`); } catch { /* ignore */ }
-    });
-    btn.addEventListener('keydown', (e) => {
-      let nextIdx = -1;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
-      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
-      else if (e.key === 'Home') nextIdx = 0;
-      else if (e.key === 'End') nextIdx = tabs.length - 1;
-      if (nextIdx >= 0) {
-        e.preventDefault();
-        const targetBtn = tabs[nextIdx];
-        activateTab(targetBtn.dataset.tab);
-        targetBtn.focus();
-        try { window.history.replaceState(null, '', `#${targetBtn.dataset.tab}`); } catch { /* ignore */ }
-      }
-    });
-  });
-  const syncFromHash = () => {
-    const hash = String(window.location.hash || '').replace(/^#/, '');
-    if (hash) activateTab(hash);
-  };
-  window.addEventListener('hashchange', syncFromHash);
-  syncFromHash();
 }
 
 function updateLanguage(lang) {
@@ -149,10 +109,12 @@ function updateLanguage(lang) {
     if (t[key]) el.setAttribute('aria-label', t[key]);
   });
 
-  document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => { r.checked = r.value === lang; });
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
 
-  if (lastMcpStatus) renderMcpStatus(lastMcpStatus);
+  renderMcpStatus(null);
+  mcpPanel.rerender();
+  savePanel.render().catch((error) => logger.error('Save settings failed to render:', error));
+  resetCard.render();
 }
 
 function getSelectedFrontMatterStyle() {
@@ -164,15 +126,12 @@ function updateLivePreviews() {
   const fnEl = document.getElementById('filenamePreview');
   const tplInput = document.getElementById('filenameTemplate');
   if (fnEl && tplInput) {
-    const raw = tplInput.value.trim();
-    fnEl.textContent = raw
-      ? renderFilename(raw, {
-        title: 'Attention Is All You Need',
-        id: '1706.03762',
-        author: 'Ashish Vaswani',
-        date: '2017-06-12',
-      }, 'md')
-      : 'Attention Is All You Need (2017).md';
+    fnEl.textContent = renderFilename(tplInput.value.trim() || DEFAULT_FILENAME_TEMPLATE, {
+      title: 'Attention Is All You Need',
+      id: '1706.03762',
+      author: 'Ashish Vaswani',
+      date: '2017-06-12',
+    }, 'md');
   }
 
   const fmEl = document.getElementById('frontmatterPreview');
@@ -200,41 +159,27 @@ function updateMcpConfigPreview() {
 }
 
 function renderMcpStatus(status) {
-  lastMcpStatus = status;
-  const t = translations[currentLang];
   const st = status?.state || 'disabled';
-  const banner = document.getElementById('mcpStatusBanner');
-  const titleEl = document.getElementById('mcpStatusTitle');
-  const descEl = document.getElementById('mcpStatusDesc');
-  const dot = document.getElementById('sidebarMcpDot');
-  if (banner) banner.dataset.state = st;
-  if (dot) dot.dataset.state = st;
-  if (!titleEl || !descEl) return;
-
-  if (st === 'connected') {
-    titleEl.textContent = t.mcp_status_connected;
-    const baseDesc = `ws://127.0.0.1:${status.port || DEFAULT_MCP_PORT}`;
-    descEl.textContent = status.vaultEnabled && status.vaultDirName
-      ? `${baseDesc} · ${(t.mcp_vault_label || 'Vault: {dir}').replace('{dir}', status.vaultDirName)}`
-      : baseDesc;
-  } else if (st === 'connecting') {
-    titleEl.textContent = t.mcp_status_connecting;
-    descEl.textContent = `ws://127.0.0.1:${status.port || DEFAULT_MCP_PORT}`;
-  } else if (st === 'error') {
-    titleEl.textContent = t.mcp_status_error;
-    descEl.textContent = status.lastError || t.mcp_status_error_desc;
-  } else {
-    titleEl.textContent = t.mcp_status_disabled;
-    descEl.textContent = t.mcp_status_disabled_desc;
-  }
+  const { title, desc } = mcpStatusText(status, currentLang);
+  document.getElementById('mcpStatusBanner').dataset.state = st;
+  document.getElementById('sidebarMcpDot').dataset.state = st;
+  document.getElementById('mcpStatusTitle').textContent = title;
+  document.getElementById('mcpStatusDesc').textContent = desc;
+  // 服务已经配好、只差配对时，再复制一份配置只会把密钥弄乱
+  const unpaired = status?.errorCode === 'token_mismatch' || status?.errorCode === 'token_missing';
+  document.getElementById('mcpConfigCard').classList.toggle('hidden', unpaired);
+  document.getElementById('mcpRegenToken').classList.toggle('hidden', unpaired || st === 'connected');
 }
 
-function pollMcpStatus() {
-  if (!chrome.runtime?.sendMessage) return;
-  Promise.resolve(chrome.runtime.sendMessage({ type: 'mcpGetStatus' }))
-    .then((res) => { if (res?.status) renderMcpStatus(res.status); })
-    .catch(() => {});
-}
+const mcpPanel = createMcpPanel({
+  root: () => document.getElementById('mcpPairing'),
+  lang: () => currentLang,
+  send: (type, extra) => Promise.resolve(chrome.runtime?.sendMessage?.({ type, ...extra })),
+  onStatus: renderMcpStatus,
+  onPaired: () => loadMcpSettings(),
+  focusToken: () => { const input = document.getElementById('mcpToken'); input.focus(); input.select(); },
+  isVisible: () => !document.hidden && document.getElementById('panel-advanced').classList.contains('is-active'),
+});
 
 async function loadMcpSettings() {
   if (!chrome.storage?.local?.get) return;
@@ -247,14 +192,9 @@ async function loadMcpSettings() {
     if (enabledEl) enabledEl.checked = Boolean(items.mcpEnabled);
     if (portEl) portEl.value = normalizeMcpPort(items.mcpPort).port;
     if (subdirEl) subdirEl.value = normalizeVaultSubdir(items.mcpVaultSubdir).subdir;
-    let token = items.mcpToken || '';
-    if (!token) {
-      token = generateMcpToken();
-      await chrome.storage.local.set({ mcpToken: token });
-    }
-    if (tokenEl) tokenEl.value = token;
+    if (tokenEl) tokenEl.value = items.mcpToken || '';
     updateMcpConfigPreview();
-    pollMcpStatus();
+    mcpPanel.refresh();
   } catch (error) {
     logger.warn('Failed to load MCP settings:', error);
   }
@@ -280,7 +220,7 @@ async function saveMcpSettings({ regenToken = false } = {}) {
   }
 
   // 可粘贴 `npx to-md-mcp init` 生成的共享 Token；格式不对时保留原 Token 并提示
-  const { token, invalid: tokenInvalid } = resolveMcpTokenInput({ raw: tokenEl?.value, regen: regenToken, enabled });
+  const { token, invalid: tokenInvalid } = resolveMcpTokenInput({ raw: tokenEl?.value, regen: regenToken });
   const tokenNoteEl = document.getElementById('noteMcpToken');
   if (tokenNoteEl) tokenNoteEl.textContent = tokenInvalid ? t.mcp_token_err : '';
   if (tokenEl) {
@@ -297,7 +237,7 @@ async function saveMcpSettings({ regenToken = false } = {}) {
       ...(parsedSubdir.error ? {} : { mcpVaultSubdir: parsedSubdir.subdir }),
     });
     showSaveStatus(t.toast_saved, 'success');
-    setTimeout(pollMcpStatus, 250);
+    setTimeout(mcpPanel.refresh, 250);
   } catch (error) {
     logger.error('Failed to save MCP settings:', error);
     showSaveStatus(`${t.toast_save_failed} ${error.message}`, 'error');
@@ -309,15 +249,7 @@ async function saveFilenameTemplate() {
   const input = document.getElementById('filenameTemplate');
   const note = document.getElementById('noteFilenameTemplate');
   if (!input) return;
-  const raw = input.value.trim();
-  if (!raw) {
-    input.classList.remove('is-invalid');
-    if (note) note.textContent = '';
-    updateLivePreviews();
-    await storage.setFilenameTemplate('');
-    showSaveStatus(t.toast_saved, 'success');
-    return;
-  }
+  const raw = input.value.trim() || DEFAULT_FILENAME_TEMPLATE;
   const res = normalizeFilenameTemplate(raw);
   if (res.error) {
     const errMsg = res.error === 'slash' ? t.export_tpl_err_slash : t.export_tpl_err_long;
@@ -336,6 +268,8 @@ async function saveFilenameTemplate() {
 
 async function loadSettings() {
   try {
+    const language = await storage.getLanguageChoice();
+    document.querySelectorAll('input[name="uiLanguage"]').forEach((radio) => { radio.checked = radio.value === language; });
     const mode = await storage.getConversionMode();
     document.querySelector(
       `input[name="conversionMode"][value="${mode}"]`,
@@ -358,20 +292,13 @@ async function loadSettings() {
       ? await storage.getExportOptions()
       : { filenameTemplate: '', frontMatterStyle: 'standard', customTags: '' };
     const tplEl = document.getElementById('filenameTemplate');
-    if (tplEl) tplEl.value = exportOpts.filenameTemplate || '';
+    if (tplEl) tplEl.value = exportOpts.filenameTemplate || DEFAULT_FILENAME_TEMPLATE;
     const fmRadio = document.querySelector(`input[name="frontMatterStyle"][value="${normalizeFrontMatterStyle(exportOpts.frontMatterStyle)}"]`);
     if (fmRadio) fmRadio.checked = true;
     const tagsEl = document.getElementById('customTags');
     if (tagsEl) tagsEl.value = exportOpts.customTags || '';
     const bibEl = document.getElementById('appendBibtex');
     if (bibEl) bibEl.checked = Boolean(exportOpts.appendBibtex);
-    if (typeof storage.getObsidianTarget === 'function') {
-      const obs = await storage.getObsidianTarget();
-      const vaultEl = document.getElementById('obsidianVault');
-      if (vaultEl) vaultEl.value = obs.vault;
-      const folderEl = document.getElementById('obsidianFolder');
-      if (folderEl) folderEl.value = obs.folder;
-    }
 
     if (chrome.storage?.sync?.get) {
       const got = await chrome.storage.sync.get({ themePreference: 'auto' });
@@ -402,13 +329,17 @@ async function loadStatistics() {
 }
 
 function bindEvents() {
-  document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => r.addEventListener('change', () => {
-    if (!r.checked || r.value === currentLang) return;
-    updateLanguage(r.value);
-    syncSegmentedIndicators();
-    Promise.resolve(storage.setLanguage(r.value)).catch((error) => logger.error('Failed to save language:', error));
-    pdfSection.render();
+  document.querySelectorAll('input[name="uiLanguage"]').forEach((r) => r.addEventListener('change', async () => {
+    if (!r.checked) return;
+    try {
+      await storage.setLanguage(r.value);
+      await relabel();
+      showSaveStatus(translations[currentLang].toast_saved, 'success');
+    } catch (error) {
+      showSaveStatus(`${translations[currentLang].toast_save_failed} ${error.message}`, 'error');
+    }
   }));
+  document.getElementById('openGuide').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }));
 
   document.querySelectorAll('input[name="themePreference"]').forEach((r) => r.addEventListener('change', async () => {
     if (!r.checked) return;
@@ -501,6 +432,8 @@ function bindEvents() {
     }
   });
   document.getElementById('mcpCopyConfig')?.addEventListener('click', async () => {
+    // 还没有密钥就先生成一把：带占位符的配置粘贴过去也用不了
+    if (!document.getElementById('mcpToken')?.value.trim()) saveMcpSettings({ regenToken: true });
     const text = document.getElementById('mcpConfigJson')?.textContent || '';
     if (!text) return;
     try {
@@ -510,14 +443,8 @@ function bindEvents() {
       showSaveStatus(translations[currentLang].popup_copy_failed || 'Could not copy', 'error');
     }
   });
-  document.getElementById('mcpReconnectBtn')?.addEventListener('click', () => {
-    if (!chrome.runtime?.sendMessage) return;
-    Promise.resolve(chrome.runtime.sendMessage({ type: 'mcpReconnect' }))
-      .then((res) => { if (res?.status) renderMcpStatus(res.status); })
-      .catch(() => {});
-  });
+  document.getElementById('mcpReconnectBtn')?.addEventListener('click', mcpPanel.reconnect);
 
-  document.getElementById('resetBtn').addEventListener('click', resetSettings);
   document.getElementById('toggleTokenBtn').addEventListener('click', toggleTokenVisibility);
   document.getElementById('resetStatsBtn').addEventListener('click', resetStatistics);
   document.getElementById('providerKey').addEventListener('blur', validateToken);
@@ -555,59 +482,28 @@ function initSegmentedIndicators() {
   setTimeout(syncSegmentedIndicators, 0);
 }
 
-async function resetSettings() {
-  const t = translations[currentLang];
-  if (!(await showConfirm(t.confirm_reset, { okLabel: t.btn_reset }))) return;
-
-  try {
-    await storage.setConversionMode(CONVERSION_MODE.FAST);
-    document.querySelector(
-      `input[name="conversionMode"][value="${CONVERSION_MODE.FAST}"]`,
-    ).checked = true;
-
-    document.getElementById('providerKey').value = '';
-    await storage.clearProviderKeys();
-    clearTokenStatus(document);
-    await pdfSection.render();
-
-    document.getElementById('autoConvert').checked = false;
-    await storage.setAutoConvert(false);
-
-    document.getElementById('includeMetadata').checked = true;
-    await storage.setIncludeMetadata(true);
-
-    document.getElementById('showPdfFab').checked = true;
-    await storage.setShowPdfFab(true);
-
-    const tplEl = document.getElementById('filenameTemplate');
-    if (tplEl) tplEl.value = '';
-    await storage.setFilenameTemplate('');
-    const stdFm = document.querySelector('input[name="frontMatterStyle"][value="standard"]');
-    if (stdFm) stdFm.checked = true;
-    await storage.setFrontMatterStyle('standard');
-    const tagsEl = document.getElementById('customTags');
-    if (tagsEl) tagsEl.value = '';
-    await storage.setCustomTags('');
-    const bibEl = document.getElementById('appendBibtex');
-    if (bibEl) bibEl.checked = false;
-    await storage.setAppendBibtex(false);
-    ['obsidianVault', 'obsidianFolder'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.value = '';
-    });
-    if (typeof storage.setObsidianVault === 'function') {
-      await storage.setObsidianVault('');
-      await storage.setObsidianFolder('');
-    }
-    updateLivePreviews();
-    syncSegmentedIndicators();
-
-    showSaveStatus(t.toast_reset, 'success');
-  } catch (error) {
-    logger.error('Failed to reset settings:', error);
-    showSaveStatus('Failed to reset: ' + error.message, 'error');
-  }
+/** 按存着的语言选择重画页面文字 */
+async function relabel() {
+  updateLanguage(await storage.getLanguage());
+  await pdfSection.render();
+  syncSegmentedIndicators();
 }
+
+const resetCard = createResetCard({
+  root: () => document.getElementById('resetCard'),
+  lang: () => currentLang,
+  reset: async () => {
+    // 删掉存着的值，各项就回到默认；保存去处、Key、配对密钥和记录不在这个名单里
+    await chrome.storage.sync.remove([
+      ...['CONVERSION_MODE', 'LANGUAGE', 'AUTO_CONVERT', 'SHOW_NOTIFICATIONS', 'INCLUDE_METADATA', 'SHOW_PDF_FAB', 'FILENAME_TEMPLATE', 'FRONT_MATTER_STYLE', 'CUSTOM_TAGS', 'APPEND_BIBTEX'].map((key) => STORAGE_KEYS[key]),
+      'themePreference',
+    ]);
+    await relabel();
+    await loadSettings();
+    updateLivePreviews();
+  },
+  onDone: (text) => showSaveStatus(text, 'success'),
+});
 
 const EYE_ATTRS = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'aria-hidden': 'true' };
 const EYE_OFF = ['svg', EYE_ATTRS, [

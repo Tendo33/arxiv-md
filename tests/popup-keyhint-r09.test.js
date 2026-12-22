@@ -12,14 +12,14 @@ describe('R09：弹窗 #keyHereHint 中文按短语不拆词', () => {
   test.each(KEYS)('%s 手工分段逐字等于 zh 文案', (k) => {
     expect(NW_ZH[k].join('')).toBe(translations.zh[k]);
   });
-  test('分段后「解析」「设备的」都在同一个 .nw 里', () => {
+  test('分段后「设备的」等词都在同一个 .nw 里', () => {
     const { document } = parseHTML('<p id="h"></p>');
     const el = document.getElementById('h');
     for (const k of KEYS) {
       setNwText(el, k, translations.zh[k], 'zh');
       const segs = [...el.querySelectorAll('.nw')].map((s) => s.textContent);
       expect(segs.join('')).toBe(translations.zh[k]);
-      if (translations.zh[k].includes('PDF 解析')) expect(segs.some((s) => s.includes('PDF 解析'))).toBe(true);
+      if (translations.zh[k].includes('PDF 与 Key')) expect(segs.some((s) => s.includes('PDF 与 Key'))).toBe(true);
       if (translations.zh[k].includes('设备的')) expect(segs.some((s) => s.includes('本设备的'))).toBe(true);
     }
   });

@@ -7,6 +7,7 @@
 import { installChrome } from './helpers/chrome-stubs';
 
 const mockAddTask = jest.fn(async (paperInfo, type, provider) => ({ id: 't-1', provider }));
+jest.mock('@background/deliver', () => ({ __esModule: true, deliverNote: jest.fn(async ({ filename }) => ({ target: 'download', path: filename, images: 0, imagesFailed: 0 })) }));
 jest.mock('@core/task-manager', () => ({ __esModule: true, default: { findTaskByArxivId: jest.fn(async () => null), addTask: (...a) => mockAddTask(...a) } }));
 jest.mock('@background/index.js', () => ({ __esModule: true, processMinerUTaskInBackground: jest.fn() }), { virtual: true });
 jest.mock('@core/converter/ar5iv-converter', () => ({ __esModule: true, default: { convert: jest.fn(async () => ({ markdown: '# T\n\nBody text.', title: 'T', metadata: { source: 'arxiv-html' } })) } }));
@@ -26,7 +27,6 @@ beforeEach(() => {
   chrome.runtime.getManifest = () => ({});
   storage = require('../src/utils/storage').default;
   converter = require('../src/core/converter').default;
-  converter._downloadViaContentScript = jest.fn(async () => {});
 });
 afterEach(() => { jest.runOnlyPendingTimers(); jest.useRealTimers(); });
 

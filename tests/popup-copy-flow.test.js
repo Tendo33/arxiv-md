@@ -97,5 +97,56 @@ test('存入 Obsidian：写剪贴板、打开链接，正文不完整时给出�
   incomplete = false;
   $('vaultBtn').dispatchEvent(new window.Event('click'));
   await flush();
-  expect($('okFile').textContent).toBe(' · Research/Paper.md');
+  expect($('okFile').textContent).toBe('Research/Paper.md');
+});
+
+describe('失败后的下一步', () => {
+  async function openPopup(reply) {
+    jest.resetModules();
+    const { window, document } = parseHTML(html);
+    globalThis.window = window;
+    globalThis.document = document;
+    globalThis.chrome.storage.sync = area();
+    globalThis.chrome.tabs.sendMessage = jest.fn(async (id, message) => reply(message));
+    await import('../src/ui/popup/popup.js');
+    document.dispatchEvent(new window.Event('DOMContentLoaded'));
+    await flush();
+    const $ = (id) => document.getElementById(id);
+    const click = async (id) => { $(id).dispatchEvent(new window.Event('click')); await flush(); };
+    return { $, click, label: () => $('exportBtn').querySelector('.label').textContent };
+  }
+
+  test('导出失败 → 主按钮变成「重试」并重跑同一动作；成功后恢复', async () => {
+    let fail = true;
+    const ui = await openPopup(() => (fail ? { ok: false, error: '断网' } : { ok: true, filename: 'a.md' }));
+    await ui.click('exportBtn');
+    expect(ui.label()).toBe(translations.zh.err_action_retry);
+    fail = false;
+    await ui.click('exportBtn');
+    expect(ui.label()).toBe(translations.zh.popup_btn_export);
+    expect(ui.$('okFile').textContent).toBe('a.md');
+  });
+
+  test('复制时剪贴板被拒 → 「重试」只重写剪贴板，不重新转换', async () => {
+    let denied = true;
+    let copied = '';
+    globalThis.navigator.clipboard.writeText = async (text) => { if (denied) throw new Error('denied'); copied = text; };
+    const ui = await openPopup(() => ({ ok: true, markdown: '# 正文' }));
+    await ui.click('copyBtn');
+    expect(ui.$('errTitle').textContent).toBe(translations.zh.popup_copy_failed);
+    expect(ui.label()).toBe(translations.zh.err_action_retry);
+    denied = false;
+    await ui.click('exportBtn');
+    expect(copied).toBe('# 正文');
+    expect(globalThis.chrome.tabs.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  test('没有 HTML 版 → 不显示成功或失败，只留 PDF 解析和下载 PDF', async () => {
+    const ui = await openPopup(() => ({ ok: false, error: '没有 HTML', errorCode: 'NO_HTML' }));
+    await ui.click('exportBtn');
+    expect(ui.$('alertNoHtml').classList.contains('hidden')).toBe(false);
+    expect(ui.$('alertOk').classList.contains('hidden')).toBe(true);
+    expect(ui.$('alertErr').classList.contains('hidden')).toBe(true);
+    expect(ui.$('acts').classList.contains('no-html')).toBe(true);
+  });
 });

@@ -3,13 +3,13 @@
  * Pure ESM (no chrome.* dependency) so Node tests and MCP tools can import directly.
  */
 
-export const DEFAULT_FILENAME_TEMPLATE = '{title}';
+export const DEFAULT_FILENAME_TEMPLATE = '{title} ({year})';
 export const DEFAULT_FRONT_MATTER_STYLE = 'standard'; // 'standard' | 'obsidian'
 export const DEFAULT_THEME_PREFERENCE = 'auto'; // 'auto' | 'light' | 'dark'
 export const DEFAULT_APPEND_BIBTEX = false;
 
 export const DEFAULT_EXPORT_OPTIONS = Object.freeze({
-  filenameTemplate: '',
+  filenameTemplate: DEFAULT_FILENAME_TEMPLATE,
   frontMatterStyle: DEFAULT_FRONT_MATTER_STYLE,
   customTags: '',
   appendBibtex: DEFAULT_APPEND_BIBTEX,
@@ -130,20 +130,19 @@ export function applyThemePreference(raw, doc = typeof document !== 'undefined' 
 const FILENAME_TEMPLATE_MAX_LEN = 120;
 
 /**
- * Clean a single filename segment so illegal filesystem characters cannot slip in.
+ * Clean a filename segment: characters the filesystem refuses become spaces, everything else stays as written.
+ * All three extensions name files this way.
  * @param {string} value
  * @param {number} [maxLen=100]
  * @returns {string}
  */
 export function sanitizeFilenameSegment(value, maxLen = 100) {
-  return String(value ?? '')
-    // eslint-disable-next-line no-control-regex -- Strip ASCII control characters from filenames
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .replace(/[/\\:*?"<>|]/g, '_')
-    .replace(/\s+/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, maxLen);
+  const cleaned = String(value ?? '')
+    // eslint-disable-next-line no-control-regex -- control characters are illegal in filenames
+    .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.]+/, '');
+  return Array.from(cleaned).slice(0, maxLen).join('').replace(/[\s.]+$/, '');
 }
 
 /**
@@ -181,7 +180,7 @@ export function firstAuthorName(authors) {
 
 /**
  * Render an output filename from a template and paper metadata.
- * Supported placeholders: {title}, {id}, {author}, {date}.
+ * Supported placeholders: {title}, {id}, {author}, {date}, {year}, {citekey}.
  * @param {string} template
  * @param {{ title?: string, id?: string, arxivId?: string, author?: string, authors?: string|string[], date?: string, year?: string|number }} [meta]
  * @param {string} [extension='md']
@@ -196,11 +195,11 @@ export function renderFilename(template, meta = {}, extension = 'md') {
   const fallbackTitle = arxivId ? `arxiv_${arxivId}` : 'arxiv-paper';
 
   const yearMatch = String(meta.year || meta.date || '').match(/\b(19|20)\d{2}\b/);
-  const yearStr = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
+  const yearStr = yearMatch ? yearMatch[0] : '';
   const citekey = buildCitekey({ ...meta, author: authorRaw, year: yearStr });
 
   const replacements = {
-    title: sanitizeFilenameSegment(meta.title || fallbackTitle, 90) || fallbackTitle,
+    title: sanitizeFilenameSegment(meta.title || fallbackTitle, 140) || fallbackTitle,
     id: sanitizeFilenameSegment(arxivId || 'unknown', 40) || 'unknown',
     author: sanitizeFilenameSegment(authorRaw || 'unknown', 40) || 'unknown',
     date: sanitizeFilenameSegment(dateStr, 20) || dateStr,
@@ -213,8 +212,8 @@ export function renderFilename(template, meta = {}, extension = 'md') {
   });
 
   // Strip trailing extension if user wrote `{title}.md` so we never double-suffix
-  rendered = rendered.replace(new RegExp(`\\.${ext}$`, 'i'), '');
-  const cleaned = sanitizeFilenameSegment(rendered, 120) || replacements.title;
+  rendered = rendered.replace(new RegExp(`\\.${ext}$`, 'i'), '').replace(/\(\s*\)/g, ''); // no year, no empty brackets
+  const cleaned = sanitizeFilenameSegment(rendered, 150) || replacements.title;
   return `${cleaned}.${ext}`;
 }
 
@@ -294,20 +293,19 @@ export function buildFrontMatter(meta = {}, options = {}) {
   const style = normalizeFrontMatterStyle(options.frontMatterStyle);
   const extraTags = parseCustomTags(options.customTags);
   const arxivId = meta.arxivId || meta.id || '';
-  const authorsRaw = Array.isArray(meta.authors) && meta.authors.length > 0
-    ? meta.authors.join(', ')
-    : (typeof meta.authors === 'string' ? meta.authors.trim() : '');
+  const authorList = (Array.isArray(meta.authors) ? meta.authors : String(meta.authors ?? '').split(/[,;]/))
+    .map((name) => String(name ?? '').trim()).filter(Boolean);
+  const authors = authorList.length ? `authors: [${authorList.map(yamlQuote).join(', ')}]` : '';
   const year = meta.year ? String(meta.year) : '';
 
   if (style === 'standard') {
     const title = escapeYamlString(meta.title);
-    const authors = authorsRaw ? escapeYamlString(authorsRaw) : '';
     const lines = [
       '---',
       `title: ${title}`,
-      `arxiv_id: ${arxivId}`,
+      `arxiv_id: ${yamlQuote(arxivId)}`,
       `source: ${meta.source || 'arxiv'}`,
-      authors ? `authors: ${authors}` : '',
+      authors,
       year ? `year: ${year}` : '',
     ];
     if (meta.url) {
@@ -319,8 +317,7 @@ export function buildFrontMatter(meta = {}, options = {}) {
         lines.push(`  - ${yamlQuote(tag)}`);
       }
     }
-    lines.push('---', '', '');
-    return lines.join('\n');
+    return `${lines.filter(Boolean).join('\n')}\n---\n\n`;
   }
 
   // Obsidian preset
@@ -336,7 +333,7 @@ export function buildFrontMatter(meta = {}, options = {}) {
   lines.push(`title: ${yamlQuote(meta.title || (arxivId ? `arXiv:${arxivId}` : 'Untitled Paper'))}`);
   if (arxivId) lines.push(`arxiv_id: ${yamlQuote(arxivId)}`);
   if (url) lines.push(`url: ${yamlQuote(url)}`);
-  if (authorsRaw) lines.push(`authors: ${yamlQuote(authorsRaw)}`);
+  if (authors) lines.push(authors);
   if (year) lines.push(`year: ${year}`);
   lines.push('source: "arxiv"');
   lines.push(`saved_at: ${yamlQuote(savedAt)}`);

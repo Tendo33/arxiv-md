@@ -36,6 +36,8 @@ module.exports = (env, argv) => {
       content: "./src/content/index.js",
       popup: "./src/ui/popup/popup.js",
       settings: "./src/ui/settings/settings.js",
+      batch: "./src/ui/batch/batch.js",
+      welcome: "./src/ui/welcome/welcome.js",
       ...(target === "chrome" ? { offscreen: "./src/offscreen/offscreen.js" } : {}),
     },
     output: {
@@ -84,6 +86,9 @@ module.exports = (env, argv) => {
           { from: "src/_locales", to: "_locales" },
           { from: "src/ui/popup/popup.html", to: "popup.html" },
           { from: "src/ui/popup/popup.css", to: "popup.css" },
+          { from: "src/ui/batch/batch.html", to: "batch.html" },
+          { from: "src/ui/batch/batch.css", to: "batch.css" },
+          { from: "src/ui/welcome/welcome.html", to: "welcome.html" },
           { from: "src/ui/settings/settings.html", to: "settings.html" },
           { from: "src/ui/settings/settings.css", to: "settings.css" },
           ...(target === "chrome" ? [{ from: "src/offscreen/offscreen.html", to: "offscreen.html" }] : []),

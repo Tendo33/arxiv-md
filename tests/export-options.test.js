@@ -31,11 +31,11 @@ describe('export-options: filename template & sanitization', () => {
       authors: ['Ashish Vaswani', 'Noam Shazeer'],
       date: '2017-06-12',
     });
-    expect(fn).toBe('2017-06-12-1706.03762-Ashish_Vaswani-Attention_Is_All_You_Need.md');
+    expect(fn).toBe('2017-06-12-1706.03762-Ashish Vaswani-Attention Is All You Need.md');
   });
 
   test('never double-suffixes .md extension', () => {
-    expect(renderFilename('{title}.md', { title: 'Test Paper' })).toBe('Test_Paper.md');
+    expect(renderFilename('{title}.md', { title: 'Test Paper' })).toBe('Test Paper.md');
   });
 
   test('generateFilename preserves legacy default when no template is set and uses template when provided', () => {
@@ -57,7 +57,7 @@ describe('export-options: filename template & sanitization', () => {
       title: 'Attention Is All You Need',
       authors: ['Ashish Vaswani'],
       year: 2017,
-    })).toBe('vaswani2017attention-2017-Attention_Is_All_You_Need.md');
+    })).toBe('vaswani2017attention-2017-Attention Is All You Need.md');
     expect(normalizeThemePreference('dark')).toBe('dark');
     expect(normalizeThemePreference('unknown')).toBe('auto');
     const attrs = new Map();
@@ -88,7 +88,7 @@ describe('export-options: Front Matter (Standard vs Obsidian) & custom tags', ()
   });
 
   test('standard mode keeps 100% backward-compatible YAML Front Matter', () => {
-    const md = ar5ivConverter._addMetadata('Body', {
+    const md = buildFrontMatter({
       title: 'Attention Is All You Need',
       arxivId: '1706.03762',
       source: 'arxiv-html',
@@ -97,9 +97,9 @@ describe('export-options: Front Matter (Standard vs Obsidian) & custom tags', ()
     }, { frontMatterStyle: 'standard' });
 
     expect(md).toContain('title: Attention Is All You Need');
-    expect(md).toContain('arxiv_id: 1706.03762');
+    expect(md).toContain('arxiv_id: "1706.03762"');
     expect(md).toContain('source: arxiv-html');
-    expect(md).toContain('authors: Ashish Vaswani, Noam Shazeer');
+    expect(md).toContain('authors: ["Ashish Vaswani", "Noam Shazeer"]');
     expect(md).toContain('year: 2017');
     expect(md).not.toContain('saved_at:');
     expect(md).not.toContain('aliases:');

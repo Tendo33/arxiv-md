@@ -1,3 +1,4 @@
+import { buildFrontMatter } from '../src/core/export-options';
 import { API } from '../src/config/constants';
 import { selectConversionSource } from '../src/core/html-paper';
 import converter from '../src/core/converter/ar5iv-converter';
@@ -117,7 +118,7 @@ describe('HTML paper frontmatter', () => {
   });
 
   test('writes a multiline title as one valid YAML string', () => {
-    const markdown = converter._addMetadata('Body', {
+    const markdown = buildFrontMatter({
       title: 'Predicting Alignment Generalization \nWith "Value" Representations: A\\B',
       arxivId: '2610.12410',
       source: 'arxiv-html',
@@ -129,7 +130,7 @@ describe('HTML paper frontmatter', () => {
       'title: "Predicting Alignment Generalization \\nWith \\"Value\\" Representations: A\\\\B"',
     );
     expect(markdown).toContain('source: arxiv-html');
-    expect(markdown).toContain('authors: "Ada: Lovelace"');
+    expect(markdown).toContain('authors: ["Ada: Lovelace"]');
     expect(markdown.split('\n').filter((line) => line.startsWith('title:'))).toHaveLength(1);
   });
 });

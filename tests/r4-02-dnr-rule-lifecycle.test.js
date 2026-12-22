@@ -55,7 +55,7 @@ describe('R4-02 规则生命周期', () => {
       taskManager: { getTask: async () => task, updateTask: async () => {} },
       storage: { getProviderKey: async () => 'k' },
       guard: { consume: async () => false },
-      downloadUrl: async () => 1,
+      deliverZip: async (url, filename) => ({ id: 1, filename }),
       saveDeliverable: async () => ({ id: 1, filename: 'a.md' }),
       makeFilename: () => 'a.md',
       beforeSubmit: async () => { order.push('ensure'); await ensurePaddleOriginRule(h.c); },

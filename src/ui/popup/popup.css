@@ -149,7 +149,7 @@ body{min-width:360px}
 }
 .chip-toggle.chip-action {
   margin-left: auto;
-  min-width: 96px;
+  min-width: 76px;
   justify-content: center;
   border-radius: var(--r-sm);
   background: var(--surface-2);
@@ -282,6 +282,9 @@ body{min-width:360px}
 .acts .btn>span{line-height:1.3}
 .acts #mineruBtn,
 .acts #pdfBtn { min-height: 36px; }
+/* 没有 HTML 版：只留下两个能走通的选择，解析 PDF 为主 */
+.acts.no-html #exportBtn,.acts.no-html #copyBtn,.acts.no-html #vaultBtn{display:none}
+.acts.no-html #mineruBtn,.acts.no-html #pdfBtn{grid-column:1/-1;min-height:38px}
 .backend-label { font-weight: 400; font-size: 12px; color: var(--text-2); }
 
 .btn-xs{min-height:28px;padding:0 8px}
@@ -298,7 +301,10 @@ body{min-width:360px}
 .alert.ok.pending{background:var(--info-bg);color:var(--info)}
 .alert.ok.pending{border-color:var(--info-border)}
 
-#alertErr .btn-refresh,#alertKey .btn-refresh{margin-top:6px}
+#alertKey .btn-refresh{margin-top:6px}
+.alert-acts{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}
+.alert-acts .btn-ghost:first-child,.alert-acts .hidden~.btn-ghost:not(.hidden){margin-left:-6px}
+.alert-acts .btn-refresh:not(.hidden)~.btn-ghost{margin-left:0}
 #alertKey .btn-refresh{display:block;width:max-content}
 #alertKey{padding:8px 10px}
 #alertKey>div{display:grid;grid-template-columns:1fr auto;column-gap:8px;row-gap:2px;align-items:center;flex:1;min-width:0}
@@ -375,7 +381,9 @@ body{min-width:360px}
   background: var(--surface);
   border-top: 1px solid var(--border);
 }
-@media (max-width:319px){.ft{flex-wrap:wrap;row-gap:2px}.ft .hint{display:none}}
+@media (max-width:319px){.ft{flex-wrap:wrap;row-gap:2px}}
+@media (max-width:359px){.ft .hint{display:none}}
+#batchBtn{margin-right:-4px}
 .ft>span{min-width:0;white-space:nowrap}
 .ft>span:first-child{flex:none}
 .ft>span:last-child{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;text-align:right}

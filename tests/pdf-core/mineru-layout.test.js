@@ -43,18 +43,18 @@ test('引用改成 images/<sha256>.<ext>；同内容去重；下载失败的图�
   expect(r.images.map((i) => i.to).sort()).toEqual([`images/${hex(A)}.jpg`, `images/${hex(B)}.png`].sort());
 });
 
-test('ZIP 内容：full.md + images/<sha>（不重复），没有 paper.md / figures/；文件名同 MinerU（标题.zip）', async () => {
+test('ZIP 内容：<标题>.md + images/<sha>（不重复），没有 paper.md / figures/；文件名同 MinerU（标题.zip）', async () => {
   const r = await buildMineruLayout(fetched, { subtle });
   const d = buildDeliverable(r, 'Title (2017)');
   expect(d.filename).toBe('Title (2017).zip');
-  expect((await zipNames(d.blob)).sort()).toEqual(['full.md', `images/${hex(A)}.jpg`, `images/${hex(B)}.png`].sort());
+  expect((await zipNames(d.blob)).sort()).toEqual(['Title (2017).md', `images/${hex(A)}.jpg`, `images/${hex(B)}.png`].sort());
 });
 
-test('没有图片也交付 ZIP（只有 full.md），和 MinerU 一致', async () => {
+test('没有图片也交付 ZIP（只有正文）', async () => {
   const r = await buildMineruLayout({ markdown: '# only text', images: [] }, { subtle });
   const d = buildDeliverable(r, 'P');
   expect(d.filename).toBe('P.zip');
-  expect(await zipNames(d.blob)).toEqual(['full.md']);
+  expect(await zipNames(d.blob)).toEqual(['P.md']);
 });
 
 test('frontmatter 照旧（includeMetadata 打开时）；公式整理照旧', async () => {
@@ -73,9 +73,9 @@ test('markFailedImages：三种写法都替换，其他图不动', () => {
   expect(out).toContain('![k](p/b.jpg)');
 });
 
-test('旧布局不受影响：非 mineru layout 仍是 paper.md + figures/', async () => {
+test('旧布局不受影响：非 mineru layout 仍是 <标题>.md + figures/', async () => {
   const d = buildDeliverable({ markdown: 'm', images: [{ to: 'figures/fig-1-1.png', data: A }] }, 'P');
-  expect(await zipNames(d.blob)).toEqual(['paper.md', 'figures/fig-1-1.png']);
+  expect(await zipNames(d.blob)).toEqual(['P.md', 'figures/fig-1-1.png']);
 });
 
 describe('图片引用写法对齐 MinerU：![](images/<sha>.<ext>)', () => {

@@ -19,7 +19,7 @@ describe('R4-11 parse-task-runner', () => {
     const p = fakeProvider({ id: 'mineru', output: 'zip', fetchResult: jest.fn(async (r) => ({ zipUrl: r.zipUrl })), poll: jest.fn(async () => ({ state: 'done', result: { zipUrl: 'https://cdn.invalid/a.zip' } })) });
     const h = makeHarness({ providers: [p], keys: { mineru: 'k' }, tasks: [{ id: 't1', provider: 'mineru' }] });
     await h.runner.process('t1');
-    expect(h.deps.downloadUrl).toHaveBeenCalledWith('https://cdn.invalid/a.zip', '2401.00001.zip');
+    expect(h.deps.deliverZip).toHaveBeenCalledWith('https://cdn.invalid/a.zip', '2401.00001.zip');
     expect(h.deps.saveDeliverable).not.toHaveBeenCalled();
     expect(h.store.get('t1')).toMatchObject({ status: 'completed', zipUrl: 'https://cdn.invalid/a.zip' });
     expect(h.deps.storage.incrementConversion).toHaveBeenCalledWith('mineru_api');

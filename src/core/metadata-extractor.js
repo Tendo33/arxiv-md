@@ -2,6 +2,7 @@
 
 import { extractArxivId } from '@utils/helpers';
 import logger from '@utils/logger';
+import { parseArxivAtom, yearFromArxivId } from './arxiv-api';
 
 /**
  * 元数据提取器 - 从 arXiv 页面提取论文信息
@@ -86,58 +87,10 @@ class MetadataExtractor {
       const xmlText = fetchXml
         ? await fetchXml(arxivId)
         : await fetchArxivApiXmlViaBackground(arxivId);
-      return this._parseArxivApiXml(xmlText);
+      return parseArxivAtom(xmlText);
     } catch (error) {
       logger.error('Failed to fetch metadata from API:', error);
       return this._getMinimalMetadata(arxivId);
-    }
-  }
-
-  /**
-   * 解析 arXiv API 返回的 XML
-   * @private
-   */
-  _parseArxivApiXml(xmlText) {
-    try {
-      const parser = new DOMParser();
-      const xml = parser.parseFromString(xmlText, 'text/xml');
-
-      const entry = xml.querySelector('entry');
-      if (!entry) {
-        throw new Error('No entry found in API response');
-      }
-
-      // 提取各字段
-      const title = entry.querySelector('title')?.textContent.trim();
-      const summary = entry.querySelector('summary')?.textContent.trim();
-
-      const authors = Array.from(entry.querySelectorAll('author name')).map(
-        (name) => name.textContent.trim(),
-      );
-
-      const published = entry.querySelector('published')?.textContent;
-      const year = published ? new Date(published).getFullYear() : null;
-
-      const idElement = entry.querySelector('id')?.textContent;
-      const arxivId = idElement ? extractArxivId(idElement) : null;
-
-      const categories = Array.from(entry.querySelectorAll('category')).map(
-        (cat) => cat.getAttribute('term'),
-      );
-
-      return {
-        arxivId,
-        title,
-        authors,
-        abstract: summary,
-        year,
-        subjects: categories,
-        pdfUrl: `https://arxiv.org/pdf/${arxivId}.pdf`,
-        source: 'api',
-      };
-    } catch (error) {
-      logger.error('Failed to parse API XML:', error);
-      throw error;
     }
   }
 
@@ -186,11 +139,6 @@ class MetadataExtractor {
   }
 }
 
-/** arXiv API 的查询地址 */
-export function arxivApiUrl(arxivId) {
-  return `https://export.arxiv.org/api/query?id_list=${encodeURIComponent(arxivId)}`;
-}
-
 /** 通过后台 Service Worker 读取 arXiv API XML */
 export function fetchArxivApiXmlViaBackground(arxivId) {
   return new Promise((resolve, reject) => {
@@ -203,15 +151,6 @@ export function fetchArxivApiXmlViaBackground(arxivId) {
       else reject(new Error(response?.error || 'arXiv API request failed'));
     });
   });
-}
-
-/** 新式 ID（YYMM.NNNNN）可直接推出提交年份，API 不可用时用作兜底 */
-export function yearFromArxivId(arxivId) {
-  const match = /^(\d{2})(\d{2})\.\d{4,5}/.exec(String(arxivId || ''));
-  if (!match) return null;
-  const month = Number(match[2]);
-  if (month < 1 || month > 12) return null;
-  return 2000 + Number(match[1]);
 }
 
 export default new MetadataExtractor();

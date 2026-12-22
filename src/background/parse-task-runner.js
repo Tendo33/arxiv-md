@@ -31,14 +31,14 @@ function withTimeout(promise, ms, provider) {
  * @param {object} deps.taskManager  getTask/updateTask
  * @param {{getProviderKey:(id:string)=>Promise<string|null>, incrementConversion?:Function, getIncludeMetadata?:Function}} deps.storage
  * @param {{consume:(id:string)=>Promise<boolean>}} deps.guard   deletedTaskGuard
- * @param {(url:string, filename:string)=>Promise<number>} deps.downloadUrl  原始 ZIP 下载（MinerU）
+ * @param {(url:string, filename:string)=>Promise<{id:number|null, filename:string}>} deps.deliverZip  交付远端 ZIP（MinerU）
  * @param {(result:object, baseName:string)=>Promise<{id:number, filename:string}>} deps.saveDeliverable  整理后交付
  * @param {(base:object, ext:string)=>string} deps.makeFilename
  * @param {(task:object, status:'completed'|'failed', detail:string, provider?:object)=>void} [deps.notify]
  * @param {{normalizeMinerU?:boolean}} [deps.options]
  */
 export function createParseTaskRunner(deps) {
-  const { registry, taskManager, storage, guard, downloadUrl, saveDeliverable, makeFilename, notify = () => {}, now = () => Date.now(), sleep = sleepReal, log = { info() {}, error() {} }, options = {} } = deps;
+  const { registry, taskManager, storage, guard, deliverZip, saveDeliverable, makeFilename, notify = () => {}, now = () => Date.now(), sleep = sleepReal, log = { info() {}, error() {} }, options = {} } = deps;
   const running = new Set();
   const controllers = new Map(); // 审查 P2-3：每个任务一个 AbortController，删除时中止发送/轮询
 
@@ -62,9 +62,8 @@ export function createParseTaskRunner(deps) {
     const p = task.paperInfo || {};
     const meta = { title: p.title, authors: p.authors, year: p.year, arxivId: p.arxivId };
     if (fetched.zipUrl && !shouldNormalize(provider, options)) {
-      const filename = makeFilename(meta, 'zip');
-      const downloadId = await downloadUrl(fetched.zipUrl, filename);
-      return { zipUrl: fetched.zipUrl, downloadId, filename };
+      const saved = await deliverZip(fetched.zipUrl, makeFilename(meta, 'zip'));
+      return { zipUrl: fetched.zipUrl, downloadId: saved.id, filename: saved.filename };
     }
     // AR-02：PDF 解析结果没有正文 → 任务失败（empty_result），不写空文件、不报「完成」
     assertSavableMarkdown(fetched.markdown, { provider: provider.id });
@@ -177,7 +176,7 @@ export function createParseTaskRunner(deps) {
           ...delivered, ...(out.jobId ? { taskId: out.jobId } : {}),
         });
         if (storage.incrementConversion) await storage.incrementConversion(provider.id === 'mineru' ? 'mineru_api' : `${provider.id}_api`);
-        notify(task, 'completed', delivered.zipUrl || delivered.filename, provider);
+        notify(task, 'completed', delivered.filename, provider);
         return { completed: true };
       } catch (err) {
         if ((ctrl && ctrl.signal.aborted) || (err && err.callerAborted)) { await guard.consume(taskId); return { skipped: 'deleted' }; }

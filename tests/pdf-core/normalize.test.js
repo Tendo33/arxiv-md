@@ -48,7 +48,7 @@ describe('images', () => {
 describe('normalizeMarkdown', () => {
   test('PaddleOCR fixture：公式统一、front-matter、有图 → zip', () => {
     const r = normalizeMarkdown(MD, { meta: { title: 'A: B', arxivId: '2401.00001', source: 'paddleocr', authors: ['X', 'Y'], year: 2024 } });
-    expect(r.markdown.startsWith('---\ntitle: "A: B"\narxiv_id: 2401.00001\nsource: paddleocr\nauthors: X, Y\nyear: 2024\n---\n')).toBe(true);
+    expect(r.markdown.startsWith('---\ntitle: "A: B"\narxiv_id: "2401.00001"\nsource: paddleocr\nauthors: ["X", "Y"]\nyear: 2024\n---\n')).toBe(true);
     expect(r.markdown).toContain('$a+b$');
     expect(r.markdown).toContain('$$E = mc^2$$');
     expect(r.markdown).not.toMatch(/\\\(|\\\[/);

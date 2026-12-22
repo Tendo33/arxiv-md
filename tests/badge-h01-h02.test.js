@@ -69,7 +69,7 @@ describe('H-02 content 提前失败上报 SW', () => {
   test('离线分支走 showError（它会上报 SHORTCUT_RESULT），不是静默 return', () => {
     const m = src.match(/navigator\.onLine === false\) \{([\s\S]*?)return;/);
     expect(m).toBeTruthy();
-    expect(m[1]).toMatch(/showError\(t\.content_error_offline\)/);
+    expect(m[1]).toMatch(/showError\(t\.content_error_offline, /);
   });
   test('showError 调用 reportShortcutFailure → SHORTCUT_RESULT ok:false', () => {
     const body = ui.match(/export function showError[\s\S]*?\n}\n/)[0];

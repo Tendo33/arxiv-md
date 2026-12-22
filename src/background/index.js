@@ -6,7 +6,8 @@ import taskManager from '@core/task-manager';
 import logger from '@utils/logger';
 import storage from '@utils/storage';
 import { TASK_STATUS } from '@config/constants';
-import { arxivApiUrl } from '@core/metadata-extractor';
+import { arxivApiUrl } from '@core/arxiv-api';
+import { exportArxivPaper } from '@core/paper-export';
 import { installPaddleOriginRule } from './paddle-origin-rule';
 import { deletedTaskGuard, processMinerUTaskInBackground, providerRegistry, resumeParseTasks, abortParseTask } from './mineru-task-runner';
 import { KEEP_ALIVE_ALARM, syncKeepAlive } from './keep-alive';
@@ -14,9 +15,12 @@ import { isTrustedArxivSender, isValidArxivId, triggerConversionInActiveTab } fr
 import { createActionBadge, handleShortcutResult, conversionBadgeState } from './action-badge';
 import { createContextMenus } from './context-menu';
 import { runMigrations } from '@utils/migrations';
-import metadataExtractor from '@core/metadata-extractor';
-import { generateFilename } from '@utils/helpers';
-import { buildAbstractFallbackMarkdown, createMcpBridge } from './mcp-bridge';
+import { createMcpBridge } from './mcp-bridge';
+import { setVault } from './deliver';
+import { createJobRunner } from '@utils/export-jobs';
+import { BATCH_ALARM, createBatchQueue } from './batch-queue';
+import { exportBatchPaper } from './batch-export';
+import { recordRecent, titleFromFilename } from '@utils/recent-exports';
 
 const actionBadge = createActionBadge(chrome.action);
 if (chrome.tabs && chrome.tabs.onUpdated) {
@@ -122,6 +126,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     return false;
 
+  case 'OPEN_SETTINGS':
+    chrome.tabs.create({ url: chrome.runtime.getURL(`settings.html${/^[a-z]+$/.test(message.tab || '') ? `#${message.tab}` : ''}`) });
+    return false;
+
   case 'PING':
     sendResponse({ success: true, message: 'pong' });
     return false;
@@ -135,9 +143,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true, status: mcpBridge.getStatus() });
     return false;
 
-  case 'mcpSaveToVault':
-    handleMcpSaveToVault(message, sender, sendResponse);
-    return true;
+  case 'BATCH':
+    // 只有批量导出页自己能操作队列
+    if (String(sender?.url || '').startsWith(chrome.runtime.getURL('batch.html'))) handleBatch(message).catch((error) => logger.error('Batch request failed:', error));
+    sendResponse({ success: true });
+    return false;
+
+  case 'mcpDecidePairing':
+    // 放行别的扩展等于交出密钥：只接受本扩展自己的页面，内容脚本不行
+    if (String(sender?.url || '').startsWith(chrome.runtime.getURL(''))) mcpBridge.decidePairing(message.ids, message.approve === true);
+    sendResponse({ success: true });
+    return false;
 
   default:
     if (message.action === 'mcpGetStatus') {
@@ -149,15 +165,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ success: true, status: mcpBridge.getStatus() });
       return false;
     }
-    if (message.action === 'mcpSaveToVault') {
-      handleMcpSaveToVault(message, sender, sendResponse);
-      return true;
-    }
     logger.warn('Unknown message type:', message.type);
     sendResponse({ success: false, error: 'Unknown message type' });
     return false;
   }
 });
+
+async function exportAndRemember(id, target) {
+  const paper = await exportBatchPaper(id, target);
+  remember({ title: paper.title || `arXiv:${id}`, ok: true, downloadId: paper.downloadId });
+  return paper;
+}
+const batch = createBatchQueue({ area: chrome.storage.local, alarms: chrome.alarms, exportOne: exportAndRemember });
+async function handleBatch({ op, papers, target, id }) {
+  if (op === 'add') return batch.add((papers || []).filter((paper) => isValidArxivId(paper?.id)), target);
+  if (op === 'start') return batch.start(target);
+  if (op === 'retry') return batch.retryFailed(target);
+  if (op === 'pause') return batch.pause();
+  if (op === 'remove') return batch.remove(id);
+  if (op === 'clear') return batch.clear();
+}
 
 async function handleFetchArxivApi(arxivId, sendResponse) {
   try {
@@ -171,20 +198,57 @@ async function handleFetchArxivApi(arxivId, sendResponse) {
   }
 }
 
+/**
+ * 导出在后台登记进度和结果，弹窗关掉再打开还能接着看；同一页面重复点导出时并入正在跑的那一次。
+ * 复制只回给弹窗，不登记。
+ */
+const jobs = createJobRunner();
+// 没有 HTML 版是论文本身的情况，不算导出失败
+const NOT_A_FAILURE = new Set(['NO_HTML', 'EMPTY_HTML']);
+/** 弹窗里的「最近导出」：PDF 解析有自己的任务列表，不记在这里 */
+const remember = ({ title, filename, ...entry }) => recordRecent(chrome.storage, { title: title || titleFromFilename(filename), ...entry }).catch((error) => logger.warn('Failed to record the export:', error));
+async function runForPage(url, info, work) {
+  if (!url) return work(() => {});
+  let result;
+  let thrown;
+  const job = await jobs.run(url, info, async (update) => {
+    result = await work((progress) => { update({ progress }); }).catch((error) => { thrown = error; throw error; });
+    if (result.success === false && !result.duplicate) {
+      const { errorCode, error, downloadFailure, folder } = result;
+      throw Object.assign(new Error(error || ''), { code: errorCode, details: { downloadFailure, folder } });
+    }
+    const { filename, target, images, imagesFailed, incomplete } = result;
+    return { filename, target, images, imagesFailed, incomplete };
+  });
+  if (job.state === 'done' && job.result?.filename) remember({ title: info.title, ok: true, filename: result?.filename, downloadId: result?.downloadId });
+  else if (job.state === 'failed' && !NOT_A_FAILURE.has(job.error.code)) remember({ title: info.title, ok: false });
+  // PDF 解析有自己的任务列表；下载还在继续时由浏览器显示进度
+  if (result?.duplicate || result?.background || result?.pending) await jobs.clear(url);
+  if (thrown) throw thrown;
+  if (result) return result;
+  // 走到这里说明同一页面已经有一次导出在跑，这次等到了它的结果
+  if (job.state === 'done') return { success: true, ...job.result };
+  const { code, message, ...details } = job.error;
+  return { success: false, errorCode: code === 'failed' ? undefined : code, error: message, ...details };
+}
+
 async function handleConvertPaper(paperInfo, sendResponse, sender) {
   logger.info('Handling convert request:', paperInfo);
   const tabId = sender?.tab?.id;
 
   try {
-    const progressCallback = (progress) => {
+    const toTab = (progress) => {
       if (tabId) {
         chrome.tabs
           .sendMessage(tabId, { type: 'CONVERSION_PROGRESS', data: progress })
           .catch(() => logger.debug('Failed to send progress update to tab'));
       }
     };
-
-    const result = await converter.convert(paperInfo, progressCallback, tabId);
+    const result = paperInfo.copyOnly
+      ? await converter.convert(paperInfo, toTab, tabId)
+      : await runForPage(sender?.tab?.url, { action: 'markdown', title: paperInfo.title }, (update) => (
+        converter.convert(paperInfo, (progress) => { toTab(progress); update(progress); }, tabId)
+      ));
 
     // 如果返回的是重复任务标志，将其传递给前端
     if (result && result.duplicate) {
@@ -211,7 +275,7 @@ async function handleDownloadPdf(paperInfo, sendResponse, sender) {
   const tabId = sender?.tab?.id;
 
   try {
-    const result = await converter.downloadPdf(paperInfo, tabId);
+    const result = await runForPage(sender?.tab?.url, { action: 'pdf', title: paperInfo.title }, () => converter.downloadPdf(paperInfo, tabId));
     sendResponse({ success: true, data: result });
   } catch (error) {
     logger.error('PDF download failed:', error);
@@ -402,10 +466,7 @@ chrome.runtime.onInstalled.addListener((details) => {
   logger.info('Extension installed/updated:', details.reason);
 
   if (details.reason === 'install') {
-    // 首次安装，打开欢迎页面
-    chrome.tabs.create({
-      url: 'settings.html?welcome=true',
-    });
+    chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
   } else if (details.reason === 'update') {
     logger.info('Updated to version:', chrome.runtime.getManifest().version);
   }
@@ -462,6 +523,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === KEEP_ALIVE_ALARM) {
     resumeAndRefresh();
   }
+  if (alarm.name === BATCH_ALARM) batch.resume().catch(() => {});
 });
 resumeAndRefresh();
 // DNR 权限安装时已授予：后台启动时装好星河 Origin 规则
@@ -471,140 +533,12 @@ installPaddleOriginRule();
 // Local MCP WebSocket Bridge (opt-in, 127.0.0.1 only)
 // ============================================
 
-function openTabAndWait(props, timeoutMs = 20000) {
-  return new Promise((resolve, reject) => {
-    if (!chrome.tabs || typeof chrome.tabs.create !== 'function') {
-      reject(new Error('chrome.tabs.create unavailable'));
-      return;
-    }
-    chrome.tabs.create(props, (tab) => {
-      if (chrome.runtime?.lastError || !tab) {
-        reject(new Error(chrome.runtime?.lastError?.message || 'Failed to open tab'));
-        return;
-      }
-      if (tab.status === 'complete') {
-        resolve(tab);
-        return;
-      }
-      let settled = false;
-      const done = (val) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        chrome.tabs.onUpdated?.removeListener(onUpdated);
-        resolve(val);
-      };
-      const onUpdated = (id, info, updatedTab) => {
-        if (id === tab.id && info.status === 'complete') {
-          done(updatedTab || tab);
-        }
-      };
-      const timer = setTimeout(() => done({ ...tab, timedOut: true }), timeoutMs);
-      chrome.tabs.onUpdated?.addListener(onUpdated);
-    });
-  });
-}
-
-async function exportPaperForMcp({ arxivId, url, tabId = null, options = {} }) {
-  const storedOpts = typeof storage.getExportOptions === 'function'
-    ? await storage.getExportOptions().catch(() => ({}))
-    : {};
-  const includeMetadata = options.includeMetadata !== undefined
-    ? Boolean(options.includeMetadata)
-    : await storage.getIncludeMetadata().catch(() => true);
-  const exportOptions = { ...storedOpts, ...options, includeMetadata };
-
-  let meta = { arxivId, title: `arXiv:${arxivId}`, authors: [], year: '', url: url || `https://arxiv.org/abs/${arxivId}` };
-  try {
-    const apiMeta = await metadataExtractor.fetchMetadataFromApi(arxivId);
-    if (apiMeta) meta = { ...meta, ...apiMeta };
-  } catch (err) {
-    logger.debug('MCP metadata fetch fallback:', err?.message || err);
-  }
-
-  let workerTabId = tabId;
-  let createdTabId = null;
-  try {
-    if (workerTabId == null && chrome.tabs && typeof chrome.tabs.query === 'function') {
-      const existing = await chrome.tabs.query({ url: 'https://arxiv.org/*' }).catch(() => []);
-      if (Array.isArray(existing) && existing.length > 0 && existing[0].id != null) {
-        workerTabId = existing[0].id;
-      }
-    }
-    if (workerTabId == null) {
-      const opened = await openTabAndWait({ url: `https://arxiv.org/abs/${arxivId}`, active: false });
-      if (opened && !opened.timedOut && opened.id != null) {
-        workerTabId = opened.id;
-        createdTabId = opened.id;
-      }
-    }
-
-    if (workerTabId != null) {
-      try {
-        const result = await ar5ivConverter.convert(arxivId, workerTabId, {
-          includeMetadata,
-          paperInfo: meta,
-          exportOptions,
-        });
-        const fileMeta = {
-          title: result.title || meta.title,
-          authors: meta.authors,
-          year: meta.year,
-          arxivId,
-        };
-        const filename = generateFilename(fileMeta, 'md', exportOptions.filenameTemplate ? exportOptions : null);
-        return {
-          filename,
-          title: result.title || meta.title,
-          authors: meta.authors || [],
-          year: meta.year ? String(meta.year) : '',
-          arxivId,
-          url: meta.url || `https://arxiv.org/abs/${arxivId}`,
-          source: result.metadata?.source || 'arxiv-html',
-          content: result.markdown,
-          incomplete: Boolean(result.integrity && result.integrity.complete === false),
-          integrity: result.integrity || null,
-        };
-      } catch (htmlErr) {
-        logger.debug('MCP HTML conversion fell back to abstract:', htmlErr?.message || htmlErr);
-      }
-    }
-    return buildAbstractFallbackMarkdown(meta, exportOptions);
-  } finally {
-    if (createdTabId != null && chrome.tabs && typeof chrome.tabs.remove === 'function') {
-      Promise.resolve(chrome.tabs.remove(createdTabId)).catch(() => {});
-    }
-  }
-}
-
-async function handleMcpSaveToVault(message, sender, sendResponse) {
-  if (!sender || sender.id !== chrome.runtime.id || sender.tab) {
-    sendResponse({ success: false, error: 'Untrusted sender' });
-    return;
-  }
-  try {
-    let payload = message.payload;
-    if (!payload || !payload.content) {
-      if (!message.arxivId || !isValidArxivId(message.arxivId)) {
-        throw new Error('Invalid arXiv ID');
-      }
-      const exported = await exportPaperForMcp({
-        arxivId: message.arxivId,
-        url: message.url || `https://arxiv.org/abs/${message.arxivId}`,
-        tabId: message.tabId ?? null,
-      });
-      payload = {
-        filename: exported.filename,
-        content: exported.content,
-        overwrite: false,
-      };
-    }
-    const result = await mcpBridge.saveToVault(payload);
-    sendResponse({ success: true, result });
-  } catch (error) {
-    logger.warn('Direct Vault Save failed:', error);
-    sendResponse({ success: false, error: error?.message || 'Vault save failed' });
-  }
+async function exportPaperForMcp({ arxivId, options = {}, requireHtml = false }) {
+  const [stored, includeMetadata] = await Promise.all([
+    storage.getExportOptions().catch(() => ({})),
+    storage.getIncludeMetadata().catch(() => true),
+  ]);
+  return exportArxivPaper({ arxivId, requireHtml, options: { ...stored, includeMetadata, ...options } });
 }
 
 const mcpBridge = createMcpBridge({
@@ -612,9 +546,10 @@ const mcpBridge = createMcpBridge({
   tabs: chrome.tabs,
   storage: chrome.storage,
   runtime: chrome.runtime,
-  openAndWaitFn: openTabAndWait,
   exportPaperFn: exportPaperForMcp,
 });
 mcpBridge.start();
+setVault(mcpBridge);
+batch.resume().catch((error) => logger.warn('Failed to resume the batch:', error));
 
 export { processMinerUTaskInBackground, mcpBridge };

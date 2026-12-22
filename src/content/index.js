@@ -3,12 +3,11 @@
 import metadataExtractor from '@core/metadata-extractor';
 import { paperTabTitle } from './bibtex';
 import logger from '@utils/logger';
-import { isCanceledDownload, statusCardErrorText } from './status-error';
+import { isCanceledDownload, isContextInvalidated, isNoMarkdown, statusCardErrorText } from './status-error';
 import { REGEX } from '@config/constants';
 import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';
 import { handleFileDownload, handleBlobDownload } from './page-download';
-import { handleHtmlToMarkdown } from './markdown-convert';
 import { mountPdfFab } from './pdf-fab';
 import { clearHint, injectConvertButton, pdfButtonContent, setConversionHandler, setPageButtonText } from './page-buttons';
 import { svg, setChildren } from '@utils/dom';
@@ -23,6 +22,7 @@ import {
   setProgressText,
   showCanceled,
   showError,
+  showNoMarkdown,
   showResult,
   isPendingShown,
   settlePending,
@@ -77,7 +77,7 @@ async function init() {
       // popup（C-2）带 mode：markdown | mineru | pdf，并要求回传结果；快捷键不带参数
       if (message.reply) {
         onNextOutcome(sendResponse);
-        handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null);
+        handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null, { fromPopup: true, target: message.target });
         return true;
       }
       handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null);
@@ -102,11 +102,6 @@ async function init() {
     case 'CONVERSION_PROGRESS':
       updateProgressUI(message.data);
       break;
-
-    case 'CONVERT_HTML_TO_MARKDOWN':
-      // 在真实浏览器环境中执行 HTML → Markdown 转换
-      handleHtmlToMarkdown(message.data, sendResponse);
-      return true; // 保持消息通道打开以异步响应
 
     case 'DOWNLOAD_FILE':
       // 在页面环境中执行文本文件下载（使用 <a> download 属性）
@@ -136,7 +131,8 @@ async function initLanguage() {
   setProgressText(t);
 }
 
-async function handleConversionTrigger(type = 'markdown', exportOptions = null) {
+async function handleConversionTrigger(type = 'markdown', exportOptions = null, { fromPopup = false, target } = {}) {
+  const retry = () => handleConversionTrigger(type, exportOptions, { target });
   logger.info(`${type} conversion triggered`);
 
   try {
@@ -171,7 +167,7 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null) 
       if (activeButton) {
         activeButton.disabled = false;
       }
-      showError(t.content_error_offline);
+      showError(t.content_error_offline, { onRetry: retry, errorCode: 'NETWORK_OFFLINE' });
       return;
     }
 
@@ -181,6 +177,9 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null) 
       : await fetchMetadataFromAbsPage();
     if (type === 'mineru') metadata.forceMineru = true;
     if (type === 'copy') metadata.copyOnly = true;
+    if (target) metadata.target = target; // 弹窗选的去处；不带时由后台按设置决定
+    // PDF / HTML 页没有状态卡，失败原因改由系统通知告诉用户
+    if (!fromPopup && type !== 'copy' && !document.querySelector('.arxiv-md-progress')) metadata.notifyFailure = true;
     if (exportOptions && typeof exportOptions === 'object') metadata.exportOptions = exportOptions;
 
     logger.debug('Extracted metadata:', metadata);
@@ -266,13 +265,28 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null) 
             clearProgressState();
             notifyOutcome({
               ok: false,
-              error: failure.errorCode === 'COPY_UNAVAILABLE'
-                ? t.content_copy_no_html
-                : statusCardErrorText(failure, t, 'Conversion failed'),
+              error: statusCardErrorText(failure, t, 'Conversion failed'),
+              ...(failure.errorCode ? { errorCode: failure.errorCode } : {}),
             });
             return;
           }
-          (isCanceledDownload(failure) ? showCanceled : showError)(statusCardErrorText(failure, t, 'Conversion failed'));
+          const text = statusCardErrorText(failure, t, 'Conversion failed');
+          if (isNoMarkdown(failure)) {
+            showNoMarkdown(text, {
+              errorCode: failure.errorCode,
+              onPdf: () => handleConversionTrigger('pdf'),
+              onParse: () => handleConversionTrigger('mineru'),
+            });
+          } else if (failure.errorCode === 'NEED_KEY') {
+            showError(text, {
+              errorCode: 'NEED_KEY',
+              action: { label: t.err_action_settings, onClick: () => chrome.runtime.sendMessage({ type: 'OPEN_SETTINGS', tab: 'export' }) },
+            });
+          } else if (isCanceledDownload(failure)) {
+            showCanceled(text);
+          } else {
+            showError(text, { onRetry: retry, errorCode: failure.errorCode });
+          }
           return;
         }
 
@@ -300,7 +314,7 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null) 
             filename: response.data.filename,
             markdown: response.data.markdown || '',
             integrity: response.data.incomplete ? response.data.integrity : null,
-            emptyContent: !!response.data.emptyContent,
+            imagesFailed: response.data.imagesFailed,
           });
         } else {
           // R5-06：标题已是「已完成」，detail 不再重复同一句
@@ -322,7 +336,7 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null) 
       activeButton.disabled = false;
     }
 
-    showError(statusCardErrorText(error, t, 'Conversion trigger failed'));
+    showError(statusCardErrorText(error, t, 'Conversion trigger failed'), isContextInvalidated(error) ? {} : { onRetry: retry });
   }
 }
 
@@ -364,7 +378,7 @@ async function handlePdfDownloadDirect(button) {
         }
 
         if (response && (response.success === false || response.data?.success === false)) {
-          (isCanceledDownload(response) ? showCanceled : showError)(statusCardErrorText(response, t, 'PDF download failed', { download: true }));
+          (isCanceledDownload(response) ? showCanceled : showError)(statusCardErrorText(response, t, 'PDF download failed', { download: true }), { onRetry: () => handleConversionTrigger('pdf') });
           return;
         }
 
@@ -379,7 +393,7 @@ async function handlePdfDownloadDirect(button) {
   } catch (error) {
     logger.error('PDF download failed:', error);
     restoreButton();
-    (isCanceledDownload(error) ? showCanceled : showError)(statusCardErrorText(error, t, 'PDF download failed', { download: true }));
+    (isCanceledDownload(error) ? showCanceled : showError)(statusCardErrorText(error, t, 'PDF download failed', { download: true }), isContextInvalidated(error) ? {} : { onRetry: () => handleConversionTrigger('pdf') });
   }
 }
 

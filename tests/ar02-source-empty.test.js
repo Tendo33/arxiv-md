@@ -16,10 +16,10 @@ test('loadHtmlPaper：No content 页 → onError(empty_result) 并返回 null', 
   expect(isEmptyResultError(onError.mock.calls[0][0])).toBe(true);
 });
 
-test('ar5iv-converter：arXiv HTML 404 + ar5iv 空 → 抛 empty_result（不是普通 404）', async () => {
+test('ar5iv-converter：arXiv HTML 404 + ar5iv 空 → 抛 EMPTY_HTML（不是「没有 HTML」）', async () => {
   const orig = global.fetch;
   global.fetch = async (u) => (/ar5iv/.test(u) ? resp(200, noContent, 'https://ar5iv.labs.arxiv.org/html/hep-th/9711200') : resp(404, 'nf', u));
   try {
-    await expect(ar5ivConverter.convert('hep-th/9711200', null, {})).rejects.toMatchObject({ reason: 'empty_result' });
+    await expect(ar5ivConverter.convert('hep-th/9711200')).rejects.toMatchObject({ code: 'EMPTY_HTML' });
   } finally { global.fetch = orig; }
 });

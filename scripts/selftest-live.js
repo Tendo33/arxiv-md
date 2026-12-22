@@ -73,8 +73,8 @@ async function shot(page, name) {
     await p.waitForTimeout(800);
     const clip = await p.evaluate(() => navigator.clipboard.readText());
     check('abs 页转换并复制', clip.length > 5000, `len=${clip.length}`);
-    check('复制内容含引用链接', /\]\(#bib\.bib\d+\)/.test(clip));
-    check('复制内容含脚注', /\[\^1\]:/.test(clip));
+    check('正文引用是脚注，参考文献是脚注定义', /\S\[\^\d+\](?!:)/.test(clip) && /^\[\^1\]: \S/m.test(clip));
+    check('复制内容含脚注', /^\[\^note-1\]: \S/m.test(clip));
 
     const p2 = await ctx.newPage();
     await p2.goto('https://arxiv.org/abs/2106.09685', { waitUntil: 'domcontentloaded' });

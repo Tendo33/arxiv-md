@@ -23,7 +23,7 @@ describe('离线 / 网络错误', () => {
     expect(isNetworkError(Object.assign(new Error('x'), { code: 'NETWORK_OFFLINE' }), on)).toBe(true);
   });
 
-  test('部分来源 404 + 部分来源网络错误：不报断网，交给上层退回 PDF', async () => {
+  test('部分来源 404 + 部分来源网络错误：不报断网，也不断言「没有 HTML」', async () => {
     const original = global.fetch;
     const originalNav = global.navigator;
     global.fetch = jest.fn(async (url) => {
@@ -31,13 +31,23 @@ describe('离线 / 网络错误', () => {
       return { ok: false, status: 404, url: String(url), headers: { get: () => 'text/html' }, text: async () => 'Not Found' };
     });
     try {
-      const err = await converter.convert('1706.03762', null).catch((e) => e);
+      const err = await converter.convert('1706.03762').catch((e) => e);
       expect(err).toBeInstanceOf(Error);
       expect(isNetworkError(err, { onLine: true })).toBe(false);
-      expect(err.code).toBeUndefined();
+      expect(err.code).toBe('SOURCE_BUSY');
     } finally {
       global.fetch = original;
       global.navigator = originalNav;
+    }
+  });
+
+  test.each([[404, 'NO_HTML'], [429, 'SOURCE_BUSY'], [503, 'SOURCE_BUSY']])('两个来源都返回 %i → %s', async (status, code) => {
+    const original = global.fetch;
+    global.fetch = jest.fn(async (url) => ({ ok: false, status, url: String(url), headers: { get: () => 'text/html' }, text: async () => '' }));
+    try {
+      await expect(converter.convert('1706.03762')).rejects.toMatchObject({ code });
+    } finally {
+      global.fetch = original;
     }
   });
 
@@ -45,7 +55,7 @@ describe('离线 / 网络错误', () => {
     const original = global.fetch;
     global.fetch = jest.fn(async () => { throw new TypeError('Failed to fetch'); });
     try {
-      const err = await converter.convert('1706.03762', null).catch((e) => e);
+      const err = await converter.convert('1706.03762').catch((e) => e);
       expect(err.message).toBe('Failed to fetch');
       expect(err.code).toBe('NETWORK_OFFLINE');
     } finally {

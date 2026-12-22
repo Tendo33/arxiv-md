@@ -1,4 +1,5 @@
 // AF3 复审 P3：后台语言接线改成行为测试——storage 里 language=en，不完整分支 → chrome.notifications.create 收到英文
+jest.mock('@background/deliver', () => ({ __esModule: true, deliverNote: jest.fn(async ({ filename }) => ({ target: 'download', path: filename, images: 0, imagesFailed: 0 })) }));
 jest.mock('@utils/storage', () => ({
   __esModule: true,
   browserDefaultLanguage: jest.fn(() => 'zh'),
@@ -24,7 +25,6 @@ beforeEach(() => {
     storage: { sync: { get: jest.fn(async () => ({})) } },
     notifications: { create: jest.fn() },
   };
-  converter._downloadViaContentScript = jest.fn(async () => {});
   ar5iv.convert.mockResolvedValue(incompleteResult);
 });
 

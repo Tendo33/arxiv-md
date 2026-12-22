@@ -44,7 +44,17 @@ It also holds PDF parsing task state, including:
 - error messages
 - ids of PDF parsing tasks you deleted, so a restarted background worker does not download them
 
-This data is local to the browser profile that created the tasks.
+**Recent exports**: the last 20 papers you exported, for the list in the popup. Each entry has only the title, whether it succeeded, the time, and the browser's download number so the file can be shown in its folder.
+
+This data is local to the browser profile that created it.
+
+**Notes folder**: if you choose a folder in Settings, the browser gives the extension access to that folder only. The extension keeps the browser's reference to it in its own local storage (IndexedDB), writes the notes and images you save into it, and does not read your existing notes or send anything about the folder anywhere. "Turn off" in Settings removes the reference; the browser can also withdraw access at any time.
+
+**Export progress and results** (page address, title, saved file name, error code; never the article text) are kept on your device for the 20 most recent pages, so the popup can show them after it is reopened.
+
+**Batch export** keeps its list (paper IDs, titles, saved file names, error codes) on your device so it can continue after an interruption. It stays until you clear the list. Adding open tabs reads only the addresses and titles of your arxiv.org tabs, when you open the batch page.
+
+**Save images locally**: when it is on, the extension downloads the figures of the paper you export from arXiv / ar5iv, without cookies.
 
 **Save to Obsidian** (shown only after you enter a vault name) writes the paper's Markdown to your device clipboard and opens an `obsidian://` link that contains the vault name, folder and note name. The link is handled by the Obsidian app on your device; the extension sends nothing to a server for this.
 
@@ -98,7 +108,7 @@ Parsing providers are third parties, and their own terms govern how they process
 
 ### Optional Local Agent / MCP Bridge (Loopback Only)
 
-If you explicitly enable the optional **Agent / MCP & Direct Vault Save** bridge in Settings, the extension connects over WebSocket strictly to `ws://127.0.0.1:<port>` (default port `17390`) on your own computer so a local MCP server (either the repository's `mcp/server.js` or the unified [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) router) can export papers or write Markdown directly to your local vault.
+If you explicitly enable the optional **Agent / MCP & Direct Vault Save** bridge in Settings, the extension connects over WebSocket strictly to `ws://127.0.0.1:<port>` (default port `17390`) on your own computer so a local MCP server ([`to-md-mcp`](https://github.com/Tendo33/to-md-mcp)) can export papers or write Markdown directly to your local vault.
 
 - **Off by default**: no local socket connection is attempted until you enable the bridge.
 - **Loopback only**: requests never leave `127.0.0.1` and require no extra permissions.

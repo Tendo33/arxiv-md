@@ -187,7 +187,7 @@ describe('正文残留清理', () => {
 
   test('Turndown 转义的连字符还原', () => {
     // 真实结构：<math> 后紧跟 "-dimensional"，Turndown 会把行内文本开头的 - 转义成 \-
-    const md = conv('<p>$d$<span></span>-dimensional vectors and a value of <span></span>-0.60.</p>');
+    const md = conv('<p><math alttext="d"><mi>d</mi></math>-dimensional vectors and a value of <span></span>-0.60.</p>');
     expect(md).toContain('$d$-dimensional');
     expect(md).toContain('-0.60');
     expect(md).not.toMatch(/(?<!\\)\\-/);
