@@ -50,6 +50,8 @@ This data is local to the browser profile that created the tasks.
 
 **Export progress and results** (page address, title, saved file name, error code; never the article text) are kept on your device for the 20 most recent pages, so the popup can show them after it is reopened.
 
+**Batch export** keeps its list (paper IDs, titles, saved file names, error codes) on your device so it can continue after an interruption. It stays until you clear the list. Adding open tabs reads only the addresses and titles of your arxiv.org tabs, when you open the batch page.
+
 **Save images locally**: when it is on, the extension downloads the figures of the paper you export from arXiv / ar5iv, without cookies.
 
 **Save to Obsidian** (shown only after you enter a vault name) writes the paper's Markdown to your device clipboard and opens an `obsidian://` link that contains the vault name, folder and note name. The link is handled by the Obsidian app on your device; the extension sends nothing to a server for this.

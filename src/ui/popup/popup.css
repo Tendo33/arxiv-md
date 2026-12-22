@@ -378,7 +378,9 @@ body{min-width:360px}
   background: var(--surface);
   border-top: 1px solid var(--border);
 }
-@media (max-width:319px){.ft{flex-wrap:wrap;row-gap:2px}.ft .hint{display:none}}
+@media (max-width:319px){.ft{flex-wrap:wrap;row-gap:2px}}
+@media (max-width:359px){.ft .hint{display:none}}
+#batchBtn{margin-right:-4px}
 .ft>span{min-width:0;white-space:nowrap}
 .ft>span:first-child{flex:none}
 .ft>span:last-child{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;text-align:right}

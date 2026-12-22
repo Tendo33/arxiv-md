@@ -39,6 +39,7 @@
 • PDF 按标题命名：下载的是「Attention Is All You Need (2017).pdf」，不是「1706.03762.pdf」。
 • BibTeX 一键复制。
 • 直接存进笔记库：选一次笔记文件夹，之后点一下就写入 .md 和图片；也可以填 Obsidian 库名，一键新建笔记。
+• 批量导出：粘贴一组论文编号或链接，或加入已打开的论文标签页，后台逐篇转换，可暂停和重试。
 • 图片存到本地：和正文一起保存；直接下载时打成 ZIP。
 • PDF 解析（可选）：没有 HTML 版的论文，填入你自己的 PaddleOCR 或 MinerU Key 后解析 PDF，结果是含图片的 ZIP。
 • 多个入口：页面按钮、工具栏弹窗、右键菜单、快捷键 Alt+Shift+M，PDF 页还有悬浮按钮。
@@ -76,6 +77,7 @@ What it does
 • PDFs named by title: "Attention Is All You Need (2017).pdf" instead of "1706.03762.pdf".
 • Copy BibTeX in one click.
 • Save straight into your notes: pick a folder once, then one click writes the .md file and its images there. Or enter your Obsidian vault name and create the note in one click.
+• Batch export: paste a list of paper IDs or links, or add your open paper tabs. Papers are converted one by one in the background; pause and retry any time.
 • Save images locally: figures are kept with the note, or packed in a ZIP when you download.
 • PDF parsing (optional): for papers without an HTML version, parse the PDF with your own PaddleOCR or MinerU key; the result is a ZIP with images.
 • Several ways in: page buttons, toolbar popup, right-click menu, Alt+Shift+M, and a floating button on PDF pages.

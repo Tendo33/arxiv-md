@@ -18,6 +18,8 @@ import { runMigrations } from '@utils/migrations';
 import { createMcpBridge } from './mcp-bridge';
 import { setVault } from './deliver';
 import { createJobRunner } from '@utils/export-jobs';
+import { BATCH_ALARM, createBatchQueue } from './batch-queue';
+import { exportBatchPaper } from './batch-export';
 
 const actionBadge = createActionBadge(chrome.action);
 if (chrome.tabs && chrome.tabs.onUpdated) {
@@ -140,6 +142,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true, status: mcpBridge.getStatus() });
     return false;
 
+  case 'BATCH':
+    // 只有批量导出页自己能操作队列
+    if (String(sender?.url || '').startsWith(chrome.runtime.getURL('batch.html'))) handleBatch(message).catch((error) => logger.error('Batch request failed:', error));
+    sendResponse({ success: true });
+    return false;
+
   case 'mcpDecidePairing':
     // 放行别的扩展等于交出密钥：只接受本扩展自己的页面，内容脚本不行
     if (String(sender?.url || '').startsWith(chrome.runtime.getURL(''))) mcpBridge.decidePairing(message.ids, message.approve === true);
@@ -161,6 +169,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 });
+
+const batch = createBatchQueue({ area: chrome.storage.local, alarms: chrome.alarms, exportOne: exportBatchPaper });
+async function handleBatch({ op, papers, target, id }) {
+  if (op === 'add') return batch.add((papers || []).filter((paper) => isValidArxivId(paper?.id)), target);
+  if (op === 'start') return batch.start(target);
+  if (op === 'retry') return batch.retryFailed(target);
+  if (op === 'pause') return batch.pause();
+  if (op === 'remove') return batch.remove(id);
+  if (op === 'clear') return batch.clear();
+}
 
 async function handleFetchArxivApi(arxivId, sendResponse) {
   try {
@@ -496,6 +514,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === KEEP_ALIVE_ALARM) {
     resumeAndRefresh();
   }
+  if (alarm.name === BATCH_ALARM) batch.resume().catch(() => {});
 });
 resumeAndRefresh();
 // DNR 权限安装时已授予：后台启动时装好星河 Origin 规则
@@ -522,5 +541,6 @@ const mcpBridge = createMcpBridge({
 });
 mcpBridge.start();
 setVault(mcpBridge);
+batch.resume().catch((error) => logger.warn('Failed to resume the batch:', error));
 
 export { processMinerUTaskInBackground, mcpBridge };

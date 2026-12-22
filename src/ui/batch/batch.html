@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN" data-brand="arxiv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title data-i18n="batch_title">批量导出</title>
+    <link rel="stylesheet" href="ui-v3.css" />
+    <link rel="stylesheet" href="batch.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <img src="assets/icon-128.png" alt="" width="34" height="34" />
+        <div><h1 data-i18n="batch_title">批量导出</h1><p data-i18n="batch_intro"></p></div>
+      </header>
+
+      <form id="form" class="panel">
+        <label for="ids" data-i18n="batch_input">论文编号或链接</label>
+        <textarea id="ids" class="field" rows="6" spellcheck="false" autocomplete="off" aria-describedby="found target"></textarea>
+        <p id="found" role="status"></p>
+        <div class="row">
+          <button id="add" class="btn btn-primary" type="submit" disabled></button>
+          <button id="tabs" class="btn btn-secondary hidden" type="button"></button>
+        </div>
+        <p id="target"><span id="targetText"></span> <button id="chooseFolder" class="link-btn hidden" type="button" data-i18n="batch_choose_folder">选择笔记文件夹</button></p>
+      </form>
+
+      <section id="queue" class="hidden" aria-labelledby="summary">
+        <div class="queue-hd">
+          <h2 id="summary" role="status"></h2>
+          <button id="pause" class="btn btn-secondary btn-xs" type="button"></button>
+          <button id="continue" class="btn btn-primary btn-xs" type="button" data-i18n="batch_continue">继续</button>
+          <button id="retry" class="btn btn-secondary btn-xs" type="button" data-i18n="batch_retry_failed">重试失败的</button>
+          <button id="clear" class="btn btn-ghost btn-xs" type="button" data-i18n="batch_clear">清空列表</button>
+        </div>
+        <div class="bar" role="progressbar" aria-labelledby="summary" aria-valuemin="0"><i id="bar"></i></div>
+        <div id="paused" class="alert warn hidden" role="status"><div><b id="pausedTitle"></b><span id="pausedHint"></span></div></div>
+        <ul id="list" class="panel" tabindex="-1"></ul>
+      </section>
+    </main>
+    <script src="batch.js"></script>
+  </body>
+</html>

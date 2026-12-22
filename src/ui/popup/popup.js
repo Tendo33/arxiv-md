@@ -88,6 +88,7 @@ async function init() {
   $('pdfBtn').addEventListener('click', () => runExport('pdf'));
   $('vaultBtn')?.addEventListener('click', () => runPrimary('vaultBtn', runSave));
   $('saveSettingsBtn').addEventListener('click', () => openSettings('export'));
+  $('batchBtn').addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL('batch.html') }); window.close(); });
   $('footerVersion').textContent = `v${chrome.runtime.getManifest().version}`;
   bindTaskActions();
   loadShortcut();
