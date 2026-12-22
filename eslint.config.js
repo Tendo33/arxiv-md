@@ -106,4 +106,86 @@ module.exports = [
       ],
     },
   },
+  // 架构分层边界（单向依赖：config/utils -> core -> background/content/ui，入口层互不反向引用）
+  {
+    files: ['src/config/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@core/*', '@utils/*', '@background/*', '@ui/*', '@pdf-core/*', '../core/*', '../utils/*', '../background/*', '../content/*', '../ui/*'],
+              message: 'config 是最底层配置，不能依赖 core/utils/background/content/ui',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/utils/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@core/*', '@background/*', '@ui/*', '../core/*', '../background/*', '../content/*', '../ui/*'],
+              message: 'utils 不能反向依赖 core/background/content/ui',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/core/**/*.js'],
+    ignores: ['src/core/converter/index.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@background/*', '@ui/*', '../background/*', '../../background/*', '../content/*', '../../content/*', '../ui/*', '../../ui/*'],
+              message: 'core 不能依赖 background/content/ui 入口层',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/content/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@background/*', '@ui/*', '../background/*', '../ui/*'],
+              message: 'content 不能直接 import background 或 ui',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/ui/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@background/*', '../background/*', '../../background/*', '../content/*', '../../content/*'],
+              message: 'ui 不能直接 import background 或 content',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];

@@ -2,7 +2,7 @@
 import { translations } from '@config/locales';
 import { applyThemePreference } from '@core/export-options';
 import { findArxivIds } from '@core/arxiv-ids';
-import { BATCH_KEY, MAX_BATCH } from '@background/batch-queue';
+import { BATCH_KEY, MAX_BATCH } from '@config/constants';
 import { svg } from '@utils/dom';
 import { unlockFolder } from '@utils/folder-store';
 import { saveErrorText, saveTarget, saveText } from '@utils/save-panel';
