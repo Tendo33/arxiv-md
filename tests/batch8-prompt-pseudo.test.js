@@ -3,7 +3,7 @@
  * - 提示词标记只在行首且不在引号里才算模板；拼提示词的真 Python 保留 python 标签。
  * - 伪代码的 Step/Input/Output/Algorithm 行是排他特征，伪代码里写 re.compile 也不标 python。
  */
-import { guessCodeLanguage, guessPythonByHints, isPromptTemplate } from '../src/content/ar5iv-turndown-rules';
+import { guessCodeLanguage, guessPythonByHints, isPromptTemplate } from '../src/core/markdown/ar5iv-turndown-rules';
 
 describe('batch8 拼提示词的 Python 仍是 python（正例）', () => {
   test.each([

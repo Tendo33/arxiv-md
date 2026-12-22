@@ -1,4 +1,4 @@
-import { restoreMathPlaceholders } from '../src/content/ar5iv-math';
+import { restoreMathPlaceholders } from '../src/core/markdown/ar5iv-math';
 
 describe('R3 perf：数学占位符单次扫描恢复', () => {
   test('行内/块级、重复出现、字面 $ 与未知占位符保持原行为', () => {

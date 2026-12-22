@@ -23,7 +23,7 @@ import storage from '@utils/storage';
 import { downloadFile, downloadFailureKind, showNotification, DOWNLOAD_TIMEOUT_MS, DOWNLOAD_KEEPALIVE_MS } from '@utils/chrome-downloads';
 import converter from '@core/converter';
 import { translations } from '@config/locales';
-import { statusCardErrorText } from '../src/content/status-error';
+import { statusCardErrorText } from '../src/core/status-error';
 
 /**
  * 假的 chrome.downloads：

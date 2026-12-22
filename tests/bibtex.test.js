@@ -1,4 +1,4 @@
-import { buildArxivBibtex, chooseBibtex, paperTabTitle } from '../src/content/bibtex';
+import { buildArxivBibtex, chooseBibtex, paperTabTitle } from '../src/core/bibtex';
 
 describe('BibTeX and tab title', () => {
   test('builds a citeable record and escapes BibTeX special characters', () => {

@@ -8,7 +8,7 @@ import path from 'path';
 import zlib from 'zlib';
 import { parseHTML, Node } from 'linkedom';
 import ar5ivConverter, { rescueEscapedContent } from '../src/core/converter/ar5iv-converter';
-import { convertAr5ivDocument } from '../src/content/markdown-convert';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
 
 const DIR = path.join(__dirname, 'fixtures', 'af3');
 

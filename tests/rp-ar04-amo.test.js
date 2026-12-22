@@ -8,8 +8,8 @@ import { parseHTML } from 'linkedom';
 import manifest from '../src/manifest.json';
 import { translations } from '../src/config/locales';
 import { mountPdfFab } from '../src/content/pdf-fab';
-import { preprocessAr5ivElements } from '../src/content/ar5iv-elements';
-import { preprocessAuthorsAndMetadata, preprocessTables } from '../src/content/ar5iv-structure';
+import { preprocessAr5ivElements } from '../src/core/markdown/ar5iv-elements';
+import { preprocessAuthorsAndMetadata, preprocessTables } from '../src/core/markdown/ar5iv-structure';
 import { h, svg, setChildren, copyChildren } from '../src/utils/dom';
 
 function walk(dir) {

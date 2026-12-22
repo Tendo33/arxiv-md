@@ -1,6 +1,6 @@
 import { parseHTML, Node } from 'linkedom';
 import { createTaskRow } from '../src/ui/popup/task-list';
-import { preprocessAr5ivElements } from '../src/content/ar5iv-elements';
+import { preprocessAr5ivElements } from '../src/core/markdown/ar5iv-elements';
 
 describe('escaping', () => {
   beforeAll(() => { global.Node = Node; });

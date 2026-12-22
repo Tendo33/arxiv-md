@@ -5,7 +5,7 @@
 import { parseHTML } from 'linkedom';
 import { translations } from '../src/config/locales';
 import { showCanceled, showError } from '../src/content/progress-ui';
-import { isCanceledDownload, statusCardErrorText } from '../src/content/status-error';
+import { isCanceledDownload, statusCardErrorText } from '../src/core/status-error';
 
 const t = translations.en; // progress-ui 在 node 测试环境下用 en
 

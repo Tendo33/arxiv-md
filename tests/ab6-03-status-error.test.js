@@ -1,7 +1,7 @@
 jest.mock('@utils/logger', () => ({ __esModule: true, default: { error: jest.fn(), info: jest.fn(), warn: jest.fn(), debug: jest.fn() } }));
 import logger from '@utils/logger';
 import { translations } from '../src/config/locales';
-import { statusCardErrorText } from '../src/content/status-error';
+import { statusCardErrorText } from '../src/core/status-error';
 
 describe('AB6-03 状态卡不显示原始英文报错', () => {
   beforeEach(() => logger.error.mockClear());

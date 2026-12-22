@@ -4,7 +4,7 @@
  */
 import { parseHTML } from 'linkedom';
 import ar5ivConverter from '../src/core/converter/ar5iv-converter';
-import { convertAr5ivDocument } from '../src/content/markdown-convert';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
 
 const html = `<!doctype html><html><body><article class="ltx_document">
 <h1 class="ltx_title ltx_title_document">Generative Adversarial Nets<span class="ltx_pubnotes"><span class="ltx_pubnotes_content"><span class="ltx_pubnote ltx_role_thanks"><span class="ltx_note_name">Thanks: </span><span class="ltx_text ltx_font_bold">A is visiting B.</span></span><span class="ltx_pubnote ltx_role_thanks"><span class="ltx_note_name">Thanks: </span><span class="ltx_text ltx_font_bold">C is a Fellow.</span></span></span></span></h1>

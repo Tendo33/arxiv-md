@@ -1,6 +1,6 @@
 import { parseHTML } from 'linkedom';
 import { showPending, showError, showSuccess, setProgressState, settlePending, isPendingShown, SUCCESS_VISIBLE_MS } from '../src/content/progress-ui';
-import { statusCardErrorText } from '../src/content/status-error';
+import { statusCardErrorText } from '../src/core/status-error';
 import { translations } from '../src/config/locales';
 
 const t = translations.en;

@@ -1,5 +1,5 @@
-import { copyChildren } from '../utils/dom.js';
-import logger from '../utils/logger.js';
+import { copyChildren } from '../../utils/dom.js';
+import logger from '../../utils/logger.js';
 import { resolvePaperAssetUrl } from './paper-assets.js';
 
 /**

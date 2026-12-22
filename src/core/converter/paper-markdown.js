@@ -4,8 +4,8 @@
  */
 import { parseHTML } from 'linkedom';
 import logger from '../../utils/logger.js';
-import { convertAr5ivDocument } from '../../content/markdown-convert.js';
-import { buildArxivBibtex } from '../../content/bibtex.js';
+import { convertAr5ivDocument } from '../markdown/markdown-convert.js';
+import { buildArxivBibtex } from '../bibtex.js';
 import { assertSavableMarkdown } from '@pdf-core/output/pre-save';
 import { buildFrontMatter } from '../export-options.js';
 import { assessIntegrity, measureMarkdown, measureSource } from './integrity.js';

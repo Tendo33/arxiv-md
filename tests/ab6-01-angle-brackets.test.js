@@ -7,8 +7,8 @@ import path from 'path';
 import zlib from 'zlib';
 import { parseHTML, Node } from 'linkedom';
 import ar5ivConverter from '../src/core/converter/ar5iv-converter';
-import { convertAr5ivDocument } from '../src/content/markdown-convert';
-import { postProcessMarkdown } from '../src/content/markdown-postprocess';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
+import { postProcessMarkdown } from '../src/core/markdown/markdown-postprocess';
 
 const exportMd = (id) => {
   global.Node = Node;

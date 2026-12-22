@@ -6,7 +6,7 @@ import logger from '@utils/logger';
 import ar5ivConverter from './converter/ar5iv-converter';
 import { arxivApiUrl, parseArxivAtom, yearFromArxivId } from './arxiv-api';
 import { buildFrontMatter, generateFilename } from './export-options';
-import { buildArxivBibtex } from '../content/bibtex';
+import { buildArxivBibtex } from '@core/bibtex';
 
 /**
  * Build a fallback Markdown document from metadata + abstract when a paper has no HTML version.

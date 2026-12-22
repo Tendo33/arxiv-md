@@ -3,7 +3,7 @@
  * - $…$：开头 $ 后不是空白，结尾 $ 前不是空白、后不是数字（Pandoc 规则）；货币 $5 … $10 不算公式。
  * - 行内代码：CommonMark 的等长反引号串配对（支持 ``a`b``）；5 万个反引号 < 100ms。
  */
-import { replaceOutsideProtected } from '../src/content/markdown-postprocess';
+import { replaceOutsideProtected } from '../src/core/markdown/markdown-postprocess';
 
 const strip = (s) => replaceOutsideProtected(s, (t) => t.replace(/<\/?b>/g, ''));
 

@@ -3,7 +3,7 @@ import { copyText } from '@utils/clipboard';
 import { ICON_MARKDOWN, ICON_PDF } from './page-icons';
 import metadataExtractor from '@core/metadata-extractor';
 import logger from '@utils/logger';
-import { buildArxivBibtex, chooseBibtex } from './bibtex';
+import { buildArxivBibtex, chooseBibtex } from '@core/bibtex';
 import { PAGE_BUTTON_STYLES } from './page-button-styles';
 import { detectPageTheme } from './page-theme';
 import storage from '@utils/storage';
