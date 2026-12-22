@@ -1,4 +1,5 @@
 import { h, svg, setChildren } from '@utils/dom';
+import { copyText } from '@utils/clipboard';
 import { ICON_MARKDOWN, ICON_PDF } from './page-icons';
 import metadataExtractor from '@core/metadata-extractor';
 import logger from '@utils/logger';
@@ -149,27 +150,6 @@ export async function injectConvertButton() {
   }
 }
 
-async function writeClipboard(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return;
-    } catch (error) {
-      logger.debug('Async clipboard rejected:', error);
-    }
-  }
-  const area = document.createElement('textarea');
-  area.value = text;
-  area.setAttribute('readonly', '');
-  area.style.position = 'fixed';
-  area.style.left = '-9999px';
-  document.body.appendChild(area);
-  area.select();
-  const copied = document.execCommand('copy');
-  area.remove();
-  if (!copied) throw new Error('copy failed');
-}
-
 async function copyBibtex(button, hintEl) {
   const metadata = metadataExtractor.extractFromAbsPage(document);
   const fallback = buildArxivBibtex(metadata);
@@ -181,12 +161,12 @@ async function copyBibtex(button, hintEl) {
       const response = await fetch(`https://arxiv.org/bibtex/${encodeURIComponent(id)}`);
       if (response.ok) official = await response.text();
     }
-    await writeClipboard(chooseBibtex(official, fallback));
+    await copyText(chooseBibtex(official, fallback));
     setHint(hintEl, t.content_bibtex_copied);
   } catch (error) {
     logger.warn('BibTeX copy failed:', error);
     try {
-      await writeClipboard(fallback);
+      await copyText(fallback);
       setHint(hintEl, t.content_bibtex_copied);
     } catch (copyError) {
       logger.error('BibTeX fallback copy failed:', copyError);
