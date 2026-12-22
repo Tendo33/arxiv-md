@@ -157,7 +157,7 @@ function loadPlaywright() {
           };
         }, resp);
         await p.goto(`chrome-extension://${id}/settings.html`);
-        await p.click('#tab-export');
+        await p.click('#tab-pdf');
         await p.waitForSelector('#providerKey', { timeout: 10000 });
         await p.waitForTimeout(500);
         await p.fill('#providerKey', 'fixture-key-e2e');
