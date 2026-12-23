@@ -21,6 +21,8 @@ const clean = (node, label) => String(node?.textContent || '').replace(/\s+/g, '
  */
 export function readPaperList(doc) {
   const papers = new Map();
+  // 列表页会列出每篇有哪些格式；搜索结果页和有些作者页一篇都不列 HTML，那就无从知道
+  const listsHtml = Boolean(doc.querySelector('dl dt a[href*="/html/"]'));
   for (const row of doc.querySelectorAll('dl dt, li.arxiv-result')) {
     const result = row.tagName === 'LI';
     const id = extractArxivId(row.querySelector('a[href*="/abs/"]')?.getAttribute('href')?.replace(/^\/abs\//, 'https://arxiv.org/abs/'));
@@ -31,8 +33,7 @@ export function readPaperList(doc) {
       id,
       title: clean(info?.querySelector(result ? 'p.title' : '.list-title'), /^Title:/) || `arXiv:${id}`,
       authors: clean(info?.querySelector(result ? 'p.authors' : '.list-authors'), /^Authors?:/).replace(/ ,/g, ','),
-      // 列表页会列出每篇有哪些格式；搜索结果页不列 HTML，无从知道
-      noHtml: !result && Boolean(row.querySelector('a[href*="/pdf/"]')) && !row.querySelector('a[href*="/html/"]'),
+      noHtml: !result && listsHtml && Boolean(row.querySelector('a[href*="/pdf/"]')) && !row.querySelector('a[href*="/html/"]'),
     });
   }
   return [...papers.values()];

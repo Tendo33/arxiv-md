@@ -32,4 +32,6 @@ test('reads search results; HTML availability is unknown there', () => {
 test('reads an author page, where every entry is wrapped in a div', () => {
   expect(read('<dl><div class="mathjax"><dt><a href="/abs/1305.1476">arXiv:1305.1476</a></dt><dd><div class="list-title mathjax">Title: One</div></dd></div><div class="mathjax"><dt><a href="/abs/1003.1345">arXiv:1003.1345</a></dt><dd><div class="list-title mathjax">Title: Two</div></dd></div></dl>')
     .map(({ id, title }) => [id, title])).toEqual([['1305.1476', 'One'], ['1003.1345', 'Two']]);
+  // 整页都没列 HTML：不能断定这些论文没有
+  expect(read('<dl><dt><a href="/abs/1305.1476">arXiv:1305.1476</a> [<a href="/pdf/1305.1476">pdf</a>]</dt><dd></dd></dl>')[0].noHtml).toBe(false);
 });
