@@ -17,7 +17,7 @@ import { createActionBadge, handleShortcutResult, conversionBadgeState } from '.
 import { createContextMenus } from './context-menu';
 import { runMigrations } from '@utils/migrations';
 import { createMcpBridge } from './mcp-bridge';
-import { setVault } from './deliver';
+import { deliverNote, setVault } from './deliver';
 import { createJobRunner } from '@utils/export-jobs';
 import { BATCH_ALARM, createBatchQueue } from './batch-queue';
 import { exportBatchPaper } from './batch-export';
@@ -91,6 +91,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   case 'DOWNLOAD_PDF':
     if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('DOWNLOAD_PDF');
     handleDownloadPdf(message.data, sendResponse, sender);
+    return true;
+
+  case 'SAVE_NOTE':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('SAVE_NOTE');
+    handleSaveNote(message.data, sendResponse);
     return true;
 
   case 'FETCH_ARXIV_API':
@@ -300,6 +305,19 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
     logger.error('Conversion failed:', error);
     actionBadge.finish(tabId, false);
     sendResponse({ success: false, error: error.message || 'Unknown error' });
+  }
+}
+
+/** 预览页里挑好的内容：已经是 Markdown，只差保存 */
+async function handleSaveNote({ markdown, filename, target }, sendResponse) {
+  try {
+    const saved = await deliverNote({ markdown, filename, target });
+    remember({ ok: true, filename, downloadId: saved.downloadId });
+    sendResponse({ success: true, ...saved });
+  } catch (error) {
+    logger.error('Saving the picked note failed:', error);
+    remember({ ok: false, filename });
+    sendResponse({ success: false, error: error.message, errorCode: error.code || (target === 'mcp' ? 'mcp_failed' : 'save_failed'), folder: error.details?.folder });
   }
 }
 
