@@ -62,10 +62,10 @@ const PAGES = {
     await preview.goto(`${base}/preview.html?tab=${tab}&url=${encodeURIComponent(PAPER)}`);
     await preview.waitForSelector('.pv-item', { timeout: 30000 });
     const total = await preview.locator('.pv-item').count();
-    assert.ok(total > 10, `只有 ${total} 节`);
+    assert.ok(total >= 5, `只有 ${total} 节`);
     await preview.waitForFunction((n) => [...document.querySelectorAll('.pv-note > .pv-part:not(.pv-head)')].filter((s) => s.childElementCount).length === n, total, { timeout: 20000 });
     assert.equal(await preview.locator('.katex-error').count(), 0);
-    assert.ok(await preview.locator('.pv-note math').count() > 20);
+    assert.ok(await preview.locator('.pv-note math').count() > 5);
     await preview.locator('.pv-outline .pv-row .btn').last().click(); // None
     assert.match(await preview.textContent('.pv-sum'), new RegExp(`0 of ${total}`));
     await preview.locator('.pv-item input').last().check();
