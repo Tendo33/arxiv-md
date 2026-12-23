@@ -32,7 +32,7 @@ async function main() {
       return { ...await saveTarget({ mcpStatus: res?.status, obsidianVault: vault }), vault, folder };
     },
     async save(pick, kind, markdown) {
-      const res = await chrome.runtime.sendMessage({ type: 'SAVE_NOTE', data: { markdown: pick(markdown), filename, target: kind } });
+      const res = await chrome.runtime.sendMessage({ type: 'SAVE_NOTE', data: { markdown: pick(markdown), filename, title: /^# (.+)$/m.exec(markdown)?.[1], target: kind } });
       if (!res?.success) throw Object.assign(new Error(res?.error), { code: res?.errorCode, folder: res?.folder });
       return { path: res.path, note: res.imagesFailed ? saveText(lang)('imagesFailed', { failed: res.imagesFailed }) : '' };
     },

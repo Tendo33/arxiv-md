@@ -132,12 +132,13 @@ const picked = () => {
 
 function renderPickCount() {
   const n = picked().length;
-  const usable = picks.filter((paper) => !paper.noHtml).length;
-  $('pickAdd').disabled = !n;
-  $('pickAdd').textContent = n ? t('batch_pick_add', { n }) : t('batch_pick_none');
-  $('pickAll').checked = n > 0 && n === usable;
+  const available = picks.filter((paper) => !paper.noHtml).length;
+  const usable = Math.min(available, MAX_BATCH); // 一批装不下整页时，全选勾前面这些
+  $('pickAdd').disabled = !n || n > MAX_BATCH;
+  $('pickAdd').textContent = n ? t(n > MAX_BATCH ? 'batch_pick_over' : 'batch_pick_add', { n, max: MAX_BATCH }) : t('batch_pick_none');
+  $('pickAll').checked = n > 0 && n >= usable;
   $('pickAll').indeterminate = n > 0 && n < usable;
-  $('pickAllText').textContent = t('batch_pick_all', { n: usable });
+  $('pickAllText').textContent = t(available > MAX_BATCH ? 'batch_pick_first' : 'batch_pick_all', { n: usable, total: picks.length });
 }
 
 function pickRow(paper) {
@@ -159,7 +160,7 @@ async function loadPicks(url) {
   try {
     const response = await fetch(url, { credentials: 'omit' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    picks = readPaperList(new DOMParser().parseFromString(await response.text(), 'text/html')).slice(0, MAX_BATCH);
+    picks = readPaperList(new DOMParser().parseFromString(await response.text(), 'text/html'));
   } catch {
     $('pickStatus').textContent = t('batch_pick_failed');
     $('pickRetry').classList.remove('hidden');
@@ -175,7 +176,7 @@ function bindPicker(url) {
   $('pickRetry').addEventListener('click', () => loadPicks(url));
   $('pickList').addEventListener('change', renderPickCount);
   $('pickAll').addEventListener('change', () => {
-    for (const box of $('pickList').querySelectorAll('input:not(:disabled)')) box.checked = $('pickAll').checked;
+    [...$('pickList').querySelectorAll('input:not(:disabled)')].forEach((box, i) => { box.checked = $('pickAll').checked && i < MAX_BATCH; });
     renderPickCount();
   });
   $('pick').addEventListener('submit', async (event) => {

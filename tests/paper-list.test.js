@@ -28,3 +28,8 @@ test('reads a listing page: titles, authors, missing HTML, no duplicates', () =>
 test('reads search results; HTML availability is unknown there', () => {
   expect(read(SEARCH)).toEqual([{ id: '2612.37755', title: 'ConvNets Beat Transformers', authors: 'Chaohao Yang, Anand Bhattad', noHtml: false }]);
 });
+
+test('reads an author page, where every entry is wrapped in a div', () => {
+  expect(read('<dl><div class="mathjax"><dt><a href="/abs/1305.1476">arXiv:1305.1476</a></dt><dd><div class="list-title mathjax">Title: One</div></dd></div><div class="mathjax"><dt><a href="/abs/1003.1345">arXiv:1003.1345</a></dt><dd><div class="list-title mathjax">Title: Two</div></dd></div></dl>')
+    .map(({ id, title }) => [id, title])).toEqual([['1305.1476', 'One'], ['1003.1345', 'Two']]);
+});

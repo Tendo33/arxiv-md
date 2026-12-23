@@ -309,14 +309,14 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
 }
 
 /** 预览页里挑好的内容：已经是 Markdown，只差保存 */
-async function handleSaveNote({ markdown, filename, target }, sendResponse) {
+async function handleSaveNote({ markdown, filename, title, target }, sendResponse) {
   try {
     const saved = await deliverNote({ markdown, filename, target });
-    remember({ ok: true, filename, downloadId: saved.downloadId });
+    remember({ ok: true, title, filename, downloadId: saved.downloadId });
     sendResponse({ success: true, ...saved });
   } catch (error) {
     logger.error('Saving the picked note failed:', error);
-    remember({ ok: false, filename });
+    remember({ ok: false, title, filename });
     sendResponse({ success: false, error: error.message, errorCode: error.code || (target === 'mcp' ? 'mcp_failed' : 'save_failed'), folder: error.details?.folder });
   }
 }

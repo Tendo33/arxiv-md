@@ -16,12 +16,12 @@ export function paperListUrl(url) {
 const clean = (node, label) => String(node?.textContent || '').replace(/\s+/g, ' ').trim().replace(label, '').trim();
 
 /**
- * 列表页是 <dt> 编号 + <dd> 题录，搜索结果是 li.arxiv-result；作者页和列表页同构。
+ * 列表页是 <dt> 编号 + <dd> 题录，搜索结果是 li.arxiv-result；作者页的每一对外面多包一层 div。
  * @returns {{ id: string, title: string, authors: string, noHtml: boolean }[]} 去重，保持页面上的顺序
  */
 export function readPaperList(doc) {
   const papers = new Map();
-  for (const row of doc.querySelectorAll('dl > dt, li.arxiv-result')) {
+  for (const row of doc.querySelectorAll('dl dt, li.arxiv-result')) {
     const result = row.tagName === 'LI';
     const id = extractArxivId(row.querySelector('a[href*="/abs/"]')?.getAttribute('href')?.replace(/^\/abs\//, 'https://arxiv.org/abs/'));
     if (!id || papers.has(id)) continue;
