@@ -10,6 +10,7 @@ import { refocusTask } from './task-focus';
 import { renderTaskRows, setTaskListLanguage, alignRowNotes } from './task-list';
 import { bindListScroll, fitListToHalfRow, refitOnResize } from './list-scroll';
 import { pageContext, recentTasks } from './page-context';
+import { paperListUrl } from '@core/paper-list';
 import { renderShortcutGuide } from './shortcut-guide';
 import { providerLabel } from '@config/pdf-providers';
 import { svg } from '@utils/dom';
@@ -99,6 +100,7 @@ async function init() {
   $('vaultBtn')?.addEventListener('click', () => runPrimary('vaultBtn', runSave));
   $('saveSettingsBtn').addEventListener('click', () => openSettings('save'));
   $('batchBtn').addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL('batch.html') }); window.close(); });
+  $('pickBtn').addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL(`batch.html?from=${encodeURIComponent(paperListUrl(tabUrl))}`) }); window.close(); });
   $('footerVersion').textContent = `v${chrome.runtime.getManifest().version}`;
   bindTaskActions();
   loadShortcut();
@@ -231,7 +233,11 @@ function renderContext() {
   const tr = t();
   const supported = ctx.supported;
   $('ctxCard').classList.toggle('hidden', !supported);
-  $('unsupported').classList.toggle('hidden', supported);
+  // 列表页和搜索页上没有「当前论文」，导出按钮用不上，换成从这一页里挑
+  const listPage = !supported && Boolean(paperListUrl(tabUrl));
+  $('listPage').classList.toggle('hidden', !listPage);
+  $('acts').classList.toggle('hidden', listPage);
+  $('unsupported').classList.toggle('hidden', supported || listPage);
   $('quickBar')?.classList.toggle('hidden', !supported);
   const disabled = !supported || ctx.loading || busy;
   ['exportBtn', 'copyBtn', 'mineruBtn', 'pdfBtn', 'vaultBtn'].forEach((id) => {

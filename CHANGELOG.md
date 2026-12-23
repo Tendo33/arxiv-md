@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+- **Pick papers from a listing or search page**: On arXiv listing, search and author pages the popup now offers "Pick papers" instead of four disabled buttons. Tick the papers you want and they go to the batch export queue. Papers without an HTML version are marked and can't be ticked.
+
 ## [1.8.1] - 2026-12-23
 
 ### 安全

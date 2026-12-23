@@ -7,6 +7,7 @@ import { svg } from '@utils/dom';
 import { unlockFolder } from '@utils/folder-store';
 import { saveErrorText, saveTarget, saveText } from '@utils/save-panel';
 import storage from '@utils/storage';
+import { paperListUrl, readPaperList } from '@core/paper-list';
 import { pageContext } from '../popup/page-context';
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +18,8 @@ const PAUSE_TEXT = { NETWORK_OFFLINE: 'batch_paused_offline', SOURCE_BUSY: 'batc
 let lang = 'en';
 let target = { kind: '', name: '' };
 let openPapers = [];
+let picks = []; // 从列表页读到的论文
+let revealQueue = false; // 刚从列表里加了论文：队列一画出来就滚过去
 let batch = { status: 'idle', items: [] };
 
 const t = (key, vars = {}) => Object.entries(vars).reduce((text, [name, value]) => text.replace(`{${name}}`, value), translations[lang][key]);
@@ -122,6 +125,71 @@ async function loadTabs() {
   renderForm();
 }
 
+const picked = () => {
+  const ids = new Set([...$('pickList').querySelectorAll(':checked')].map((x) => x.value));
+  return picks.filter((paper) => ids.has(paper.id));
+};
+
+function renderPickCount() {
+  const n = picked().length;
+  const usable = picks.filter((paper) => !paper.noHtml).length;
+  $('pickAdd').disabled = !n;
+  $('pickAdd').textContent = n ? t('batch_pick_add', { n }) : t('batch_pick_none');
+  $('pickAll').checked = n > 0 && n === usable;
+  $('pickAll').indeterminate = n > 0 && n < usable;
+  $('pickAllText').textContent = t('batch_pick_all', { n: usable });
+}
+
+function pickRow(paper) {
+  const li = document.createElement('li');
+  const label = document.createElement('label');
+  const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: paper.id, disabled: paper.noHtml });
+  const name = Object.assign(document.createElement('span'), { className: 'name', textContent: paper.title });
+  const by = Object.assign(document.createElement('span'), { className: 'by', textContent: paper.noHtml ? t('batch_pick_no_html') : [paper.id, paper.authors].filter(Boolean).join(' · ') });
+  label.append(box, name, by);
+  li.append(label);
+  return li;
+}
+
+/** 弹窗在列表页、搜索页点「挑选论文」打开本页：把那一页重新取一次，列出来勾选 */
+async function loadPicks(url) {
+  $('pick').classList.remove('hidden');
+  $('pickRetry').classList.add('hidden');
+  $('pickStatus').textContent = t('batch_pick_loading');
+  try {
+    const response = await fetch(url, { credentials: 'omit' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    picks = readPaperList(new DOMParser().parseFromString(await response.text(), 'text/html')).slice(0, MAX_BATCH);
+  } catch {
+    $('pickStatus').textContent = t('batch_pick_failed');
+    $('pickRetry').classList.remove('hidden');
+    return;
+  }
+  $('pickStatus').textContent = picks.length ? '' : t('batch_pick_empty');
+  $('pickList').replaceChildren(...picks.map(pickRow));
+  for (const id of ['pickList', 'pickFoot', 'pickAllRow']) $(id).classList.toggle('hidden', !picks.length);
+  renderPickCount();
+}
+
+function bindPicker(url) {
+  $('pickRetry').addEventListener('click', () => loadPicks(url));
+  $('pickList').addEventListener('change', renderPickCount);
+  $('pickAll').addEventListener('change', () => {
+    for (const box of $('pickList').querySelectorAll('input:not(:disabled)')) box.checked = $('pickAll').checked;
+    renderPickCount();
+  });
+  $('pick').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const papers = picked().map(({ id, title }) => ({ id, title }));
+    if (!papers.length) return;
+    revealQueue = true;
+    await send('add', { papers, target: await saveKind() });
+    for (const box of $('pickList').querySelectorAll(':checked')) box.checked = false;
+    renderPickCount();
+  });
+  return loadPicks(url);
+}
+
 async function init() {
   lang = translations[await storage.getLanguage()] ? await storage.getLanguage() : 'en';
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
@@ -150,12 +218,16 @@ async function init() {
     if (area !== 'local' || !changes[BATCH_KEY]) return;
     batch = changes[BATCH_KEY].newValue;
     renderQueue();
+    if (!revealQueue || !batch.items.length) return;
+    revealQueue = false;
+    $('queue').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
   window.addEventListener('focus', () => { loadTarget(); loadTabs(); }); // 从设置页选完文件夹、又开了论文之后回来
   batch = { ...batch, ...(await chrome.storage.local.get(BATCH_KEY))[BATCH_KEY] };
   renderQueue();
   renderForm();
-  await Promise.all([loadTarget(), loadTabs()]);
+  const from = paperListUrl(new URLSearchParams(location.search).get('from'));
+  await Promise.all([loadTarget(), loadTabs(), from && bindPicker(from)]);
 }
 
 init();

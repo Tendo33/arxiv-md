@@ -266,6 +266,8 @@ body{min-width:360px}
 .empty .empty-title { color: var(--text); font: 600 var(--fs-md)/1.3 var(--font-sans); }
 .empty .empty-desc { color: var(--text-2); font-size: var(--fs-xs); line-height: 1.55; max-width: 280px; }
 
+#listPage .btn{align-self:stretch;min-height:38px;margin-top:8px}
+
 /* Action grid: Export & Copy full-width primary path, PDF Parse / Download PDF paired below */
 .acts{display:grid;gap:8px}
 .acts{grid-template-columns:repeat(2,minmax(0,1fr))}
