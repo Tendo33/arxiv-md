@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-23
+
+### 安全
+- 升级扩展内置的 HTML 解析依赖（`htmlparser2` 12、`domutils` 4.1），修复 6 个已公开的安全漏洞。功能没有变化。
+
 ## [1.8.0] - 2026-12-23
 
 ### 新增
