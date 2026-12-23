@@ -21,6 +21,8 @@ export function setProgressText(next) {
 export function updateProgressUI(progress) {
   const progressIndicator = document.querySelector('.arxiv-md-progress');
   if (!progressIndicator) return;
+  // 结果已经出来了：晚到的进度不能把它盖回「进行中」
+  if (progressIndicator.querySelector('.arxiv-md-result-actions')) return;
 
   const stageText = {
     checking: t.content_progress_checking,
@@ -460,7 +462,7 @@ function removeResultActions(progressIndicator) {
  * 显示文件名，有 Markdown 时提供“复制 Markdown”按钮。
  */
 export function showResult({ filename = '', markdown = '', integrity = null, imagesFailed = 0 } = {}) {
-  notifyOutcome({ ok: true, filename, incomplete: !!integrity, imagesFailed });
+  notifyOutcome({ ok: true, filename, markdown, incomplete: !!integrity, imagesFailed });
   const saved = [
     filename ? t.content_result_saved.replace('{filename}', filename) : '',
     imagesFailed ? saveText(lang())('imagesFailed', { failed: imagesFailed }) : '',

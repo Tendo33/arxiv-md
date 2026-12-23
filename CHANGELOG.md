@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 - **Pick papers from a listing or search page**: On arXiv listing, search and author pages the popup now offers "Pick papers" instead of four disabled buttons. Tick the papers you want and they go to the batch export queue. Papers without an HTML version are marked and can't be ticked.
+- **The export button is always within reach**: arXiv's HTML reading pages now have the floating button too, and abstract pages show it whenever the page buttons are off screen, which on phones was more than a screen down. A bubble next to it names the saved file, offers "Copy Markdown", or says why the export failed. Exports started with the shortcut show the same feedback.
 
 ## [1.8.1] - 2026-12-23
 

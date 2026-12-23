@@ -11,6 +11,7 @@ import { handleFileDownload, handleBlobDownload } from './page-download';
 import { mountPdfFab } from './pdf-fab';
 import { clearHint, injectConvertButton, pdfButtonContent, setConversionHandler, setPageButtonText } from './page-buttons';
 import { svg, setChildren } from '@utils/dom';
+import { writeClipboard } from '@utils/clipboard';
 import { ICON_SPINNER } from './page-icons';
 import {
   clearProgressState,
@@ -43,7 +44,7 @@ let t = translations.en;
 // 检查是否在 arXiv 页面
 const isArxivAbsPage = REGEX.ARXIV_ABS_PAGE.test(window.location.href);
 const isArxivPdfPage = REGEX.ARXIV_PDF_PAGE.test(window.location.href);
-// 官方 HTML 版（/html/<id>）：不注入按钮，只响应快捷键，元数据和 PDF 页一样从 abs 页取
+// 官方 HTML 版（/html/<id>）：只有右下角的悬浮按钮，元数据和 PDF 页一样从 abs 页取
 const isArxivHtmlPage = REGEX.ARXIV_HTML_PAGE.test(window.location.href);
 
 if (!isArxivAbsPage && !isArxivPdfPage && !isArxivHtmlPage) {
@@ -65,8 +66,8 @@ async function init() {
   // 注入转换按钮
   await injectConvertButton();
 
-  // A3-1：PDF 页悬浮按钮（默认显示，设置里可关）
-  if (isArxivPdfPage) await setupPdfFab();
+  // A3-1：右下角悬浮按钮（默认显示，设置里可关）
+  await setupFab();
 
   // 监听来自 Background 的消息
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -147,6 +148,7 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null, 
     }
 
     clearHint(hintIndicator);
+    if (type === 'markdown' && !fromPopup) trackOnFab();
     // 复制是弹窗里的动作：页面在弹窗后面，不闪进度卡，结果只在弹窗里给
     if (type !== 'copy') {
       setProgressState({
@@ -410,12 +412,13 @@ async function fetchMetadataFromAbsPage() {
 
 
 let pdfFab = null;
-async function setupPdfFab() {
+let buttonsObserver = null;
+async function setupFab() {
   const show = await storage.getShowPdfFab().catch(() => true);
   if (show) mountFab();
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync' || !changes.showPdfFab) return;
-    if (changes.showPdfFab.newValue === false) { if (pdfFab) { pdfFab.remove(); pdfFab = null; } }
+    if (changes.showPdfFab.newValue === false) { buttonsObserver?.disconnect(); if (pdfFab) { pdfFab.remove(); pdfFab = null; } }
     else if (!pdfFab) mountFab();
   });
 }
@@ -425,11 +428,34 @@ function mountFab() {
     labels: {
       idle: t.content_fab_idle, run: t.content_fab_run, ok: t.content_fab_ok, err: t.content_fab_err,
     },
-    onClick: () => {
-      const fab = pdfFab;
-      fab.setState('run');
-      onNextOutcome((res) => fab.setState(res && res.ok ? 'ok' : 'err'));
-      handleConversionTrigger('markdown');
-    },
+    onClick: () => handleConversionTrigger('markdown'),
+  });
+  // 摘要页的按钮在投稿记录下面，看得见它时不再放第二个
+  const buttons = document.querySelector('.arxiv-md-btn-container');
+  if (!buttons) return;
+  pdfFab.setHidden(true);
+  buttonsObserver = new IntersectionObserver(([entry]) => pdfFab?.setHidden(entry.isIntersecting));
+  buttonsObserver.observe(buttons);
+}
+
+/** 悬浮按钮和气泡跟着这次导出走；快捷键发起的也一样，不再只有系统通知 */
+function trackOnFab() {
+  const fab = pdfFab;
+  if (!fab) return;
+  fab.setState('run');
+  fab.showTip('');
+  onNextOutcome((res) => {
+    fab.setState(res && res.ok ? 'ok' : 'err');
+    if (fab.button.hidden) return; // 结果卡片就在眼前
+    const card = document.querySelector('.arxiv-md-btn-container');
+    if (res?.ok) {
+      const { markdown } = res;
+      fab.showTip(res.filename ? t.content_result_saved.replace('{filename}', res.filename) : res.message, markdown ? {
+        label: t.content_btn_copy_md,
+        onClick: async () => (await writeClipboard(markdown) ? t.content_copy_done : t.content_copy_failed),
+      } : null);
+    } else {
+      fab.showTip(res?.error, card ? { label: t.content_fab_options, onClick: () => card.scrollIntoView({ block: 'center' }) } : null);
+    }
   });
 }

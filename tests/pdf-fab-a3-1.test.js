@@ -39,14 +39,27 @@ describe('A3-1 PDF 页悬浮按钮', () => {
     expect(document.getElementById('arxiv-md-pdf-fab')).toBeNull();
   });
 
-  test('默认显示；设置页有开关并即时保存；只在 PDF 页挂载', () => {
+  test('默认显示；设置页有开关并即时保存；摘要页看得见原位按钮时不显示', () => {
     expect(DEFAULTS.SHOW_PDF_FAB).toBe(true);
     const html = fs.readFileSync(path.join(__dirname, '../src/ui/settings/settings.html'), 'utf8');
     expect(html).toMatch(/id="showPdfFab" checked/);
     expect(fs.readFileSync(path.join(__dirname, '../src/ui/settings/instant-save.js'), 'utf8')).toContain('#showPdfFab');
     const idx = fs.readFileSync(path.join(__dirname, '../src/content/index.js'), 'utf8');
-    expect(idx).toMatch(/if \(isArxivPdfPage\) await setupPdfFab\(\)/);
-    expect(idx).toMatch(/onNextOutcome\(\(res\) => fab\.setState/);
+    expect(idx).toMatch(/setHidden\(entry\.isIntersecting\)/);
+  });
+
+  test('结果气泡：写明保存成什么，按钮点完换成结果，10 秒后收起', async () => {
+    const { document } = parseHTML('<html><body></body></html>');
+    const fab = mountPdfFab(document, { labels: labels('zh'), onClick: () => {} });
+    expect(fab.tip.hidden).toBe(true);
+    fab.showTip('已保存：A.md', { label: '复制 Markdown', onClick: async () => '已复制' });
+    expect(fab.tip.hidden).toBe(false);
+    expect(fab.tip.textContent).toBe('已保存：A.md复制 Markdown');
+    fab.tip.querySelector('.tip-act').click();
+    await Promise.resolve(); await Promise.resolve();
+    expect(fab.tip.textContent).toBe('已保存：A.md已复制');
+    jest.advanceTimersByTime(10000);
+    expect(fab.tip.hidden).toBe(true);
   });
 
   test('reduced-motion 下不转圈', () => {
