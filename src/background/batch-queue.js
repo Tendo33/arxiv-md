@@ -3,12 +3,9 @@
  * 队列存在 chrome.storage.local，页面关掉、后台被浏览器停掉再起来都能接着做。
  */
 import logger from '@utils/logger';
-import { BATCH_KEY, MAX_BATCH } from '@config/constants';
+import { BATCH_KEY, MAX_BATCH, BATCH_ALARM, REQUEST_GAP_MS } from '@config/constants';
 
-export { BATCH_KEY, MAX_BATCH };
-export const BATCH_ALARM = 'batchExport';
-/** arXiv 要求自动请求每 3 秒不超过一次：https://info.arxiv.org/help/api/tou.html */
-export const REQUEST_GAP_MS = 3000;
+export { BATCH_KEY, MAX_BATCH, BATCH_ALARM, REQUEST_GAP_MS };
 const BUSY_WAIT_MS = 30000;
 const HEARTBEAT_MS = 20000; // 等待期间定时调用扩展 API，后台不会被判定为空闲
 const EMPTY = { status: 'idle', reason: '', folder: '', items: [] };

@@ -104,6 +104,15 @@ function pdfDownloadFailure(error) {
 }
 
 class MainConverter {
+  constructor() {
+    this._parseTaskStarter = null;
+  }
+
+  /** 由 background 启动时注入，避免 core 反向动态 import background 形成循环依赖 */
+  setParseTaskStarter(fn) {
+    this._parseTaskStarter = typeof fn === 'function' ? fn : null;
+  }
+
   async convert(paperInfo, onProgress = null, tabId = null) {
     const { arxivId } = paperInfo;
     // 复制 Markdown：只取 HTML 版正文，不下载文件、不提交 PDF 解析任务
@@ -275,18 +284,15 @@ class MainConverter {
         }
 
         const task = await taskManager.addTask(paperInfo, 'mineru', provider);
-
-        // 直接导入 background 模块并调用处理函数
-        // 注意：不能用 chrome.runtime.sendMessage 给自己发消息，Service Worker 不会收到
-        const backgroundModule = await import('@background/index.js');
+        const startTask = this._parseTaskStarter;
 
         // 使用 setTimeout 确保当前调用栈完成后再处理，避免阻塞响应
         setTimeout(() => {
-          // QA P1-KA：走 startParseTask，和 START_PDF_TASK 一样挂 keepAlive alarm
-          if (backgroundModule.startParseTask) {
-            backgroundModule.startParseTask(task.id);
+          // QA P1-KA：走注入的 startParseTask，和 START_PDF_TASK 一样挂 keepAlive alarm
+          if (startTask) {
+            startTask(task.id);
           } else {
-            logger.error('startParseTask not exported from background module');
+            logger.error('parseTaskStarter not registered on converter');
           }
         }, 0);
 

@@ -9,7 +9,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const code = (s) => s.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 
 describe('AR-04 popup 不再给 innerHTML 赋值', () => {
-  test.each(['src/ui/popup/task-list.js', 'src/ui/popup/popup.js'])('%s', (f) => {
+  test.each(['src/ui/popup/task-list.js', 'src/ui/popup/popup.js', 'src/ui/popup/copy-actions.js'])('%s', (f) => {
     expect(code(read(f))).not.toMatch(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML/);
   });
   test('旧的字符串卡片接口已删除', () => {
