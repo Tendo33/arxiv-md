@@ -52,6 +52,13 @@ jobs:
         scripts/e2e-shortcut.js
         scripts/e2e-popup-a11y.js
         scripts/e2e-popup-tasklist.js
+        scripts/e2e-popup-width.js
+        scripts/e2e-popup-dnr-note.js
+        scripts/e2e-settings-provider-pick.js
+        scripts/e2e-abs-buttons.js
+        scripts/e2e-popup-addendum.js
+        scripts/e2e-focus-red.js
+        scripts/e2e-keepalive.js
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

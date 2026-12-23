@@ -2,6 +2,7 @@
 import { toDownloadUrl } from '@pdf-core/output/save';
 import { STORAGE_KEYS } from '@config/constants';
 import { getSharedBlobDownloader } from './blob-download';
+import logger from './logger';
 
 // batch8 AB7-01：拿到 downloadId 只代表下载开始了，不代表保存成功（404/403/429/500、DNS 失败、用户取消都会先给 id）。
 // 这里等到 chrome.downloads.onChanged 报 complete / interrupted 才 resolve / reject：
@@ -170,35 +171,56 @@ export function downloadBlob(blob, filename) {
     cleanFilename += '.md';
   }
 
-  const asciiSafeFilename = cleanFilename
+  const dotIdx = cleanFilename.lastIndexOf('.');
+  const ext = dotIdx > 0 ? cleanFilename.slice(dotIdx) : '.md';
+  const rawStem = dotIdx > 0 ? cleanFilename.slice(0, dotIdx) : cleanFilename;
+  const asciiStem = rawStem
     .replace(/[^ -~]+/g, '_')
     .replace(/_+/g, '_')
-    .replace(/^_+|_+$/g, '');
+    .replace(/^_+|_+$/g, '') || `arxiv_${Date.now()}`;
+  const asciiSafeFilename = `${asciiStem}${ext}`;
 
-  const viaApi = () => toDownloadUrl(blob).then(({ url, revoke, kind }) => new Promise((resolve) => {
+  const viaApi = () => toDownloadUrl(blob).then(({ url, revoke, kind }) => new Promise((resolve, reject) => {
+    const scheduleRevoke = () => {
+      if (kind === 'blob') {
+        const t = setTimeout(revoke, 60000);
+        if (t && typeof t.unref === 'function') t.unref();
+      }
+    };
     chrome.downloads.download(
       {
         url,
-        filename: asciiSafeFilename,
+        filename: cleanFilename,
         saveAs: false,
         conflictAction: 'uniquify',
       },
       (downloadId) => {
-        if (chrome.runtime.lastError) {
-          chrome.downloads.download({
-            url,
-            filename: cleanFilename,
-            saveAs: true,
-            conflictAction: 'uniquify',
-          });
+        if (!chrome.runtime.lastError && downloadId != null) {
+          scheduleRevoke();
+          resolve(downloadId);
+          return;
         }
-        if (kind === 'blob') setTimeout(revoke, 60000);
-        resolve(downloadId);
+        chrome.downloads.download(
+          {
+            url,
+            filename: asciiSafeFilename,
+            saveAs: false,
+            conflictAction: 'uniquify',
+          },
+          (retryId) => {
+            scheduleRevoke();
+            if (chrome.runtime.lastError || retryId == null) {
+              reject(new Error(chrome.runtime.lastError?.message || 'Blob download failed'));
+            } else {
+              resolve(retryId);
+            }
+          },
+        );
       },
     );
   }));
 
-  const bd = getSharedBlobDownloader();
+  const bd = getSharedBlobDownloader(logger);
   if (bd.canUseOffscreen()) {
     return bd.downloadBlob(blob, cleanFilename, viaApi);
   }

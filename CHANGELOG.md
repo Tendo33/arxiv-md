@@ -38,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### 内部
 - 删除仓库内的 `mcp/`，由 `to-md-mcp` 取代，迁移方法见 README。论文转换从页面脚本移到后台，`to-md-mcp` 离线读取直接打包这份代码；`tests/gateway-parity.test.js` 核对两边产出一致。
+- **单向分层与共享基础设施归一**：消除 `core -> background` 动态反向依赖，抽出后台任务编排（`task-handlers.js`）、弹窗复制/交接动作（`copy-actions.js`）与异步工具（`async.js`），与 `zhihu-md` / `journal-md` 统一共享基础设施并通过 `eslint` 分层规则与 AST 架构边界测试（`tests/architecture-boundaries.test.js`）防回归。
 
 ## [1.7.0] - 2026-12-22
 

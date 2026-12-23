@@ -50,7 +50,7 @@ describe('H-01 background/index.js 接线：CONVERT_PAPER 返回 success:false �
     await new Promise((r) => realSetTimeout(r, 10));
     expect(action.state[21].text).toBe('…');
     const resp = await new Promise((resolve) => {
-      listeners.message({ type: 'CONVERT_PAPER', data: { arxivId: '1810.04805', title: 'BERT', mode: 'markdown' } }, { id: 'me', tab: { id: 21 } }, resolve);
+      listeners.message({ type: 'CONVERT_PAPER', data: { arxivId: '1810.04805', title: 'BERT', mode: 'markdown' } }, { id: 'me', tab: { id: 21, url: 'https://arxiv.org/abs/1810.04805' } }, resolve);
     });
     await new Promise((r) => realSetTimeout(r, 10));
     expect(resp).toBeTruthy();

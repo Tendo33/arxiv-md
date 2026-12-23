@@ -20,7 +20,8 @@ Used for settings and lightweight preferences, including:
 - notification preference
 - auto-convert prompt preference
 - PDF floating button preference
-- Markdown metadata preference
+- Markdown metadata preference, filename template, front matter preset, custom tags, BibTeX append preference, and local image saving preference
+- theme preference (light / dark / system)
 - Obsidian vault name and folder, if you fill them in
 - usage statistics
 
@@ -130,8 +131,12 @@ If you explicitly enable the optional **Agent / MCP & Direct Vault Save** bridge
 | `activeTab` | Read metadata from the current arXiv page |
 | `clipboardWrite` | Copy the paper's Markdown to the clipboard when you click Copy Markdown or Save to Obsidian in the popup |
 | `notifications` | Show optional task and completion notifications |
-| `alarms` | Periodically wake the background worker while PDF parsing tasks are running, to poll their progress; cleared when no task is active |
+| `alarms` | Periodically wake the background worker while PDF parsing tasks or batch exports are running; cleared when no task or batch is active |
 | `contextMenus` | Add right-click menu items on arXiv abs/pdf/html pages and on links to arXiv papers (PDF parsing items appear only when a key is set for the selected provider) |
+| `https://arxiv.org/*` | Read current paper pages, fetch official arXiv HTML, BibTeX citations, and arXiv PDFs |
+| `https://export.arxiv.org/*` | Fetch arXiv metadata XML fallback and export-mirror PDFs |
+| `https://ar5iv.org/*`, `https://ar5iv.labs.arxiv.org/*` | Fetch ar5iv HTML and figure images when official arXiv HTML is unavailable |
+| `https://mineru.net/*`, `https://cdn-mineru.openxlab.org.cn/*` | Submit MinerU PDF parsing tasks and download result ZIPs; contacted only when you use MinerU |
 | `https://paddleocr.aistudio-app.com/*` | Submit PaddleOCR parsing tasks; contacted only when you use PaddleOCR |
 | `https://*.bj.bcebos.com/*` | Download the PaddleOCR parse result (Markdown and figure images) from Baidu's storage; contacted only when you use PaddleOCR |
 | `declarativeNetRequestWithHostAccess` | Remove the `Origin` header on this extension's own requests to `paddleocr.aistudio-app.com` only |

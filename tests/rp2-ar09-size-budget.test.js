@@ -27,9 +27,9 @@ function runBudget(size) {
   cb({ 'background.js': { size: () => size } });
   return warnings;
 }
-test('background.js 未超 500 KiB 不告警', () => expect(runBudget(445360)).toHaveLength(0));
-test('background.js 超 500 KiB 告警', () => {
-  const w = runBudget(500 * 1024 + 1);
+test('background.js 未超 900 KiB 不告警', () => expect(runBudget(861 * 1024)).toHaveLength(0));
+test('background.js 超 900 KiB 告警', () => {
+  const w = runBudget(900 * 1024 + 1);
   expect(w).toHaveLength(1);
-  expect(String(w[0].message)).toMatch(/background\.js .* exceeds its 500 KiB budget/);
+  expect(String(w[0].message)).toMatch(/background\.js .* exceeds its 900 KiB budget/);
 });

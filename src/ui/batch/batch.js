@@ -140,7 +140,7 @@ async function init() {
     await send('add', { papers: ids.slice(0, MAX_BATCH).map((id) => ({ id })), target: kind });
   });
   $('tabs').addEventListener('click', async () => send('add', { papers: openPapers.slice(0, MAX_BATCH), target: await saveKind() }));
-  $('chooseFolder').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('settings.html#export') }));
+  $('chooseFolder').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('settings.html#save') }));
   $('pause').addEventListener('click', () => send('pause'));
   $('continue').addEventListener('click', async () => send('start', { target: await saveKind() }));
   $('retry').addEventListener('click', async () => send('retry', { target: await saveKind() }));
