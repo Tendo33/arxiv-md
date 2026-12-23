@@ -43,13 +43,24 @@ async function deliverZip(zipUrl, filename) {
 export async function showTaskNotification(task, status, detail = '', provider = null) {
   const label = (provider && provider.label) || 'MinerU';
   if (status === 'failed') logger.error('Parse task failed:', detail && (detail.message || detail));
+  if (typeof storage.getShowNotifications === 'function') {
+    const enabled = await storage.getShowNotifications().catch(() => true);
+    if (enabled === false) return;
+  }
   const lang = await storage.getLanguage().catch(() => null);
   const n = taskNotificationText(task, status, detail, label, lang);
   const config = { type: 'basic', iconUrl: '/assets/icon-128.png', title: n.title, message: n.message };
   if (n.button) config.buttons = [{ title: n.button }];
-  chrome.notifications.create(`mineru_task_${task.id}`, config, () => {
+  const onCreated = () => {
     if (chrome.runtime.lastError) logger.error('Failed to create notification:', chrome.runtime.lastError);
-  });
+  };
+  try {
+    chrome.notifications.create(`mineru_task_${task.id}`, config, onCreated);
+  } catch {
+    // Firefox WebExtensions rejects `buttons` in notifications.create synchronously
+    delete config.buttons;
+    chrome.notifications.create(`mineru_task_${task.id}`, config, onCreated);
+  }
 }
 
 /** QA L-01：后台用的 reinit（导出给测试）：排队，等没有扩展页面、没有别的任务时才 runtime.reload */

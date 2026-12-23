@@ -4,9 +4,9 @@
 
 ## 环境要求
 
-- Node.js 16+
-- npm 8+
-- Chrome 或 Edge
+- Node.js 20+（推荐 `.nvmrc` 指定的版本）
+- npm 9+
+- Chrome、Edge 或 Firefox
 
 ## 本地启动
 
@@ -83,12 +83,11 @@ E2E_PLAYWRIGHT_DIR=/path/to/tools CHROME_PATH=/path/to/chrome xvfb-run -a npm ru
 3. 确认下载的是 `.md`，frontmatter 的 `source` 为 `arxiv-html`
 4. 打开文件检查标题是一行、公式、表格，以及图片地址在 `arxiv.org`
 
-#### 标准模式回退路径
+#### 标准模式无 HTML 提示路径
 
-1. 选择一篇官方 HTML 和 ar5iv 都没有的论文
-2. 确认页面提示“仍可使用 PDF 兜底”
-3. 点击 `Markdown`
-4. 确认最终下载的是 PDF
+1. 选择一篇官方 HTML 和 ar5iv 都没有的旧论文
+2. 点击 `Markdown`
+3. 确认页面明确提示「没有 Markdown 版本」，并提供「下载 PDF」与「PDF 解析」两个操作，而不是静默下载 PDF
 
 #### MinerU 路径
 

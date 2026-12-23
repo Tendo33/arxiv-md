@@ -1,9 +1,34 @@
 // 弹窗复制与外部交接动作：复制 Markdown、复制 BibTeX、交接 Obsidian URI
 import logger from '@utils/logger';
+import { writeClipboard } from '@utils/clipboard';
 import { estimateMarkdownStats, formatTokenCount } from '@core/export-options';
 import { buildArxivBibtex, chooseBibtex } from '@core/bibtex';
 import { buildObsidianNewUri } from '@utils/obsidian-uri';
 import { saveText } from '@utils/save-panel';
+
+async function openExternalUri(tabId, uri, doc = globalThis.document) {
+  try {
+    await chrome.tabs.update(tabId, { url: uri });
+    return;
+  } catch (tabErr) {
+    // Firefox WebExtensions rejects custom protocol schemes (e.g. obsidian://) in tabs.update
+    if (doc && typeof doc.createElement === 'function' && doc.body) {
+      const a = doc.createElement('a');
+      a.href = uri;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.style.display = 'none';
+      doc.body.appendChild(a);
+      try {
+        a.click();
+        return;
+      } finally {
+        a.remove();
+      }
+    }
+    throw tabErr;
+  }
+}
 
 export function createPopupCopyActions({
   $,
@@ -22,7 +47,8 @@ export function createPopupCopyActions({
   async function writeCopied(res) {
     const tr = t();
     try {
-      await navigator.clipboard.writeText(res.markdown);
+      const ok = await writeClipboard(res.markdown, globalThis.document);
+      if (!ok) throw new Error('Clipboard write rejected');
       const tokenStr = formatTokenCount(estimateMarkdownStats(res.markdown).estimatedTokens);
       showOk(res.incomplete ? `${tr.popup_copied_incomplete} · ${tokenStr}` : tokenStr, tr.popup_copied);
     } catch (error) {
@@ -101,7 +127,8 @@ export function createPopupCopyActions({
     } catch { /* fall back to locally generated BibTeX */ }
     const bib = chooseBibtex(official, fallback);
     try {
-      await navigator.clipboard.writeText(bib);
+      const ok = await writeClipboard(bib, globalThis.document);
+      if (!ok) throw new Error('BibTeX clipboard write rejected');
       btn.classList.add('is-done');
       if (label) label.textContent = tr.popup_quick_bibtex_copied || 'Copied';
       const resetTimer = setTimeout(() => {
@@ -111,6 +138,7 @@ export function createPopupCopyActions({
       if (resetTimer && typeof resetTimer.unref === 'function') resetTimer.unref();
     } catch (error) {
       logger.warn('BibTeX clipboard write failed:', error);
+      showErr(tr.popup_copy_failed, tr.popup_copy_failed_hint, runCopyBibtex);
     } finally {
       btn.disabled = false;
     }
@@ -143,9 +171,10 @@ export function createPopupCopyActions({
       const built = buildObsidianNewUri({ ...obsidianTarget, filename: res.filename || ctx.title || ctx.arxivId });
       if (built) {
         try {
-          await navigator.clipboard.writeText(res.markdown);
+          const copied = await writeClipboard(res.markdown, globalThis.document);
+          if (!copied) throw new Error('Clipboard write rejected');
           // 外部协议在当前标签页打开：浏览器只弹「打开 Obsidian？」，不会离开 arXiv 页面
-          await chrome.tabs.update(tabId, { url: built.uri });
+          await openExternalUri(tabId, built.uri, globalThis.document);
           sent = built;
         } catch (error) {
           logger.warn('Obsidian handoff failed:', error);

@@ -36,7 +36,7 @@
 
 ## 核心亮点
 
-- **官方 HTML 优先回退** — 在 arXiv 摘要页 `Submission history` 下方注入 `Markdown`、`PDF`、`BibTeX` 按钮。标准模式优先转换官方 HTML，缺失时回退至 ar5iv；两者均不可用时下载 PDF 并按论文标题命名（如 `Attention Is All You Need (2017).pdf`）。
+- **官方 HTML 优先回退** — 在 arXiv 摘要页 `Submission history` 下方注入 `Markdown`、`PDF`、`BibTeX` 按钮。标准模式优先转换官方 HTML，缺失时回退至 ar5iv；两者均没有 HTML 版时明确提示，由你选择按论文标题下载 PDF（如 `Attention Is All You Need (2017).pdf`）或使用 PDF 解析。
 - **公式、表格与学术结构保留** — LaTeX 公式保留为 `$...$` / `$$...$$`，表格转为 GFM（不含公式的合并单元格表格保留 HTML）；正文引用转为脚注 `[^n]`，悬停即可看到参考文献。支持自定义文件名模板（`{title}`、`{id}`、`{author}`、`{date}`）、可选 YAML frontmatter（**标准** / **Obsidian** 预设，支持自定义标签）与 BibTeX 一键复制。
 - **直接复制给 AI 或笔记工具** — 工具栏弹窗与导出后的页面结果卡片均提供「复制 Markdown」，无需落盘即可粘贴进 Obsidian、Logseq、Zotero 或大模型对话。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（悬停或聚焦时暂停计时）。
 - **直接存进笔记库** — 在设置里选一次笔记文件夹，之后点「保存到 …」就把 `.md` 和图片写进去，图片放在 `images/`。浏览器收回权限时，弹窗里点一下即可恢复。Firefox 等不支持直接写文件夹的浏览器可以填 Obsidian 库名，用「存入 Obsidian」新建笔记，图片改用 ZIP 下载。

@@ -376,7 +376,9 @@ class MainConverter {
       logger.debug('Generated filename:', filename);
 
       let downloadId;
-      const pdfUrl = paperInfo.pdfUrl || `${API.ARXIV_PDF}/${arxivId}.pdf`;
+      const pdfUrl = typeof paperInfo.pdfUrl === 'string' && /^https:\/\/(?:export\.)?arxiv\.org\/pdf\//i.test(paperInfo.pdfUrl)
+        ? paperInfo.pdfUrl
+        : `${API.ARXIV_PDF}/${arxivId}.pdf`;
       try {
         downloadId = await downloadFile(pdfUrl, filename, { onLateComplete: lateSavedNotifier('pdf_saved', filename, tabId), onLateFailure: lateFailureNotifier(tabId), onProgress: downloadProgressToTab(tabId) });
       } catch (error) {

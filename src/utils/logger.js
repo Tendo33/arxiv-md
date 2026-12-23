@@ -23,6 +23,10 @@ class Logger {
       isProduction
         ? LOG_LEVELS.WARN
         : LOG_LEVELS.DEBUG;
+    this.error = this.error.bind(this);
+    this.warn = this.warn.bind(this);
+    this.info = this.info.bind(this);
+    this.debug = this.debug.bind(this);
   }
 
   _log(level, levelName, ...args) {

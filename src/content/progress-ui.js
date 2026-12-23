@@ -310,6 +310,7 @@ function scheduleAutoHide() {
     autoHideState = null;
     clearProgressState();
   }, st.remaining);
+  if (successTimer && typeof successTimer.unref === 'function') successTimer.unref();
 }
 
 function bindAutoHidePause(el) {

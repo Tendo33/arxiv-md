@@ -69,10 +69,18 @@ const taskHandlers = createTaskHandlers({
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message || typeof message !== 'object') return false;
   logger.debug('Received message:', message);
+
+  const rejectUntrusted = (label) => {
+    logger.warn(`${label} rejected: untrusted sender`, sender && sender.url);
+    sendResponse({ success: false, error: 'Untrusted sender' });
+    return false;
+  };
 
   switch (message.type) {
   case 'CONVERT_PAPER':
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('CONVERT_PAPER');
     handleConvertPaper(message.data, sendResponse, sender);
     return true;
 
@@ -81,58 +89,65 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
 
   case 'DOWNLOAD_PDF':
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('DOWNLOAD_PDF');
     handleDownloadPdf(message.data, sendResponse, sender);
     return true;
 
   case 'FETCH_ARXIV_API':
-    if (!isTrustedArxivSender(sender, chrome.runtime.id)) {
-      logger.warn('FETCH_ARXIV_API rejected: untrusted sender', sender && sender.url);
-      sendResponse({ success: false, error: 'Untrusted sender' });
-      return false;
-    }
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('FETCH_ARXIV_API');
     handleFetchArxivApi(message.arxivId, sendResponse);
     return true;
 
   case 'CHECK_AR5IV':
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('CHECK_AR5IV');
     handleCheckAr5iv(message.data, sendResponse);
     return true;
 
   case 'GET_STATISTICS':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('GET_STATISTICS');
     handleGetStatistics(sendResponse);
     return true;
 
   case 'START_PDF_TASK':
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('START_PDF_TASK');
     // R4-11：通用入口 {data: paperInfo, provider?, force?}
     taskHandlers.startPdfTask(message.data, sendResponse, !!message.force, message.provider);
     return true;
 
   case 'START_MINERU_TASK':
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('START_MINERU_TASK');
     // 旧消息名（别名）：走当前 PDF 后端
     taskHandlers.startMinerUTask(message.data, sendResponse);
     return true;
 
   case 'START_MINERU_TASK_FORCE':
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('START_MINERU_TASK_FORCE');
     // 强制创建任务，跳过重复检查
     taskHandlers.startMinerUTaskForce(message.data, sendResponse);
     return true;
 
   case 'GET_TASKS':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('GET_TASKS');
     taskHandlers.getTasks(sendResponse);
     return true;
 
   case 'DELETE_TASK':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('DELETE_TASK');
     taskHandlers.deleteTask(message.taskId, sendResponse);
     return true;
 
   case 'RETRY_TASK':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('RETRY_TASK');
     taskHandlers.retryTask(message.taskId, sendResponse);
     return true;
 
   case 'CLEAR_COMPLETED_TASKS':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('CLEAR_COMPLETED_TASKS');
     taskHandlers.clearCompletedTasks(sendResponse);
     return true;
 
   case '_INTERNAL_PROCESS_TASK':
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return false;
     // 内部消息：触发任务处理（从 converter 调用）
     if (message.taskId) {
       startParseTask(message.taskId);
@@ -140,6 +155,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
 
   case 'OPEN_SETTINGS':
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return false;
     chrome.tabs.create({ url: chrome.runtime.getURL(`settings.html${/^[a-z]+$/.test(message.tab || '') ? `#${message.tab}` : ''}`) });
     return false;
 
@@ -148,10 +164,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
 
   case 'mcpGetStatus':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('mcpGetStatus');
     sendResponse({ success: true, status: mcpBridge.getStatus() });
     return false;
 
   case 'mcpReconnect':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('mcpReconnect');
     mcpBridge.connect();
     sendResponse({ success: true, status: mcpBridge.getStatus() });
     return false;
@@ -170,10 +188,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   default:
     if (message.action === 'mcpGetStatus') {
+      if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('mcpGetStatus');
       sendResponse({ success: true, status: mcpBridge.getStatus() });
       return false;
     }
     if (message.action === 'mcpReconnect') {
+      if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('mcpReconnect');
       mcpBridge.connect();
       sendResponse({ success: true, status: mcpBridge.getStatus() });
       return false;
@@ -317,13 +337,16 @@ async function handleCheckAr5iv(arxivId, sendResponse) {
   }
 }
 
-// 监听通知点击事件
-chrome.notifications.onClicked.addListener((notificationId) => {
-  if (notificationId.startsWith('mineru_task_')) {
-    // 打开 Popup 显示任务列表
-    chrome.action.openPopup();
+// 监听通知点击与按钮点击事件
+function openTaskPopup(notificationId) {
+  if (typeof notificationId === 'string' && notificationId.startsWith('mineru_task_')) {
+    try {
+      Promise.resolve(chrome.action?.openPopup?.()).catch(() => {});
+    } catch { /* openPopup may fail without active window */ }
   }
-});
+}
+chrome.notifications.onClicked.addListener(openTaskPopup);
+chrome.notifications.onButtonClicked?.addListener(openTaskPopup);
 
 chrome.runtime.onInstalled.addListener((details) => {
   logger.info('Extension installed/updated:', details.reason);

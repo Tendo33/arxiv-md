@@ -280,7 +280,7 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null, 
           } else if (failure.errorCode === 'NEED_KEY') {
             showError(text, {
               errorCode: 'NEED_KEY',
-              action: { label: t.err_action_settings, onClick: () => chrome.runtime.sendMessage({ type: 'OPEN_SETTINGS', tab: 'export' }) },
+              action: { label: t.err_action_settings, onClick: () => chrome.runtime.sendMessage({ type: 'OPEN_SETTINGS', tab: 'pdf' }) },
             });
           } else if (isCanceledDownload(failure)) {
             showCanceled(text);

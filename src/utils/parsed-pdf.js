@@ -22,10 +22,11 @@ export async function readMineruZip(bytes) {
 /**
  * @param {string} base file name without extension
  * @param {() => Promise<{ markdown: string, images: { name: string, data: Uint8Array }[] }>} read only called when a folder is set
+ * @param {{ warn?: (...args: any[]) => void }} [log] logger object (kept bound so prototype methods never lose `this`)
  * @returns {Promise<{ id: null, filename: string } | null>} null: download it instead. Parsing took quota and time,
  *   so a folder that cannot be written to must not lose the result; the task row says where the file went.
  */
-export async function savePdfToFolder(base, read, { warn = () => {} } = {}) {
+export async function savePdfToFolder(base, read, log) {
   const { state } = await folderStatus().catch(() => ({ state: 'none' }));
   if (state === 'none') return null;
   try {
@@ -36,7 +37,9 @@ export async function savePdfToFolder(base, read, { warn = () => {} } = {}) {
     }]);
     return { id: null, filename: `${folder}/${paths[0]}` };
   } catch (error) {
-    warn('Could not save the parsed PDF to the notes folder, downloading it instead:', error);
+    if (log && typeof log.warn === 'function') {
+      log.warn('Could not save the parsed PDF to the notes folder, downloading it instead:', error);
+    }
     return null;
   }
 }
