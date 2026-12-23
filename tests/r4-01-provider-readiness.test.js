@@ -11,7 +11,7 @@ jest.mock('@background/deliver', () => ({ __esModule: true, deliverNote: jest.fn
 jest.mock('@core/task-manager', () => ({ __esModule: true, default: { findTaskByArxivId: jest.fn(async () => null), addTask: (...a) => mockAddTask(...a) } }));
 jest.mock('@background/index.js', () => ({ __esModule: true, processMinerUTaskInBackground: jest.fn() }), { virtual: true });
 jest.mock('@core/converter/ar5iv-converter', () => ({ __esModule: true, default: { convert: jest.fn(async () => ({ markdown: '# T\n\nBody text.', title: 'T', metadata: { source: 'arxiv-html' } })) } }));
-jest.mock('@utils/helpers', () => ({ __esModule: true, ...jest.requireActual('@utils/helpers'), showNotification: jest.fn() }));
+jest.mock('@utils/chrome-downloads', () => ({ __esModule: true, ...jest.requireActual('@utils/chrome-downloads'), showNotification: jest.fn() }));
 jest.mock('@utils/logger', () => ({ __esModule: true, default: { error: jest.fn(), info: jest.fn(), warn: jest.fn(), debug: jest.fn() } }));
 
 const ENTRIES = { shortcut: {}, contextMenu: {}, fab: {}, popupPdf: { forceMineru: true } };

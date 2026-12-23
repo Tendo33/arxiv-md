@@ -1,9 +1,9 @@
 // Content Script
 
 import metadataExtractor from '@core/metadata-extractor';
-import { paperTabTitle } from './bibtex';
+import { paperTabTitle } from '@core/bibtex';
 import logger from '@utils/logger';
-import { isCanceledDownload, isContextInvalidated, isNoMarkdown, statusCardErrorText } from './status-error';
+import { isCanceledDownload, isContextInvalidated, isNoMarkdown, statusCardErrorText } from '@core/status-error';
 import { REGEX } from '@config/constants';
 import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';

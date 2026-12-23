@@ -21,17 +21,9 @@ import {
   normalizeFrontMatterStyle,
   renderFilename,
 } from '@core/export-options';
-import {
-  MCP_STORAGE_DEFAULTS,
-  buildUnifiedMcpClientConfig,
-  normalizeMcpPort,
-  normalizeMcpToken,
-  resolveMcpTokenInput,
-  normalizeVaultSubdir,
-} from '@utils/mcp-protocol';
-import { createMcpPanel, mcpStatusText } from '@utils/mcp-panel';
+import { createMcpSettingsController } from '@utils/mcp-panel';
 import { createSavePanel } from '@utils/save-panel';
-import { createResetCard, createSettingsTabs } from '@utils/settings-page';
+import { createResetCard, createSettingsTabs, initSegmentedIndicators } from '@utils/settings-page';
 
 const showSaveStatus = createSaveStatus({ doc: document, t: () => translations[currentLang] });
 
@@ -45,6 +37,7 @@ const pdfSection = createPdfProviderSection({
 });
 
 let currentLang = 'en';
+let syncSegmentedIndicators = () => {};
 
 const savePanel = createSavePanel({
   root: () => document.getElementById('savePanel'),
@@ -64,22 +57,23 @@ async function init() {
   renderCopyrightYear(document);
 
   updateLanguage(await storage.getLanguage());
+  syncSegmentedIndicators = initSegmentedIndicators(document);
   createSettingsTabs({
     onShow: (tab) => {
       if (tab === 'advanced') mcpPanel.refresh();
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncSegmentedIndicators);
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => syncSegmentedIndicators());
       else syncSegmentedIndicators();
     },
   });
   await loadSettings();
-  await loadMcpSettings();
+  await mcpPanel.load();
   await loadStatistics();
 
   const manifest = chrome.runtime.getManifest();
   document.getElementById('versionDisplay').textContent = `v${manifest.version}`;
   bindEvents();
   updateLivePreviews();
-  updateMcpConfigPreview();
+  mcpPanel.updateConfigPreview();
 }
 
 function updateLanguage(lang) {
@@ -111,7 +105,7 @@ function updateLanguage(lang) {
 
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
 
-  renderMcpStatus(null);
+  mcpPanel.renderStatus(null);
   mcpPanel.rerender();
   savePanel.render().catch((error) => logger.error('Save settings failed to render:', error));
   resetCard.render();
@@ -150,99 +144,43 @@ function updateLivePreviews() {
   }
 }
 
-function updateMcpConfigPreview() {
-  const codeEl = document.getElementById('mcpConfigJson');
-  if (!codeEl) return;
-  const port = normalizeMcpPort(document.getElementById('mcpPort')?.value).port;
-  const { token } = normalizeMcpToken(document.getElementById('mcpToken')?.value);
-  codeEl.textContent = buildUnifiedMcpClientConfig({ port, token });
-}
-
-function renderMcpStatus(status) {
-  const st = status?.state || 'disabled';
-  const { title, desc } = mcpStatusText(status, currentLang);
-  document.getElementById('mcpStatusBanner').dataset.state = st;
-  document.getElementById('sidebarMcpDot').dataset.state = st;
-  document.getElementById('mcpStatusTitle').textContent = title;
-  document.getElementById('mcpStatusDesc').textContent = desc;
-  // 服务已经配好、只差配对时，再复制一份配置只会把密钥弄乱
-  const unpaired = status?.errorCode === 'token_mismatch' || status?.errorCode === 'token_missing';
-  document.getElementById('mcpConfigCard').classList.toggle('hidden', unpaired);
-  document.getElementById('mcpRegenToken').classList.toggle('hidden', unpaired || st === 'connected');
-}
-
-const mcpPanel = createMcpPanel({
-  root: () => document.getElementById('mcpPairing'),
+const mcpPanel = createMcpSettingsController({
+  doc: document,
+  ids: {
+    portNote: 'noteMcpPort',
+    tokenNote: 'noteMcpToken',
+    subdirNote: 'noteMcpVaultSubdir',
+    configJson: 'mcpConfigJson',
+    statusBanner: 'mcpStatusBanner',
+    sidebarDot: 'sidebarMcpDot',
+    statusTitle: 'mcpStatusTitle',
+    statusDesc: 'mcpStatusDesc',
+    configCard: 'mcpConfigCard',
+    regenToken: 'mcpRegenToken',
+    copyToken: 'mcpCopyToken',
+    copyConfig: 'mcpCopyConfig',
+    reconnectBtn: 'mcpReconnectBtn',
+    pairing: 'mcpPairing',
+  },
   lang: () => currentLang,
   send: (type, extra) => Promise.resolve(chrome.runtime?.sendMessage?.({ type, ...extra })),
-  onStatus: renderMcpStatus,
-  onPaired: () => loadMcpSettings(),
-  focusToken: () => { const input = document.getElementById('mcpToken'); input.focus(); input.select(); },
-  isVisible: () => !document.hidden && document.getElementById('panel-advanced').classList.contains('is-active'),
-});
-
-async function loadMcpSettings() {
-  if (!chrome.storage?.local?.get) return;
-  try {
-    const items = await chrome.storage.local.get({ ...MCP_STORAGE_DEFAULTS });
-    const enabledEl = document.getElementById('mcpEnabled');
-    const portEl = document.getElementById('mcpPort');
-    const tokenEl = document.getElementById('mcpToken');
-    const subdirEl = document.getElementById('mcpVaultSubdir');
-    if (enabledEl) enabledEl.checked = Boolean(items.mcpEnabled);
-    if (portEl) portEl.value = normalizeMcpPort(items.mcpPort).port;
-    if (subdirEl) subdirEl.value = normalizeVaultSubdir(items.mcpVaultSubdir).subdir;
-    if (tokenEl) tokenEl.value = items.mcpToken || '';
-    updateMcpConfigPreview();
-    mcpPanel.refresh();
-  } catch (error) {
-    logger.warn('Failed to load MCP settings:', error);
-  }
-}
-
-async function saveMcpSettings({ regenToken = false } = {}) {
-  if (!chrome.storage?.local?.set) return;
-  const t = translations[currentLang];
-  const enabled = Boolean(document.getElementById('mcpEnabled')?.checked);
-  const portEl = document.getElementById('mcpPort');
-  const noteEl = document.getElementById('noteMcpPort');
-  const tokenEl = document.getElementById('mcpToken');
-  const subdirEl = document.getElementById('mcpVaultSubdir');
-  const subdirNoteEl = document.getElementById('noteMcpVaultSubdir');
-  const parsed = normalizeMcpPort(portEl?.value);
-  if (noteEl) noteEl.textContent = parsed.error ? t.mcp_port_err : '';
-  if (portEl) portEl.value = parsed.port;
-  const parsedSubdir = normalizeVaultSubdir(subdirEl?.value);
-  if (subdirNoteEl) subdirNoteEl.textContent = parsedSubdir.error ? (t.mcp_vault_subdir_err || 'Invalid subfolder') : '';
-  if (subdirEl) {
-    subdirEl.classList.toggle('is-invalid', Boolean(parsedSubdir.error));
-    if (!parsedSubdir.error) subdirEl.value = parsedSubdir.subdir;
-  }
-
-  // 可粘贴 `npx to-md-mcp init` 生成的共享 Token；格式不对时保留原 Token 并提示
-  const { token, invalid: tokenInvalid } = resolveMcpTokenInput({ raw: tokenEl?.value, regen: regenToken });
-  const tokenNoteEl = document.getElementById('noteMcpToken');
-  if (tokenNoteEl) tokenNoteEl.textContent = tokenInvalid ? t.mcp_token_err : '';
-  if (tokenEl) {
-    tokenEl.classList.toggle('is-invalid', tokenInvalid);
-    if (!tokenInvalid) tokenEl.value = token;
-  }
-
-  updateMcpConfigPreview();
-  try {
-    await chrome.storage.local.set({
-      mcpEnabled: enabled,
-      mcpPort: parsed.port,
-      ...(tokenInvalid ? {} : { mcpToken: token }),
-      ...(parsedSubdir.error ? {} : { mcpVaultSubdir: parsedSubdir.subdir }),
-    });
-    showSaveStatus(t.toast_saved, 'success');
-    setTimeout(mcpPanel.refresh, 250);
-  } catch (error) {
+  messages: () => {
+    const t = translations[currentLang];
+    return {
+      portErr: t.mcp_port_err,
+      subdirErr: t.mcp_vault_subdir_err || 'Invalid subfolder',
+      tokenErr: t.mcp_token_err,
+    };
+  },
+  onSaved: () => showSaveStatus(translations[currentLang].toast_saved, 'success'),
+  onSaveFailed: (error) => {
     logger.error('Failed to save MCP settings:', error);
-    showSaveStatus(`${t.toast_save_failed} ${error.message}`, 'error');
-  }
-}
+    showSaveStatus(`${translations[currentLang].toast_save_failed} ${error.message}`, 'error');
+  },
+  onCopied: () => showSaveStatus(translations[currentLang].toast_copied, 'success'),
+  onCopyFailed: () => showSaveStatus(translations[currentLang].popup_copy_failed || 'Could not copy', 'error'),
+  onLoadError: (error) => logger.warn('Failed to load MCP settings:', error),
+});
 
 async function saveFilenameTemplate() {
   const t = translations[currentLang];
@@ -415,35 +353,7 @@ function bindEvents() {
     });
   }
 
-  // MCP Bridge events
-  document.getElementById('mcpEnabled')?.addEventListener('change', () => saveMcpSettings());
-  document.getElementById('mcpPort')?.addEventListener('change', () => saveMcpSettings());
-  document.getElementById('mcpVaultSubdir')?.addEventListener('change', () => saveMcpSettings());
-  document.getElementById('mcpToken')?.addEventListener('change', () => saveMcpSettings());
-  document.getElementById('mcpRegenToken')?.addEventListener('click', () => saveMcpSettings({ regenToken: true }));
-  document.getElementById('mcpCopyToken')?.addEventListener('click', async () => {
-    const val = document.getElementById('mcpToken')?.value || '';
-    if (!val) return;
-    try {
-      await navigator.clipboard.writeText(val);
-      showSaveStatus(translations[currentLang].toast_copied, 'success');
-    } catch {
-      showSaveStatus(translations[currentLang].popup_copy_failed || 'Could not copy', 'error');
-    }
-  });
-  document.getElementById('mcpCopyConfig')?.addEventListener('click', async () => {
-    // 还没有密钥就先生成一把：带占位符的配置粘贴过去也用不了
-    if (!document.getElementById('mcpToken')?.value.trim()) saveMcpSettings({ regenToken: true });
-    const text = document.getElementById('mcpConfigJson')?.textContent || '';
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      showSaveStatus(translations[currentLang].toast_copied, 'success');
-    } catch {
-      showSaveStatus(translations[currentLang].popup_copy_failed || 'Could not copy', 'error');
-    }
-  });
-  document.getElementById('mcpReconnectBtn')?.addEventListener('click', mcpPanel.reconnect);
+  mcpPanel.bind();
 
   document.getElementById('toggleTokenBtn').addEventListener('click', toggleTokenVisibility);
   document.getElementById('resetStatsBtn').addEventListener('click', resetStatistics);
@@ -453,33 +363,6 @@ function bindEvents() {
     if (hint && e.target.value.trim()) { hint.hidden = true; hint.textContent = ''; }
     if (hasTestedResult(document)) clearTokenStatus(document);
   });
-  initSegmentedIndicators();
-}
-
-function syncSegmentedIndicators() {
-  document.querySelectorAll('.segmented').forEach((group) => {
-    const checked = group.querySelector('input:checked');
-    const label = checked?.closest('label');
-    if (!label || !label.offsetWidth) return;
-    group.style.setProperty('--seg-x', `${label.offsetLeft}px`);
-    group.style.setProperty('--seg-w', `${label.offsetWidth}px`);
-    group.classList.add('has-indicator');
-  });
-}
-
-function initSegmentedIndicators() {
-  const groups = document.querySelectorAll('.segmented');
-  if (!groups.length) return;
-  groups.forEach((group) => {
-    group.addEventListener('change', syncSegmentedIndicators);
-    if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(syncSegmentedIndicators).observe(group);
-    }
-  });
-  syncSegmentedIndicators();
-  document.fonts?.ready?.then(syncSegmentedIndicators).catch?.(() => {});
-  window.addEventListener('resize', syncSegmentedIndicators);
-  setTimeout(syncSegmentedIndicators, 0);
 }
 
 /** 按存着的语言选择重画页面文字 */

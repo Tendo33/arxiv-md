@@ -11,7 +11,7 @@ import zlib from 'zlib';
 import { createRequire } from 'module';
 import { parseHTML, Node } from 'linkedom';
 import ar5ivConverter from '../src/core/converter/ar5iv-converter';
-import { convertAr5ivDocument } from '../src/content/markdown-convert';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
 import { listPaperFixtures, convertFixture } from './helpers/paper-fixtures';
 
 const ROOT = path.join(__dirname, '..');

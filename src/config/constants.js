@@ -132,3 +132,7 @@ export const TASK_STATUS = {
 export const TASK_TYPE = {
   MINERU: 'mineru', // MinerU 转换任务
 };
+
+/** 批量导出队列键与单次上限 */
+export const BATCH_KEY = 'batchExport';
+export const MAX_BATCH = 100;

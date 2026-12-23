@@ -13,7 +13,7 @@ jest.mock('@utils/folder-store', () => ({
   __esModule: true, ...jest.requireActual('@utils/folder-store'), folderStatus: async () => mockFolder, saveToFolder: (...a) => mockSave(...a),
 }));
 const mockDownload = jest.fn(async () => 1);
-jest.mock('@utils/helpers', () => ({ __esModule: true, downloadBlob: (...a) => mockDownload(...a) }));
+jest.mock('@utils/chrome-downloads', () => ({ __esModule: true, downloadBlob: (...a) => mockDownload(...a) }));
 import { deliverNote, setVault } from '@background/deliver';
 
 const markdown = '# T\n\n![Figure [1]](https://arxiv.org/html/1/x1.png)\n\n![b](https://arxiv.org/html/1/gone.png)\n\n![again](https://arxiv.org/html/1/x1.png)';

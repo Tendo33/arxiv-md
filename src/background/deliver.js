@@ -5,7 +5,7 @@
 import { createZip } from '@pdf-core/output/zip';
 import { folderStatus, safeSegment, saveToFolder } from '@utils/folder-store';
 import { wantsImages } from '@utils/save-panel';
-import { downloadBlob } from '@utils/helpers';
+import { downloadBlob } from '@utils/chrome-downloads';
 import { localizeImages, IMAGE_DIR } from '@core/paper-images';
 
 let vault = null;

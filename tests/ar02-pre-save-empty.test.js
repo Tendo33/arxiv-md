@@ -12,11 +12,11 @@ jest.mock('@utils/storage', () => ({
   },
 }));
 jest.mock('@core/converter/ar5iv-converter', () => ({ __esModule: true, default: { convert: jest.fn() } }));
-jest.mock('@utils/helpers', () => ({ __esModule: true, ...jest.requireActual('@utils/helpers'), showNotification: jest.fn() }));
+jest.mock('@utils/chrome-downloads', () => ({ __esModule: true, ...jest.requireActual('@utils/chrome-downloads'), showNotification: jest.fn() }));
 import { deliverNote } from '@background/deliver';
 import ar5ivConverter from '@core/converter/ar5iv-converter';
 import converter from '@core/converter';
-import { showNotification } from '@utils/helpers';
+import { showNotification } from '@utils/chrome-downloads';
 import { translations } from '@config/locales';
 import { createParseTaskRunner } from '../src/background/parse-task-runner';
 import { failureText } from '../src/background/task-notification-text';

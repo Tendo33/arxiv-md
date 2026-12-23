@@ -1,5 +1,5 @@
 import { parseHTML } from 'linkedom';
-import { preprocessNotes, appendFootnotes } from '../src/content/ar5iv-references';
+import { preprocessNotes, appendFootnotes } from '../src/core/markdown/ar5iv-references';
 
 const run = (html) => {
   const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);

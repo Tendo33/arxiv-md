@@ -6,7 +6,7 @@ import path from 'path';
 import zlib from 'zlib';
 import { parseHTML, Node } from 'linkedom';
 import ar5ivConverter from '../src/core/converter/ar5iv-converter';
-import { convertAr5ivDocument } from '../src/content/markdown-convert';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
 import { measureSource, measureMarkdown, assessIntegrity } from '../src/core/converter/integrity';
 import { createActionBadge, conversionBadgeState, BADGE } from '../src/background/action-badge';
 import { listPaperFixtures, FIXTURE_DIR } from './helpers/paper-fixtures';

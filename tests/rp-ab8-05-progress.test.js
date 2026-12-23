@@ -1,6 +1,6 @@
 // release-polish AB8-05：知道 totalBytes 才显示真实百分比，否则不显示（不再 0%）
 import { parseHTML } from 'linkedom';
-import { downloadFile } from '../src/utils/helpers';
+import { downloadFile } from '../src/utils/chrome-downloads';
 
 function fakeDownloads(items) {
   let i = 0;

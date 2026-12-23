@@ -106,4 +106,165 @@ module.exports = [
       ],
     },
   },
+  // 架构分层边界（单向依赖：config/utils -> core -> background/content/ui/offscreen，入口层互不反向引用）
+  {
+    files: ['src/config/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@core/*', '@utils/*', '@background/*', '@ui/*', '@pdf-core/*',
+                '@/core/*', '@/utils/*', '@/background/*', '@/content/*', '@/ui/*', '@/offscreen/*',
+                '**/core/*', '**/utils/*', '**/background/*', '**/content/*', '**/ui/*', '**/offscreen/*',
+              ],
+              message: 'config 是最底层配置，不能依赖 core/utils/background/content/ui/offscreen',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/utils/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@core/*', '@background/*', '@ui/*',
+                '@/core/*', '@/background/*', '@/content/*', '@/ui/*', '@/offscreen/*',
+                '**/core/*', '**/background/*', '**/content/*', '**/ui/*', '**/offscreen/*',
+              ],
+              message: 'utils 不能反向依赖 core/background/content/ui/offscreen',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/core/**/*.js'],
+    ignores: ['src/core/converter/index.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@background/*', '@ui/*',
+                '@/background/*', '@/content/*', '@/ui/*', '@/offscreen/*',
+                '**/background/*', '**/content/*', '**/ui/*', '**/offscreen/*',
+              ],
+              message: 'core 不能依赖 background/content/ui/offscreen 入口层',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/core/converter/index.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@ui/*', '@/content/*', '@/ui/*', '@/offscreen/*',
+                '**/content/*', '**/ui/*', '**/offscreen/*',
+              ],
+              message: 'converter 编排层不能依赖 content/ui/offscreen',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/content/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@background/*', '@ui/*',
+                '@/background/*', '@/ui/*', '@/offscreen/*',
+                '**/background/*', '**/ui/*', '**/offscreen/*',
+              ],
+              message: 'content 不能直接 import background/ui/offscreen',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/background/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@ui/*',
+                '@/content/*', '@/ui/*', '@/offscreen/*',
+                '**/content/*', '**/ui/*', '**/offscreen/*',
+              ],
+              message: 'background 不能直接 import content/ui/offscreen',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/ui/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@background/*',
+                '@/background/*', '@/content/*', '@/offscreen/*',
+                '**/background/*', '**/content/*', '**/offscreen/*',
+              ],
+              message: 'ui 不能直接 import background/content/offscreen',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/offscreen/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@core/*', '@background/*', '@ui/*',
+                '@/core/*', '@/background/*', '@/content/*', '@/ui/*',
+                '**/core/*', '**/background/*', '**/content/*', '**/ui/*',
+              ],
+              message: 'offscreen 只能依赖 utils/config，不能反向依赖其他层',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];

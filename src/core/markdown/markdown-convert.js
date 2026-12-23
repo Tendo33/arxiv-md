@@ -1,6 +1,6 @@
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
-import logger from '../utils/logger.js';
+import logger from '../../utils/logger.js';
 import {
   preprocessAuthorsAndMetadata,
   preprocessMathElements,

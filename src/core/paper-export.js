@@ -3,11 +3,10 @@
  * 扩展后台与 to-md-mcp 离线转换共用这一个入口（见 to-md-mcp/scripts/build-cores.js），不依赖 chrome.* 和标签页。
  */
 import logger from '@utils/logger';
-import { generateFilename } from '@utils/helpers';
 import ar5ivConverter from './converter/ar5iv-converter';
 import { arxivApiUrl, parseArxivAtom, yearFromArxivId } from './arxiv-api';
-import { buildFrontMatter } from './export-options';
-import { buildArxivBibtex } from '../content/bibtex';
+import { buildFrontMatter, generateFilename } from './export-options';
+import { buildArxivBibtex } from '@core/bibtex';
 
 /**
  * Build a fallback Markdown document from metadata + abstract when a paper has no HTML version.

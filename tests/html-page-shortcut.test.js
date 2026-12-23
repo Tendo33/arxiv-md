@@ -19,7 +19,7 @@ describe('R1-01 快捷键在 /html/ 页有接收方', () => {
 
 // release-polish AR-03：旧式编号的 /html/ 页之前不加载 content script，快捷键没有反应
 describe('AR-03 旧式编号的 HTML 页', () => {
-  const { extractArxivId } = require('../src/utils/helpers');
+  const { extractArxivId } = require('../src/core/arxiv-ids');
   test.each([
     ['https://arxiv.org/html/math/0211159', 'math/0211159'],
     ['https://arxiv.org/html/hep-th/9711200v1', 'hep-th/9711200v1'],

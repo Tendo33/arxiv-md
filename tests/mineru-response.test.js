@@ -1,4 +1,4 @@
-import { isMinerUSuccessCode, readMinerUTaskStatus } from '../src/core/mineru-response';
+import { isMinerUSuccessCode, readMinerUTaskStatus } from '@pdf-core/providers/mineru-response';
 
 describe('MinerU responses', () => {
   test('treats numeric and string zero as success', () => {

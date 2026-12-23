@@ -1,4 +1,4 @@
-import logger from '../utils/logger.js';
+import logger from '../../utils/logger.js';
 
 const MATHML_CLEANUP_SELECTOR = 'semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation,apply,csymbol,ci,cn';
 const MATHML_ARTIFACT_SELECTOR = 'math,semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation';

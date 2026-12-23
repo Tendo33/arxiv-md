@@ -1,7 +1,7 @@
 import katex from 'katex';
 import { parseHTML, Node } from 'linkedom';
-import { convertAr5ivDocument } from '../src/content/markdown-convert';
-import { cleanLatexFormula } from '../src/content/ar5iv-math';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
+import { cleanLatexFormula } from '../src/core/markdown/ar5iv-math';
 
 beforeAll(() => {
   global.Node = Node;

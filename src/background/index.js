@@ -11,6 +11,7 @@ import { exportArxivPaper } from '@core/paper-export';
 import { installPaddleOriginRule } from './paddle-origin-rule';
 import { deletedTaskGuard, processMinerUTaskInBackground, providerRegistry, resumeParseTasks, abortParseTask } from './mineru-task-runner';
 import { KEEP_ALIVE_ALARM, syncKeepAlive } from './keep-alive';
+import { isExtensionPageSender as isAnyExtensionPageSender } from '@utils/sender-guards';
 import { isTrustedArxivSender, isValidArxivId, triggerConversionInActiveTab } from './message-guards';
 import { createActionBadge, handleShortcutResult, conversionBadgeState } from './action-badge';
 import { createContextMenus } from './context-menu';
@@ -151,7 +152,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   case 'mcpDecidePairing':
     // 放行别的扩展等于交出密钥：只接受本扩展自己的页面，内容脚本不行
-    if (String(sender?.url || '').startsWith(chrome.runtime.getURL(''))) mcpBridge.decidePairing(message.ids, message.approve === true);
+    if (isAnyExtensionPageSender(sender, chrome.runtime.id)) mcpBridge.decidePairing(message.ids, message.approve === true);
     sendResponse({ success: true });
     return false;
 

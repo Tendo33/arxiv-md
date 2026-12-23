@@ -56,7 +56,11 @@ describe('快捷键在非 arXiv 页', () => {
     triggerConversionInActiveTab(tabs, runtime, log);
     expect(log).toHaveBeenCalledWith(expect.stringContaining('Receiving end does not exist'));
     const throwing = { query: (q, cb) => cb([{ id: 3 }]), sendMessage: () => { throw new Error('No tab with id'); } };
-    expect(() => triggerConversionInActiveTab(throwing, {}, log)).not.toThrow();
+    const onSent = jest.fn();
+    const onUndelivered = jest.fn();
+    expect(() => triggerConversionInActiveTab(throwing, {}, log, { onSent, onUndelivered })).not.toThrow();
+    expect(onSent).toHaveBeenCalledWith(3);
+    expect(onUndelivered).toHaveBeenCalledWith(3);
     expect(() => triggerConversionInActiveTab({ query: (q, cb) => cb([]), sendMessage: jest.fn() }, {})).not.toThrow();
   });
 });

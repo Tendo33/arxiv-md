@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { createBlobDownloader, OFFSCREEN_PATH } from '../src/background/blob-download';
+import { createBlobDownloader, OFFSCREEN_PATH } from '../src/utils/blob-download';
 import { saveDeliverable } from '@pdf-core/output/save';
 
 function createChannelBus() {

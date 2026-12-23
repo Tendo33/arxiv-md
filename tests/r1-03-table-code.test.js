@@ -1,6 +1,6 @@
 import { parseHTML, Node } from 'linkedom';
-import { convertAr5ivDocument } from '../src/content/markdown-convert';
-import { guessCodeLanguage } from '../src/content/ar5iv-turndown-rules';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
+import { guessCodeLanguage } from '../src/core/markdown/ar5iv-turndown-rules';
 
 beforeAll(() => { global.Node = Node; });
 const conv = (body) => convertAr5ivDocument(parseHTML(`<!doctype html><html><body><article>${body}</article></body></html>`).document);

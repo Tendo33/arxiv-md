@@ -85,13 +85,12 @@ describe('各入口都经过同一个 runner', () => {
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
     const hits = walk(path.join(__dirname, '../src')).filter((f) => f.endsWith('.js') && /\.submit\(/.test(fs.readFileSync(f, 'utf8')))
       .map((f) => path.relative(path.join(__dirname, '..'), f)).sort();
-    // mineru-client.js 是旧兼容壳，只有 downloadZip 还被引用（下一条断言保证）
-    expect(hits).toEqual(['src/background/parse-task-runner.js', 'src/core/converter/mineru-client.js']);
+    expect(hits).toEqual(['src/background/parse-task-runner.js']);
   });
 
-  test('没有任何模块引用旧 MinerUClient 的 createTask/convert', () => {
-    const imports = read('src/background/mineru-task-runner.js').match(/import[^;]*mineru-client'/g);
-    expect(imports).toEqual(["import { downloadZip } from '@core/converter/mineru-client'"]);
+  test('没有任何模块引用旧 MinerUClient 兼容壳', () => {
+    expect(exists('src/core/converter/mineru-client.js')).toBe(false);
+    expect(read('src/background/mineru-task-runner.js')).not.toMatch(/mineru-client/);
   });
 
   test('所有建任务的消息都交给 runner.process', () => {

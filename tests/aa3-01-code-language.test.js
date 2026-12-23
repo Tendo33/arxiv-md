@@ -6,8 +6,8 @@ import path from 'path';
 import zlib from 'zlib';
 import { parseHTML, Node } from 'linkedom';
 import ar5ivConverter from '../src/core/converter/ar5iv-converter';
-import { convertAr5ivDocument } from '../src/content/markdown-convert';
-import { guessCodeLanguage, guessPythonByHints } from '../src/content/ar5iv-turndown-rules';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
+import { guessCodeLanguage, guessPythonByHints } from '../src/core/markdown/ar5iv-turndown-rules';
 
 const article = () => zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'fixtures', 'af3', '2402.19173-article.html.gz'))).toString('utf8');
 

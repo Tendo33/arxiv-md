@@ -8,12 +8,12 @@ jest.mock('@utils/storage', () => ({
   },
 }));
 jest.mock('@core/converter/ar5iv-converter', () => ({ __esModule: true, default: { convert: jest.fn() } }));
-jest.mock('@utils/helpers', () => ({
-  __esModule: true, generateFilename: jest.fn(() => 'p.md'), downloadFile: jest.fn(async () => {}), showNotification: jest.fn(),
+jest.mock('@utils/chrome-downloads', () => ({
+  __esModule: true, downloadFile: jest.fn(async () => {}), showNotification: jest.fn(),
 }));
 import storage from '@utils/storage';
 import ar5iv from '@core/converter/ar5iv-converter';
-import { downloadFile } from '@utils/helpers';
+import { downloadFile } from '@utils/chrome-downloads';
 import converter from '@core/converter';
 
 const paper = (extra = {}) => ({ arxivId: '2401.00001', title: 'T', ...extra });

@@ -1,5 +1,5 @@
 import katex from 'katex';
-import { cleanLatexFormula } from '../src/content/ar5iv-math';
+import { cleanLatexFormula } from '../src/core/markdown/ar5iv-math';
 
 const render = (tex) => katex.renderToString(tex, { throwOnError: true, displayMode: true });
 

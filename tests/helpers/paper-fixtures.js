@@ -3,7 +3,7 @@ import path from 'path';
 import { parseHTML, Node } from 'linkedom';
 import katex from 'katex';
 import ar5ivConverter from '../../src/core/converter/ar5iv-converter';
-import { convertAr5ivDocument } from '../../src/content/markdown-convert';
+import { convertAr5ivDocument } from '../../src/core/markdown/markdown-convert';
 
 export const FIXTURE_DIR = path.join(__dirname, '..', 'fixtures', 'papers');
 

@@ -1,6 +1,6 @@
 import { parseHTML, Node } from 'linkedom';
-import { convertAr5ivDocument } from '../src/content/markdown-convert';
-import { cleanLatexFormula, postProcessMarkdown } from '../src/content/ar5iv-preprocess';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
+import { cleanLatexFormula, postProcessMarkdown } from '../src/core/markdown/ar5iv-preprocess';
 
 describe('ar5iv markdown', () => {
   beforeAll(() => {

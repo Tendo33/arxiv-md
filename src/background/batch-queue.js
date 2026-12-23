@@ -3,9 +3,9 @@
  * 队列存在 chrome.storage.local，页面关掉、后台被浏览器停掉再起来都能接着做。
  */
 import logger from '@utils/logger';
+import { BATCH_KEY, MAX_BATCH } from '@config/constants';
 
-export const BATCH_KEY = 'batchExport';
-export const MAX_BATCH = 100;
+export { BATCH_KEY, MAX_BATCH };
 export const BATCH_ALARM = 'batchExport';
 /** arXiv 要求自动请求每 3 秒不超过一次：https://info.arxiv.org/help/api/tou.html */
 export const REQUEST_GAP_MS = 3000;

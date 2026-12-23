@@ -25,18 +25,23 @@ function walk(dir, out) {
   return out;
 }
 
-function scan(dirs) {
+function scanText(text) {
   const hits = [];
-  for (const file of dirs.flatMap((d) => walk(d, []))) {
-    const text = fs.readFileSync(file, 'utf8');
-    for (const { name, re } of PATTERNS) {
-      for (const m of text.matchAll(re)) hits.push({ file, name, sample: `${m[0].slice(0, 12)}…` });
-    }
+  for (const { name, re } of PATTERNS) {
+    for (const m of text.matchAll(re)) hits.push({ name, sample: `${m[0].slice(0, 12)}…` });
   }
   return hits;
 }
 
-module.exports = { scan, PATTERNS };
+function scan(dirs) {
+  const hits = [];
+  for (const file of dirs.flatMap((d) => walk(d, []))) {
+    for (const h of scanText(fs.readFileSync(file, 'utf8'))) hits.push({ file, ...h });
+  }
+  return hits;
+}
+
+module.exports = { scan, scanText, walk, PATTERNS };
 
 if (require.main === module) {
   const dirs = process.argv.slice(2).length ? process.argv.slice(2) : ['src', 'packages/pdf-parse-core/src', 'scripts', 'dist', 'dist-firefox'];

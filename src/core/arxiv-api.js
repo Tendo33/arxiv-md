@@ -1,5 +1,5 @@
 /** arXiv API（Atom）→ 元数据。不依赖 DOM：内容脚本、后台 Service Worker 和 to-md-mcp 都用它 */
-import { extractArxivId } from '../utils/helpers.js';
+import { extractArxivId } from './arxiv-ids.js';
 
 /** arXiv API 的查询地址 */
 export function arxivApiUrl(arxivId) {
