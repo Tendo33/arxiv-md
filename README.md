@@ -129,7 +129,7 @@ flowchart LR
     C -->|有| D["arxiv.org/html/"]
     C -->|无| E{"存在 ar5iv?"}
     E -->|有| F["ar5iv 页面"]
-    E -->|无| G["下载按标题命名的 PDF"]
+    E -->|无| G["由你选择：下载 PDF 或解析 PDF"]
     D --> H["本地 HTML 转 Markdown (公式 / 表格 / 引用 / Frontmatter)"]
     F --> H
     H --> I["下载 .md 或复制剪贴板"]
@@ -185,7 +185,7 @@ npm run package   # build/arxiv-md-v<version>-chrome.zip 与 -firefox.zip，外�
 
 | 设置项 | 说明 |
 | --- | --- |
-| 导出方式 | `标准`（推荐）：官方 HTML → ar5iv → PDF；`PDF 解析`：总是用选定的服务解析 PDF（需要对应的 Key） |
+| 导出方式 | `标准`（推荐）：官方 HTML → ar5iv，都没有时由你选择下载 PDF 或解析 PDF；`PDF 解析`：总是用选定的服务解析 PDF（需要对应的 Key） |
 | 笔记文件夹 / Obsidian 库 | 选一次后直接写入 `.md` 和图片；浏览器不支持选文件夹时用 Obsidian 库名新建笔记 |
 | 图片存到本地 | 存文件夹时一起保存图片（默认开启），下载时打成 ZIP（默认关闭）；复制保留在线链接 |
 | 文件名模板 | 默认 `{title} ({year})` |

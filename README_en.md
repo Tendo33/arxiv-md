@@ -129,7 +129,7 @@ flowchart LR
     C -->|Yes| D["arxiv.org/html/"]
     C -->|No| E{"ar5iv Version?"}
     E -->|Yes| F["ar5iv Page"]
-    E -->|No| G["Download Title-Named PDF"]
+    E -->|No| G["You choose: download or parse the PDF"]
     D --> H["Local HTML to Markdown (Math / Tables / Citations / Frontmatter)"]
     F --> H
     H --> I["Download .md or Copy to Clipboard"]
@@ -185,7 +185,7 @@ Engineering docs: [Architecture](./docs/ARCHITECTURE.md) · [Development](./docs
 
 | Setting | Description |
 | --- | --- |
-| Export mode | `Standard` (recommended): official HTML → ar5iv → PDF; `PDF parsing`: always parse the PDF with the selected provider (needs its key) |
+| Export mode | `Standard` (recommended): official HTML → ar5iv; if neither exists you choose to download or parse the PDF; `PDF parsing`: always parse the PDF with the selected provider (needs its key) |
 | Notes folder / Obsidian vault | Pick a folder once and the `.md` and images are written there; where the browser can't, enter your vault name to create the note |
 | Save images locally | Save images with the note (on by default), or in a ZIP when downloading (off by default); copies keep online links |
 | Filename template | `{title} ({year})` by default |

@@ -13,7 +13,7 @@ npm run dev
 
 然后在浏览器里加载 `dist/`。
 
-## 第 2 步：用一个老论文跑标准模式
+## 第 2 步：用一篇有官方 HTML 的论文跑标准模式
 
 选择一篇已有官方 HTML 的论文。新提交的 TeX 论文通常当天就有 `https://arxiv.org/html/{id}`。
 
@@ -22,7 +22,7 @@ npm run dev
 1. 打开摘要页
 2. 点击 `Markdown`
 3. 观察页面进度条
-4. 检查下载文件
+4. 检查下载文件（设置过笔记文件夹时看该文件夹）
 
 这一步想搞清楚三件事：
 
@@ -34,17 +34,18 @@ npm run dev
 
 - `src/content/page-buttons.js -> injectConvertButton()`
 - `src/content/progress-ui.js -> updateProgressUI()`
-- `src/core/converter/index.js -> _downloadViaContentScript()`
+- `src/background/deliver.js -> deliverNote()`
+- `src/content/page-download.js -> handleFileDownload()`
 
 ## 第 3 步：看一次模式读取
 
 去设置页切换成 `PDF parsing mode`，再回到论文页刷新。
 
-你会发现 Markdown 按钮副标题从 `HTML` 变成 `MinerU`。
+你会发现 Markdown 按钮副标题从 `HTML` 变成 `PDF 解析 · <所选后端>`。
 
 关键代码：
 
-- `src/ui/settings/settings.js -> saveSettings()`
+- `src/ui/settings/settings.js -> bindEvents()`（改动即存，没有保存按钮）
 - `src/utils/storage.js -> setConversionMode()`
 - `src/content/page-buttons.js -> injectConvertButton()`
 
@@ -52,7 +53,7 @@ npm run dev
 
 ## 第 4 步：看一次 Popup 读取
 
-如果你有 Token，就提一次 MinerU 任务，然后打开 Popup。
+如果你有 PaddleOCR 或 MinerU 的 Key，就提一次 PDF 解析任务，然后打开 Popup。
 
 观察：
 
@@ -61,7 +62,7 @@ npm run dev
 
 关键代码：
 
-- `src/background/mineru-task-runner.js -> processMinerUTaskInBackground()`
+- `src/background/parse-task-runner.js -> createParseTaskRunner()`
 - `src/core/task-manager.js -> updateTask()`
 - `src/ui/popup/popup.js -> loadTasks()`
 
@@ -78,17 +79,17 @@ npm run dev
 
 ## 新人最容易踩的坑
 
-### 1. 误以为 Popup 管理所有转换
+### 1. 误以为 Popup 的任务列表包含所有转换
 
-不是。Popup 只管理 MinerU 任务。
+不是。任务列表只有 PDF 解析任务；标准模式的导出出现在“最近导出”里。
 
-### 2. 误以为标准模式会自动走 MinerU
+### 2. 误以为标准模式会自动走 PDF 解析
 
-不会。标准模式只会走 `官方 HTML -> ar5iv -> PDF fallback`。
+不会。标准模式只会走 `官方 HTML -> ar5iv`。两者都没有时返回 `NO_HTML` / `EMPTY_HTML`，由用户选择下载 PDF 或 PDF 解析。
 
-### 3. 误以为后台直接把 Markdown 转完
+### 3. 误以为 Markdown 转换依赖页面
 
-后台只负责获取、清洗和调度；真正的 HTML -> Markdown 转换回到了内容脚本。
+不依赖。获取、清洗和 HTML -> Markdown 转换都在后台完成；关掉 Popup 或切换页面，导出会继续。
 
 ## 动手练习
 
