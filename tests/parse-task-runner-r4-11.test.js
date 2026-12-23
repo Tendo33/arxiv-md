@@ -96,11 +96,12 @@ describe('R4-11 parse-task-runner', () => {
 describe('R4-11 background wiring', () => {
   const fs = require('fs');
   const src = fs.readFileSync(require('path').join(__dirname, '../src/background/index.js'), 'utf8');
+  const handlers = fs.readFileSync(require('path').join(__dirname, '../src/background/task-handlers.js'), 'utf8');
   test('START_PDF_TASK 新消息 + 旧 START_MINERU_TASK(_FORCE) 别名；重复检查按 (arxivId, provider)', () => {
     expect(src).toMatch(/case 'START_PDF_TASK'/);
     expect(src).toMatch(/case 'START_MINERU_TASK':/);
     expect(src).toMatch(/case 'START_MINERU_TASK_FORCE':/);
-    expect(src).toMatch(/findTaskByArxivId\(paperInfo\.arxivId, provider\)/);
+    expect(handlers).toMatch(/findTaskByArxivId\(paperInfo\.arxivId, provider\)/);
   });
   test('taskManager.findTaskByArxivId 按 provider 过滤', async () => {
     const { installChrome } = require('./helpers/chrome-stubs');

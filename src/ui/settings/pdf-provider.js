@@ -99,7 +99,7 @@ export function createPdfProviderSection({ doc, storage, registry, t, toast = ()
         new Promise((r) => setTimeout(() => r(null), REINIT_CHECK_TIMEOUT_MS)),
       ]);
       return Array.isArray(rules) && rules.some((x) => x && x.id === UI_PADDLE_RULE_ID);
-    } catch (_) { return false; }
+    } catch { return false; }
   }
   async function runningTasks() {
     if (!local || typeof local.get !== 'function') return 0;
@@ -110,7 +110,7 @@ export function createPdfProviderSection({ doc, storage, registry, t, toast = ()
       // 否则按钮提示忙、排队的重载又在等设置页关闭，两边互锁
       return (Array.isArray(list) ? list : []).filter((x) => x && (x.status === TASK_STATUS.PROCESSING
         || (x.status === TASK_STATUS.PENDING && x.dnrReinitWaitSince == null))).length;
-    } catch (_) { return 0; }
+    } catch { return 0; }
   }
   async function onReinit() {
     const tr = t();

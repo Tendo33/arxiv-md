@@ -1,13 +1,14 @@
 import { translations } from '@config/locales';
+import { TASK_STATUS } from '@config/constants';
+import { providerLabel } from '@config/pdf-providers';
+import { h, svg } from '@utils/dom';
+import { formatTimeAgo } from '@utils/time-ago';
+import { nwNodes } from '../settings/nw-segments';
 import { taskErrorText, taskErrorTitle } from './task-error-text';
 import { rowErrSegments } from './row-err-segments';
 
 // 设计 D3（AX-07）：已知中文短文案按语义段包 .nw，段内不断行
-const errNodes = (doc, text) => { const seg = rowErrSegments(text); return seg ? seg.map((x) => el(doc, 'span', { class: 'nw' }, [x])) : [text]; };
-import { TASK_STATUS } from '@config/constants';
-import { formatTimeAgo } from '@utils/time-ago';
-import { providerLabel } from '@config/pdf-providers';
-import { nwNodes } from '../settings/nw-segments';
+const errNodes = (doc, text) => { const seg = rowErrSegments(text); return seg ? seg.map((x) => h(doc, 'span', { class: 'nw' }, [x])) : [text]; };
 
 let currentLang = 'en';
 
@@ -16,25 +17,11 @@ export function setTaskListLanguage(lang) {
 }
 
 // release-polish AR-04：任务行全部用 DOM API 构建（标题 / 错误来自远端数据），不再拼 HTML 字符串赋给 innerHTML
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-function el(doc, tag, attrs = {}, children = []) {
-  const node = doc.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v !== null && v !== undefined) node.setAttribute(k, String(v));
-  }
-  for (const c of children) node.append(c);
-  return node;
-}
-
-function downloadIcon(doc) {
-  const svg = doc.createElementNS(SVG_NS, 'svg');
-  for (const [k, v] of Object.entries({ 'aria-hidden': 'true', viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none', stroke: 'currentColor', 'stroke-width': '2' })) svg.setAttribute(k, v);
-  const path = doc.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', 'M12 3v12m0 0 4-4m-4 4-4-4M5 21h14');
-  svg.append(path);
-  return svg;
-}
+const DOWNLOAD_ICON_SPEC = [
+  'svg',
+  { 'aria-hidden': 'true', viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none', stroke: 'currentColor', 'stroke-width': '2' },
+  [['path', { d: 'M12 3v12m0 0 4-4m-4 4-4-4M5 21h14' }]],
+];
 
 /**
  * Round 3 C-2：popup v2 的紧凑行（徽标 · 标题 · 时间 · 操作）
@@ -61,28 +48,28 @@ export function createTaskRow(task, doc = globalThis.document) {
   const eid = String(id ?? '');
   const act = [];
   if (status === TASK_STATUS.COMPLETED && zipUrl) {
-    act.push(el(doc, 'button', { class: 'btn btn-ghost btn-dl', 'data-action': 'download', 'data-url': zipUrl, title: t.popup_action_download, 'aria-label': t.popup_action_download },
-      [downloadIcon(doc), el(doc, 'span', { class: 'lbl' }, [` ${t.popup_action_download}`])]));
+    act.push(h(doc, 'button', { class: 'btn btn-ghost btn-dl', 'data-action': 'download', 'data-url': zipUrl, title: t.popup_action_download, 'aria-label': t.popup_action_download },
+      [svg(doc, DOWNLOAD_ICON_SPEC), h(doc, 'span', { class: 'lbl' }, [` ${t.popup_action_download}`])]));
   } else if (status === TASK_STATUS.FAILED || status === TASK_STATUS.AWAITING_CONSENT || status === TASK_STATUS.AWAITING_DISCLOSURE) {
-    act.push(el(doc, 'button', { class: 'btn btn-ghost', 'data-action': 'retry', 'data-task-id': eid }, [t.popup_action_retry]));
+    act.push(h(doc, 'button', { class: 'btn btn-ghost', 'data-action': 'retry', 'data-task-id': eid }, [t.popup_action_retry]));
   }
-  act.push(el(doc, 'button', { class: 'btn btn-ghost', 'data-action': 'delete', 'data-task-id': eid, title: t.popup_action_delete, 'aria-label': t.popup_action_delete }, ['×']));
-  const side = busy ? el(doc, 'small', { class: 'pct' }, [`${Number(progress) || 0}%`]) : el(doc, 'small', { class: 't' }, [String(timeAgo)]);
-  const row = el(doc, 'div', { class: 'row', 'data-task-id': eid, 'data-status': status ?? '' }, [
-    el(doc, 'span', { class: `badge ${cls}` }, [String(label ?? '')]),
-    el(doc, 'span', { class: 'n', title: task.filename ? `${title}\n${t.content_result_saved.replace('{filename}', task.filename)}` : title }, [title]),
-    el(doc, 'span', { class: 'prov' }, [providerLabel(task.provider)]),
+  act.push(h(doc, 'button', { class: 'btn btn-ghost', 'data-action': 'delete', 'data-task-id': eid, title: t.popup_action_delete, 'aria-label': t.popup_action_delete }, ['×']));
+  const side = busy ? h(doc, 'small', { class: 'pct' }, [`${Number(progress) || 0}%`]) : h(doc, 'small', { class: 't' }, [String(timeAgo)]);
+  const row = h(doc, 'div', { class: 'row', 'data-task-id': eid, 'data-status': status ?? '' }, [
+    h(doc, 'span', { class: `badge ${cls}` }, [String(label ?? '')]),
+    h(doc, 'span', { class: 'n', title: task.filename ? `${title}\n${t.content_result_saved.replace('{filename}', task.filename)}` : title }, [title]),
+    h(doc, 'span', { class: 'prov' }, [providerLabel(task.provider)]),
     side,
-    el(doc, 'span', { class: 'row-act' }, act),
+    h(doc, 'span', { class: 'row-act' }, act),
   ]);
   // 设计 NTF4：失败原因最多两行（CSS line-clamp），完整原文放在 title 里
-  if (status === TASK_STATUS.FAILED && error) row.append(el(doc, 'span', { class: 'row-err', title: taskErrorTitle(task, String(error)) }, [
+  if (status === TASK_STATUS.FAILED && error) row.append(h(doc, 'span', { class: 'row-err', title: taskErrorTitle(task, String(error)) }, [
     // rp2c（设计终验 ①）：窄宽可见的后端名前缀；aria-hidden，读屏只读 .prov 那一次；title 仍只放原因
-    el(doc, 'span', { class: 'row-err-prov', 'aria-hidden': 'true' }, [`${providerLabel(task.provider)} · `]),
+    h(doc, 'span', { class: 'row-err-prov', 'aria-hidden': 'true' }, [`${providerLabel(task.provider)} · `]),
     ...errNodes(doc, String(error)),
   ]));
   // QA P2-DNR + 审查 P3(a)：等扩展页关闭后自重载的任务，明确说明在等什么、要用户做什么
-  if (status === TASK_STATUS.PENDING && task.dnrReinitWaitSince != null) row.append(el(doc, 'span', { class: 'row-note', role: 'status' }, nwNodes(doc, 'popup_note_dnr_wait', t.popup_note_dnr_wait, currentLang))); // 设计复验 6a49976 裁定 3：zh 用 .nw 分段
+  if (status === TASK_STATUS.PENDING && task.dnrReinitWaitSince != null) row.append(h(doc, 'span', { class: 'row-note', role: 'status' }, nwNodes(doc, 'popup_note_dnr_wait', t.popup_note_dnr_wait, currentLang))); // 设计复验 6a49976 裁定 3：zh 用 .nw 分段
   return row;
 }
 

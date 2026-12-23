@@ -2,6 +2,7 @@
 // 1.2.2 起 declarativeNetRequestWithHostAccess 和星河域名都在 manifest 里安装时授予，这里直接认为权限已在；
 // 规则只删本扩展自己发出的请求的 Origin 头，不影响其他网站和其他扩展。
 import logger from '@utils/logger';
+import { sleep as defaultSleep, withTimeout as raceTimeout } from '@utils/async';
 import { ParseError, ERROR_REASONS } from '@pdf-core/errors';
 
 export const PADDLE_ORIGIN_RULE_ID = 4001;
@@ -50,13 +51,7 @@ export async function syncPaddleOriginRule(c = globalThis.chrome) {
   }
 }
 
-function withTimeout(promise, ms) {
-  let timer;
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`DNR not ready after ${ms} ms`)), ms); }),
-  ]).finally(() => clearTimeout(timer));
-}
+const withTimeout = (promise, ms) => raceTimeout(promise, ms, () => new Error(`DNR not ready after ${ms} ms`));
 
 const hasRule = (rules) => (rules || []).some((r) => r && r.id === PADDLE_ORIGIN_RULE_ID);
 
@@ -67,7 +62,7 @@ const hasRule = (rules) => (rules || []).some((r) => r && r.id === PADDLE_ORIGIN
  * PERMISSION_MISSING(reason=dnr_not_ready)，任务失败并提示重新初始化或重启浏览器，不会无限期卡在「等待处理」。
  */
 export async function requirePaddleOriginRule(c = globalThis.chrome, { timeoutMs = DNR_READY_TIMEOUT_MS, attempts = 3, retryDelayMs = 300, sleep } = {}) {
-  const wait = sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const wait = sleep || defaultSleep;
   const notReady = (raw) => new ParseError('PERMISSION_MISSING', { provider: 'paddleocr', reason: ERROR_REASONS.DNR_NOT_READY, raw });
   const attempt = async () => {
     let last = 'rule missing';

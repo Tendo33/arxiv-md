@@ -8,6 +8,7 @@ import { normalizeMarkdown, shouldNormalize } from '@pdf-core/normalize/index';
 import { buildMineruLayout } from '@pdf-core/output/mineru-layout';
 import { assertSavableMarkdown } from '@pdf-core/output/pre-save';
 import { TASK_STATUS } from '@config/constants';
+import { sleep as sleepReal, withTimeout as raceTimeout } from '@utils/async';
 import { pdfUrlOf } from './pdf-url';
 
 export const SYNC_PROVIDER_TIMEOUT_MS = 60 * 1000;
@@ -15,15 +16,7 @@ export const DEFAULT_ASYNC_TIMEOUT_MS = 10 * 60 * 1000;
 /** QA L-01：DNR 没就绪时最多等多久（等扩展页面关掉再重载） */
 export const DNR_REINIT_MAX_WAIT_MS = 10 * 60 * 1000;
 
-const sleepReal = (ms) => new Promise((r) => setTimeout(r, ms));
-
-function withTimeout(promise, ms, provider) {
-  let t;
-  return Promise.race([
-    promise,
-    new Promise((_, rej) => { t = setTimeout(() => rej(new ParseError('TIMEOUT', { provider })), ms); }),
-  ]).finally(() => clearTimeout(t));
-}
+const withTimeout = (promise, ms, provider) => raceTimeout(promise, ms, () => new ParseError('TIMEOUT', { provider }));
 
 /**
  * @param {object} deps

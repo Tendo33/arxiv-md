@@ -133,6 +133,9 @@ export const TASK_TYPE = {
   MINERU: 'mineru', // MinerU 转换任务
 };
 
-/** 批量导出队列键与单次上限 */
+/** 批量导出队列键、调度闹钟、请求间隔与单次上限 */
 export const BATCH_KEY = 'batchExport';
 export const MAX_BATCH = 100;
+export const BATCH_ALARM = 'batchExport';
+/** arXiv 要求自动请求每 3 秒不超过一次：https://info.arxiv.org/help/api/tou.html */
+export const REQUEST_GAP_MS = 3000;

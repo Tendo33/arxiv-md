@@ -5,11 +5,11 @@ import ar5ivConverter from '@core/converter/ar5iv-converter';
 import taskManager from '@core/task-manager';
 import logger from '@utils/logger';
 import storage from '@utils/storage';
-import { TASK_STATUS } from '@config/constants';
 import { arxivApiUrl } from '@core/arxiv-api';
 import { exportArxivPaper } from '@core/paper-export';
 import { installPaddleOriginRule } from './paddle-origin-rule';
 import { deletedTaskGuard, processMinerUTaskInBackground, providerRegistry, resumeParseTasks, abortParseTask } from './mineru-task-runner';
+import { createTaskHandlers } from './task-handlers';
 import { KEEP_ALIVE_ALARM, syncKeepAlive } from './keep-alive';
 import { isExtensionPageSender as isAnyExtensionPageSender } from '@utils/sender-guards';
 import { isTrustedArxivSender, isValidArxivId, triggerConversionInActiveTab } from './message-guards';
@@ -56,6 +56,18 @@ chrome.runtime.onInstalled.addListener(() => { migrationsReady.then(() => runMig
 
 logger.info('Background service worker initialized');
 
+converter.setParseTaskStarter?.(startParseTask);
+
+const taskHandlers = createTaskHandlers({
+  taskManager,
+  storage,
+  providerRegistry,
+  deletedTaskGuard,
+  abortParseTask,
+  startParseTask,
+  logger,
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   logger.debug('Received message:', message);
 
@@ -91,33 +103,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   case 'START_PDF_TASK':
     // R4-11：通用入口 {data: paperInfo, provider?, force?}
-    _doStartPdfTask(message.data, sendResponse, !!message.force, message.provider);
+    taskHandlers.startPdfTask(message.data, sendResponse, !!message.force, message.provider);
     return true;
 
   case 'START_MINERU_TASK':
     // 旧消息名（别名）：走当前 PDF 后端
-    handleStartMinerUTask(message.data, sendResponse);
+    taskHandlers.startMinerUTask(message.data, sendResponse);
     return true;
 
   case 'START_MINERU_TASK_FORCE':
     // 强制创建任务，跳过重复检查
-    handleStartMinerUTaskForce(message.data, sendResponse);
+    taskHandlers.startMinerUTaskForce(message.data, sendResponse);
     return true;
 
   case 'GET_TASKS':
-    handleGetTasks(sendResponse);
+    taskHandlers.getTasks(sendResponse);
     return true;
 
   case 'DELETE_TASK':
-    handleDeleteTask(message.taskId, sendResponse);
+    taskHandlers.deleteTask(message.taskId, sendResponse);
     return true;
 
   case 'RETRY_TASK':
-    handleRetryTask(message.taskId, sendResponse);
+    taskHandlers.retryTask(message.taskId, sendResponse);
     return true;
 
   case 'CLEAR_COMPLETED_TASKS':
-    handleClearCompletedTasks(sendResponse);
+    taskHandlers.clearCompletedTasks(sendResponse);
     return true;
 
   case '_INTERNAL_PROCESS_TASK':
@@ -301,156 +313,6 @@ async function handleCheckAr5iv(arxivId, sendResponse) {
     sendResponse({ success: true, available });
   } catch (error) {
     logger.error('Failed to check HTML availability:', error);
-    sendResponse({ success: false, error: error.message });
-  }
-}
-
-// ============================================
-// MinerU 后台任务处理
-// ============================================
-
-/**
- * MinerU 后台任务创建的内部实现
- * @param {Object} paperInfo - 论文信息
- * @param {Function} sendResponse - 消息响应函数
- * @param {boolean} skipDuplicateCheck - 是否跳过重复任务检查
- */
-async function resolvePdfProvider(requested) {
-  if (requested && providerRegistry.has(requested)) return requested;
-  // R4-13：已选 → 用它；老用户有 MinerU token → mineru；否则 paddleocr
-  return storage.getPdfProvider((id) => providerRegistry.has(id));
-}
-
-async function _doStartPdfTask(paperInfo, sendResponse, skipDuplicateCheck, requestedProvider) {
-  try {
-    const provider = await resolvePdfProvider(requestedProvider);
-    if (!skipDuplicateCheck) {
-      const existingTask = await taskManager.findTaskByArxivId(paperInfo.arxivId, provider);
-      if (existingTask) {
-        sendResponse({
-          success: false,
-          duplicate: true,
-          existingTask: {
-            id: existingTask.id,
-            status: existingTask.status,
-            arxivId: existingTask.paperInfo.arxivId,
-            title: existingTask.paperInfo.title,
-            provider: existingTask.provider,
-          }
-        });
-        return;
-      }
-    }
-
-    const task = await taskManager.addTask(paperInfo, 'mineru', provider);
-    sendResponse({ success: true, taskId: task.id, provider });
-
-    // 立即异步处理任务（不阻塞响应）
-    Promise.resolve().then(() => {
-      startParseTask(task.id);
-    });
-  } catch (error) {
-    logger.error('Failed to start PDF task:', error);
-    sendResponse({ success: false, error: error.message });
-  }
-}
-
-function _doStartMinerUTask(paperInfo, sendResponse, skipDuplicateCheck) {
-  return _doStartPdfTask(paperInfo, sendResponse, skipDuplicateCheck, null);
-}
-
-/**
- * 启动 MinerU 后台任务
- */
-async function handleStartMinerUTask(paperInfo, sendResponse) {
-  logger.info('Starting MinerU background task:', paperInfo.arxivId);
-  return _doStartMinerUTask(paperInfo, sendResponse, false);
-}
-
-/**
- * 强制启动 MinerU 后台任务（跳过重复检查）
- */
-async function handleStartMinerUTaskForce(paperInfo, sendResponse) {
-  logger.info('Force starting MinerU background task:', paperInfo.arxivId);
-  return _doStartMinerUTask(paperInfo, sendResponse, true);
-}
-
-/**
- * 获取任务列表
- */
-async function handleGetTasks(sendResponse) {
-  try {
-    const tasks = await taskManager.getTasks();
-    const stats = await taskManager.getStatistics();
-    sendResponse({ success: true, tasks, stats });
-  } catch (error) {
-    logger.error('Failed to get tasks:', error);
-    sendResponse({ success: false, error: error.message });
-  }
-}
-
-/**
- * 删除任务
- */
-async function handleDeleteTask(taskId, sendResponse) {
-  try {
-    // 先落盘删除标记，再删任务记录，避免 service worker 在两步之间重启后继续下载
-    await deletedTaskGuard.mark(taskId);
-    abortParseTask(taskId); // 审查 P2-3：进行中的发送立即中止
-
-    const success = await taskManager.deleteTask(taskId);
-    sendResponse({ success });
-  } catch (error) {
-    logger.error('Failed to delete task:', error);
-    sendResponse({ success: false, error: error.message });
-  }
-}
-
-/**
- * 重试任务
- */
-async function handleRetryTask(taskId, sendResponse) {
-  try {
-    const task = await taskManager.getTask(taskId);
-    if (!task) {
-      sendResponse({ success: false, error: '任务不存在' });
-      return;
-    }
-
-    // 重置任务状态
-    await taskManager.updateTask(taskId, {
-      status: TASK_STATUS.PENDING,
-      progress: 0,
-      error: null,
-      errorCode: null,
-      errorReason: null,
-      jobId: null, // 重试 = 重新提交
-      startedAt: null,
-      submitStartedAt: null,
-      // 审查 P3-4：手动重试 = 重新开始，清掉上一轮「等 DNR 重载」的状态（否则 popup 一直显示等待提示、不再自动重载、10 分钟窗口用旧值）
-      dnrReinitWaitSince: null,
-      dnrAutoReinit: null,
-    });
-
-    sendResponse({ success: true });
-
-    // 重新处理
-    startParseTask(taskId);
-  } catch (error) {
-    logger.error('Failed to retry task:', error);
-    sendResponse({ success: false, error: error.message });
-  }
-}
-
-/**
- * 清空已完成的任务
- */
-async function handleClearCompletedTasks(sendResponse) {
-  try {
-    const count = await taskManager.clearCompletedTasks();
-    sendResponse({ success: true, cleared: count });
-  } catch (error) {
-    logger.error('Failed to clear completed tasks:', error);
     sendResponse({ success: false, error: error.message });
   }
 }

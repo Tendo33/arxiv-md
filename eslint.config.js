@@ -31,7 +31,7 @@ module.exports = [
       'linebreak-style': ['error', 'unix'],
       quotes: ['error', 'single'],
       semi: ['error', 'always'],
-      'no-unused-vars': ['warn'],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'no-console': [
         'warn',
         {
@@ -96,8 +96,10 @@ module.exports = [
                 '**/src/core/*',
                 '**/src/utils/*',
                 '**/src/config/*',
+                '**/src/content/*',
                 '**/src/ui/*',
                 '**/src/background/*',
+                '**/src/offscreen/*',
               ],
               message: 'pdf-parse-core 不能反向依赖插件代码（R4-01）',
             },
