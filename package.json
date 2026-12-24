@@ -59,7 +59,8 @@
     "test-exclude": {
       "minimatch": "11.0.10"
     },
-    "htmlparser2": "^12.0.0"
+    "htmlparser2": "^12.0.0",
+    "katex": "^0.19.1"
   },
   "keywords": [
     "arxiv",
