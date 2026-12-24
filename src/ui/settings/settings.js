@@ -56,8 +56,7 @@ async function init() {
   logger.debug('Settings page initialized');
   renderCopyrightYear(document);
 
-  updateLanguage(await storage.getLanguage());
-  syncSegmentedIndicators = initSegmentedIndicators(document);
+  // 先绑标签再读设置：页面一出来就能点，不用等存储
   createSettingsTabs({
     onShow: (tab) => {
       if (tab === 'advanced') mcpPanel.refresh();
@@ -65,6 +64,10 @@ async function init() {
       else syncSegmentedIndicators();
     },
   });
+  updateLanguage(await storage.getLanguage());
+  syncSegmentedIndicators = initSegmentedIndicators(document);
+  // 文字和设置项这时才画好：按地址里的 # 再定位一次（点过标签的话，# 已经是那个标签）
+  if (window.location?.hash) window.dispatchEvent(new Event('hashchange'));
   await loadSettings();
   await mcpPanel.load();
   await loadStatistics();
