@@ -33,14 +33,17 @@ async function saveKind() {
 
 function renderForm() {
   const { ids, unknownLines } = findArxivIds($('ids').value);
-  $('add').disabled = !ids.length;
-  $('add').textContent = ids.length ? t('batch_add', { n: ids.length }) : t('batch_add_none');
+  const pasted = splitByRoom(ids.map((id) => ({ id })));
+  const tabs = splitByRoom(openPapers);
+  $('add').disabled = !pasted.fit.length;
+  $('add').textContent = ids.length ? t('batch_add', { n: pasted.fit.length }) : t('batch_add_none');
   $('found').textContent = [
-    ids.length > MAX_BATCH && t('batch_limit', { n: MAX_BATCH }),
+    (pasted.rest.length || tabs.rest.length) && t('batch_limit', { n: MAX_BATCH }),
     unknownLines && t('batch_unknown', { n: unknownLines }),
   ].filter(Boolean).join(lang === 'zh' ? '，' : '. ');
   $('tabs').classList.toggle('hidden', !openPapers.length);
-  $('tabs').textContent = t('batch_tabs', { n: openPapers.length });
+  $('tabs').disabled = !tabs.fit.length;
+  $('tabs').textContent = t('batch_tabs', { n: tabs.fit.length });
   $('targetText').textContent = target.kind ? t('batch_target_named', { name: target.name }) : t('batch_target_download');
   $('chooseFolder').classList.toggle('hidden', Boolean(target.kind));
 }
@@ -130,23 +133,56 @@ const picked = () => {
   return picks.filter((paper) => ids.has(paper.id));
 };
 
+/** 队列里没做完的也占名额 */
+const queueRoom = () => Math.max(0, MAX_BATCH - batch.items.filter((x) => x.state !== 'done').length);
+
+/** 按剩余名额分成装得下和装不下的。已经占着名额的（等待、失败）重新加入不再占；做完的会重新排队，要占 */
+function splitByRoom(papers) {
+  const holding = new Set(batch.items.filter((x) => x.state !== 'done').map((x) => x.id));
+  let room = queueRoom();
+  const [fit, rest] = [[], []];
+  for (const paper of papers) (holding.has(paper.id) || room-- > 0 ? fit : rest).push(paper);
+  return { fit, rest };
+}
+
+/** 全选只勾列表上标了 HTML 版、还没进队列也没导出过的 */
+const selectable = () => [...$('pickList').querySelectorAll('input:not(:disabled):not([data-no-html]):not([data-done])')];
+
+/** 已经在队列里的不用再勾 */
+function markQueued() {
+  const states = new Map(batch.items.map((x) => [x.id, x.state]));
+  for (const box of $('pickList').querySelectorAll('input')) {
+    const state = states.get(box.value);
+    box.disabled = state === 'waiting' || state === 'running';
+    box.toggleAttribute('data-done', state === 'done');
+    if (box.disabled) box.checked = false;
+    box.parentElement.querySelector('.by').textContent = box.disabled ? t('batch_pick_queued') : [state === 'done' && t('batch_pick_done'), box.dataset.by].filter(Boolean).join(' · ');
+  }
+}
+
 function renderPickCount() {
+  markQueued();
   const n = picked().length;
-  const available = picks.filter((paper) => !paper.noHtml).length;
-  const usable = Math.min(available, MAX_BATCH); // 一批装不下整页时，全选勾前面这些
-  $('pickAdd').disabled = !n || n > MAX_BATCH;
-  $('pickAdd').textContent = n ? t(n > MAX_BATCH ? 'batch_pick_over' : 'batch_pick_add', { n, max: MAX_BATCH }) : t('batch_pick_none');
-  $('pickAll').checked = n > 0 && n >= usable;
-  $('pickAll').indeterminate = n > 0 && n < usable;
-  $('pickAllText').textContent = t(available > MAX_BATCH ? 'batch_pick_first' : 'batch_pick_all', { n: usable, total: picks.length });
+  const available = selectable().length;
+  const room = queueRoom();
+  const usable = Math.min(available, room); // 一批装不下整页时，全选勾前面这些
+  const over = splitByRoom(picked()).rest.length > 0;
+  $('pickAdd').disabled = !n || over;
+  $('pickAdd').textContent = n ? t(over ? 'batch_pick_over' : 'batch_pick_add', { n, max: room }) : t('batch_pick_none');
+  $('pickAll').disabled = !usable;
+  $('pickAll').checked = usable > 0 && n >= usable;
+  $('pickAll').indeterminate = n > 0 && !$('pickAll').checked;
+  $('pickAllText').textContent = t(available > room ? 'batch_pick_first' : 'batch_pick_all', { n: usable, total: picks.length, max: MAX_BATCH });
 }
 
 function pickRow(paper) {
   const li = document.createElement('li');
   const label = document.createElement('label');
-  const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: paper.id, disabled: paper.noHtml });
+  const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: paper.id });
   const name = Object.assign(document.createElement('span'), { className: 'name', textContent: paper.title });
-  const by = Object.assign(document.createElement('span'), { className: 'by', textContent: paper.noHtml ? t('batch_pick_no_html') : [paper.id, paper.authors].filter(Boolean).join(' · ') });
+  const by = Object.assign(document.createElement('span'), { className: 'by' });
+  box.dataset.by = [paper.noHtml && t('batch_pick_no_html'), paper.id, paper.authors].filter(Boolean).join(' · ');
+  if (paper.noHtml) box.dataset.noHtml = '';
   label.append(box, name, by);
   li.append(label);
   return li;
@@ -176,7 +212,10 @@ function bindPicker(url) {
   $('pickRetry').addEventListener('click', () => loadPicks(url));
   $('pickList').addEventListener('change', renderPickCount);
   $('pickAll').addEventListener('change', () => {
-    [...$('pickList').querySelectorAll('input:not(:disabled)')].forEach((box, i) => { box.checked = $('pickAll').checked && i < MAX_BATCH; });
+    const on = $('pickAll').checked;
+    const room = queueRoom();
+    if (!on) for (const box of $('pickList').querySelectorAll(':checked')) box.checked = false;
+    selectable().forEach((box, i) => { box.checked = on && i < room; });
     renderPickCount();
   });
   $('pick').addEventListener('submit', async (event) => {
@@ -203,12 +242,14 @@ async function init() {
     event.preventDefault();
     const { ids } = findArxivIds($('ids').value);
     if (!ids.length) return;
+    const { fit, rest } = splitByRoom(ids.map((id) => ({ id }))); // 一批装不下的留在输入框里，下一批接着加
+    if (!fit.length) return;
     const kind = await saveKind();
-    $('ids').value = '';
+    $('ids').value = rest.map((paper) => paper.id).join('\n');
     renderForm();
-    await send('add', { papers: ids.slice(0, MAX_BATCH).map((id) => ({ id })), target: kind });
+    await send('add', { papers: fit, target: kind });
   });
-  $('tabs').addEventListener('click', async () => send('add', { papers: openPapers.slice(0, MAX_BATCH), target: await saveKind() }));
+  $('tabs').addEventListener('click', async () => send('add', { papers: splitByRoom(openPapers).fit, target: await saveKind() }));
   $('chooseFolder').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('settings.html#save') }));
   $('pause').addEventListener('click', () => send('pause'));
   $('continue').addEventListener('click', async () => send('start', { target: await saveKind() }));
@@ -217,8 +258,10 @@ async function init() {
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes[BATCH_KEY]) return;
-    batch = changes[BATCH_KEY].newValue;
+    batch = { ...batch, ...changes[BATCH_KEY].newValue };
     renderQueue();
+    renderForm();
+    if (picks.length) renderPickCount();
     if (!revealQueue || !batch.items.length) return;
     revealQueue = false;
     $('queue').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });

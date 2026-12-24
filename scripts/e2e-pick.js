@@ -45,12 +45,21 @@ const PAGES = {
     };
     assert.equal(await pick(AUTHOR), 2);
     assert.equal(await pick(LIST), 130);
-    assert.match(await batch.textContent('#pickAllText'), /first 100 of 130/);
+    assert.match(await batch.textContent('#pickAllText'), /100 of 130/);
     await batch.click('#pickAll');
     assert.equal(await batch.locator('#pickList :checked').count(), 100);
     assert.match(await batch.textContent('#pickAdd'), /Export 100/);
     await batch.locator('#pickList input').nth(120).check();
     assert.ok(await batch.isDisabled('#pickAdd'));
+    await batch.locator('#pickList input').nth(120).uncheck();
+    await batch.click('#pickAdd');
+    // 队列满了：已加入的标出来、不能重复勾，也不会悄悄丢掉后面的
+    await batch.waitForFunction(() => document.querySelectorAll('#pickList input:disabled').length > 90, null, { timeout: 10000 });
+    assert.ok(await batch.isDisabled('#pickAll'));
+    await batch.locator('#pickList input').nth(125).check();
+    assert.ok(await batch.isDisabled('#pickAdd'));
+    assert.match(await batch.textContent('#pickAdd'), /room for 0/);
+    await batch.evaluate(() => chrome.runtime.sendMessage({ type: 'BATCH', op: 'pause' }));
 
     const paper = await ctx.newPage();
     await paper.goto(PAPER);

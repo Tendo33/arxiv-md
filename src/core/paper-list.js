@@ -7,6 +7,7 @@ const LIST_PATH = /^\/(?:list|search|a|catchup)(?:\/|$)/;
 export function paperListUrl(url) {
   try {
     const { protocol, host, pathname, search } = new URL(url);
+    if (pathname.startsWith('/search') && !search) return ''; // 还没搜，只有一张表单
     return protocol === 'https:' && host === 'arxiv.org' && LIST_PATH.test(pathname) ? `https://arxiv.org${pathname}${search}` : '';
   } catch {
     return '';
