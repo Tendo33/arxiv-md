@@ -38,6 +38,7 @@ module.exports = (env, argv) => {
       settings: "./src/ui/settings/settings.js",
       batch: "./src/ui/batch/batch.js",
       welcome: "./src/ui/welcome/welcome.js",
+      preview: "./src/ui/preview/preview.js",
       ...(target === "chrome" ? { offscreen: "./src/offscreen/offscreen.js" } : {}),
     },
     output: {
@@ -68,8 +69,9 @@ module.exports = (env, argv) => {
     performance: {
       hints: "warning",
       // AR-09：只排除 background.js（另有 BackgroundBudgetPlugin 预算），其余 .js 和 .css 仍受默认 244 KiB 限制
+      // preview.js 带 KaTeX 和 markdown-it，同样从本地加载、只在用户打开预览时用到
       // （rp2b：CSS 恢复计入，与 webpack 默认 assetFilter 一致）
-      assetFilter: (f) => /\.(js|css)$/.test(f) && f !== "background.js",
+      assetFilter: (f) => /\.(js|css)$/.test(f) && f !== "background.js" && f !== "preview.js",
     },
     plugins: [
       new BackgroundBudgetPlugin(),
@@ -89,6 +91,8 @@ module.exports = (env, argv) => {
           { from: "src/ui/batch/batch.html", to: "batch.html" },
           { from: "src/ui/batch/batch.css", to: "batch.css" },
           { from: "src/ui/welcome/welcome.html", to: "welcome.html" },
+          { from: "src/ui/preview/preview.html", to: "preview.html" },
+          { from: "src/ui/shared/preview.css", to: "preview.css" },
           { from: "src/ui/settings/settings.html", to: "settings.html" },
           { from: "src/ui/settings/settings.css", to: "settings.css" },
           ...(target === "chrome" ? [{ from: "src/offscreen/offscreen.html", to: "offscreen.html" }] : []),

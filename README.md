@@ -39,11 +39,12 @@
 - **官方 HTML 优先回退** — 在 arXiv 摘要页 `Submission history` 下方注入 `Markdown`、`PDF`、`BibTeX` 按钮。标准模式优先转换官方 HTML，缺失时回退至 ar5iv；两者均没有 HTML 版时明确提示，由你选择按论文标题下载 PDF（如 `Attention Is All You Need (2017).pdf`）或使用 PDF 解析。
 - **公式、表格与学术结构保留** — LaTeX 公式保留为 `$...$` / `$$...$$`，表格转为 GFM（不含公式的合并单元格表格保留 HTML）；正文引用转为脚注 `[^n]`，悬停即可看到参考文献。支持自定义文件名模板（`{title}`、`{id}`、`{author}`、`{date}`）、可选 YAML frontmatter（**标准** / **Obsidian** 预设，支持自定义标签）与 BibTeX 一键复制。
 - **直接复制给 AI 或笔记工具** — 工具栏弹窗与导出后的页面结果卡片均提供「复制 Markdown」，无需落盘即可粘贴进 Obsidian、Logseq、Zotero 或大模型对话。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（悬停或聚焦时暂停计时）。
+- **先看再存，只留需要的部分** — 弹窗里点「先看内容，挑章节」，在新标签页看完整内容（公式、表格、图片都渲染好），取消勾选不要的章节，或一键去掉参考文献和附录，再复制或保存；token 数实时更新。
 - **直接存进笔记库** — 在设置里选一次笔记文件夹，之后点「保存到 …」就把 `.md` 和图片写进去，图片放在 `images/`。浏览器收回权限时，弹窗里点一下即可恢复。Firefox 等不支持直接写文件夹的浏览器可以填 Obsidian 库名，用「存入 Obsidian」新建笔记，图片改用 ZIP 下载。
 - **批量导出** — 弹窗底部进入「批量导出」，粘贴编号、链接或参考文献，也可以一次加入已打开的论文标签页；后台逐篇转换，请求间隔 3 秒，可暂停、可重试，关掉页面也会继续。
 - **Agent / MCP 本地桥接（可选，零新增权限）** — 默认关闭；开启后通过本机回环 `ws://127.0.0.1:17390` + Pairing Token 通信。使用统一零依赖包 [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp)（`npx -y to-md-mcp`，一条配置同时接管 arXiv / 知乎 / 期刊三插件）。
 - **可选 PDF 解析（PaddleOCR / MinerU）** — 针对没有 HTML 版本的论文，填入自有 API Key 即可后台解析 PDF，支持默认 PaddleOCR（含免费额度）或 MinerU。结果存进笔记文件夹，或下载为含图片的 ZIP，弹窗实时追踪任务进度。
-- **v3 精炼工具界面与多入口** — 双栏侧边栏设置工作台（带文件名与 Front Matter 实时预览）、弹窗内 MCP 状态胶囊、页面按钮、右键菜单、快捷键 `Alt+Shift+M` 以及 `arxiv.org/pdf/*` 右下角悬浮按钮。原生支持中英文界面，浅色与深色模式均通过 WCAG AA 对比度校验。
+- **v3 精炼工具界面与多入口** — 双栏侧边栏设置工作台（带文件名与 Front Matter 实时预览）、弹窗内 MCP 状态胶囊、页面按钮、右键菜单、快捷键 `Alt+Shift+M` 以及 PDF 页、HTML 阅读页右下角的悬浮按钮（摘要页的按钮滚出屏幕时也会出现）。原生支持中英文界面，浅色与深色模式均通过 WCAG AA 对比度校验。
 - **本地运行与零自建服务器** — 无后端服务、无统计埋点。标准模式完全在浏览器本地执行，仅访问 arXiv 与 ar5iv；第三方解析服务的 API Key 仅存在本机 `chrome.storage.local`，不跨设备同步。
 
 ---
@@ -77,7 +78,8 @@ npm run build
 | **工具栏弹窗** | 当前论文导出操作、复制 Markdown 与 PDF 解析任务列表 |
 | **快捷键** | `Alt+Shift+M`（macOS 为 `Option+Shift+M`），在摘要页、PDF 页、HTML 页导出当前论文；弹窗显示「未设置快捷键」时点「去设置」或访问 `chrome://extensions/shortcuts` |
 | **右键菜单** | 论文页：「导出论文为 Markdown」，填好 Key 后出现「用 PDF 解析导出」；arXiv 链接：「导出链接指向的论文为 Markdown」 |
-| **PDF 悬浮按钮** | `arxiv.org/pdf/*` 页右下角，可在设置中关闭 |
+| **悬浮按钮** | `arxiv.org/pdf/*` 和 `arxiv.org/html/*` 页右下角；摘要页的按钮不在屏幕内时也显示，手机上不用再往下翻。可在设置中关闭 |
+| **列表页挑选** | 在 arXiv 列表页、搜索结果页、作者页打开弹窗，点「挑选论文」勾选后批量导出 |
 
 > [!TIP]
 > 想把论文内容直接喂给 AI 对话？在弹窗或页面结果卡片里点击「复制 Markdown」即可一步写入剪贴板，不产生多余下载文件。
@@ -193,7 +195,7 @@ npm run package   # build/arxiv-md-v<version>-chrome.zip 与 -firefox.zip，外�
 | 询问是否导出 | 打开论文时询问是否导出 |
 | 元数据 | 在文件开头写入 YAML frontmatter |
 | 桌面通知 | PDF 解析任务完成或失败时通知 |
-| PDF 页悬浮按钮 | 在 PDF 页显示悬浮导出按钮 |
+| 悬浮按钮 | 在 PDF 页、HTML 阅读页显示悬浮导出按钮；摘要页的按钮不在屏幕内时也显示 |
 | 界面语言 | 跟随浏览器 / 中文 / English |
 | 使用统计 | 导出次数，开启浏览器同步时随账号同步，不会上传，可重置 |
 
@@ -217,7 +219,7 @@ npm run package   # build/arxiv-md-v<version>-chrome.zip 与 -firefox.zip，外�
 | `paddleocr.aistudio-app.com` | 仅在你使用 PaddleOCR 时提交任务 |
 | `*.bj.bcebos.com` | 仅在你使用 PaddleOCR 时访问；PaddleOCR 的解析结果和图片从这个百度存储域名下载 |
 | `declarativeNetRequestWithHostAccess` | 只去掉本扩展发往 `paddleocr.aistudio-app.com` 的请求的 `Origin` 头 |
-| 内容脚本：`arxiv.org/abs/*`、`arxiv.org/pdf/*`、`arxiv.org/html/*` | 在这些页面注入导出按钮、结果卡片和 PDF 页悬浮按钮 |
+| 内容脚本：`arxiv.org/abs/*`、`arxiv.org/pdf/*`、`arxiv.org/html/*` | 在这些页面注入导出按钮、结果卡片和悬浮按钮 |
 
 </details>
 

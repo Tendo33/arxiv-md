@@ -16,7 +16,7 @@ export const NW_ZH = {
   // 设计复验 15fe0f9 必须改 3（R09）：弹窗无 Key / 未确认提示 #keyHereHint 不拆词（「解|析」「备|的」）
   popup_key_here_hint: ['Key 不会', '跨设备同步，', '请在', '设置 › PDF 与 Key ', '里重新填写'],
   popup_err_token_hint: ['在', '设置 › PDF 与 Key ', '里填写'],
-  advanced_pdf_fab: ['在 PDF 页显示', '悬浮导出按钮'],
+  advanced_pdf_fab: ['在 PDF 页和 ', 'HTML 阅读页', '显示悬浮导出按钮；', '摘要页的按钮', '不在屏幕内时', '也显示'],
   pdf_privacy_link_paddleocr: ['百度隐私权保护声明', '（中文）'],
   pdf_privacy_link_mineru: ['MinerU', ' ', '个人信息保护政策', '（OpenXLab，', '中文）'],
   // 设计复验 6a49976 裁定 3（P2-DNR 文案定稿）：popup 任务行等待提示不拆词（「展|会」「动|重」）

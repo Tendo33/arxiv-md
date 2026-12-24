@@ -57,6 +57,8 @@ This data is local to the browser profile that created it.
 
 **Save images locally**: when it is on, the extension downloads the figures of the paper you export from arXiv / ar5iv, without cookies.
 
+**Preview**: the preview page shows the paper you opened it from. Your browser loads its figures from arXiv / ar5iv. Nothing is stored, and closing the tab discards it.
+
 **Save to Obsidian** (shown only after you enter a vault name) writes the paper's Markdown to your device clipboard and opens an `obsidian://` link that contains the vault name, folder and note name. The link is handled by the Obsidian app on your device; the extension sends nothing to a server for this.
 
 Copying BibTeX writes that citation to your device clipboard. The extension requests it from arXiv and does not send it to a project server.

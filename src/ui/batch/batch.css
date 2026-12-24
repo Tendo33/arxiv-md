@@ -26,8 +26,28 @@ textarea.field { width: 100%; height: auto; min-height: 132px; padding: 10px 12p
 #list a:hover { text-decoration: underline; text-underline-offset: 3px; }
 #list .note { display: block; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
 #list .remove { flex: none; width: 28px; height: 28px; padding: 0; color: var(--text-2); }
+.pick-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+#pickStatus:empty { display: none; }
+#pickRetry { justify-self: start; }
+#pickList { list-style: none; margin: 0 -16px; padding: 0; border-top: 1px solid var(--border); max-height: min(56vh, 520px); overflow-y: auto; overscroll-behavior: contain; }
+#pickList li + li { border-top: 1px solid var(--border); }
+#pickList label { display: grid; grid-template-columns: 18px 1fr; gap: 0 12px; padding: 10px 16px; font-weight: 400; cursor: pointer; }
+#pickList label:hover { background: var(--surface-2); }
+#pickList label:has(:checked) { background: var(--brand-soft); }
+#pickList label:has(:disabled) { cursor: default; background: none; }
+#pickList label:has(:disabled) .name { color: var(--text-2); }
+#pick input { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--brand); }
+#pick input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#pickList .name { font-weight: 500; overflow-wrap: anywhere; }
+#pickList .by { grid-column: 2; font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-all { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; font-weight: 500; cursor: pointer; }
+.pick-all input { margin: 0 !important; }
+.pick-foot { margin: -10px -16px 0; padding: 12px 16px 0; border-top: 1px solid var(--border); }
+.pick-foot .btn { min-height: 38px; padding: 0 16px; font-variant-numeric: tabular-nums; }
 .hidden { display: none !important; }
 @media (max-width: 480px) {
+  .pick-foot .btn { width: 100%; }
+  #pickList { max-height: 60vh; }
   #list li { flex-wrap: wrap; gap: 6px 10px; }
   #list .what { order: 3; flex-basis: 100%; }
   #list .remove { margin-left: auto; }

@@ -22,6 +22,7 @@ const ENTRYPOINTS = new Set([
   'src/ui/popup/popup.js',
   'src/ui/settings/settings.js',
   'src/ui/welcome/welcome.js',
+  'src/ui/preview/preview.js',
   'packages/pdf-parse-core/src/index.js',
 ]);
 

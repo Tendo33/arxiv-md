@@ -1,0 +1,97 @@
+/* eslint-env node */
+// 挑选 e2e：干净 profile 加载 dist，全部离线。
+// 1. 作者页、超过一批上限的列表页都能列出论文；2. 预览真实论文，只留一节再复制，导出按钮在 HTML 页也看得到。
+// 运行：E2E_PLAYWRIGHT_DIR=… CHROME_PATH=… xvfb-run -a node scripts/e2e-pick.js
+const assert = require('assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createRequire } = require('module');
+
+const root = path.resolve(__dirname, '..');
+const dist = process.env.E2E_DIST || path.join(root, 'dist');
+const { chromium } = createRequire(path.join(process.env.E2E_PLAYWRIGHT_DIR || root, 'package.json'))('playwright');
+const PAPER = 'https://arxiv.org/html/2305.18290';
+const AUTHOR = 'https://arxiv.org/a/doe_j_1';
+const LIST = 'https://arxiv.org/list/cs.CL/new';
+const entry = (n) => `<dt><a href="/abs/2612.${n}">arXiv:2612.${n}</a> [<a href="/pdf/2612.${n}">pdf</a>, <a href="https://arxiv.org/html/2612.${n}v1">html</a>]</dt><dd><div class="list-title mathjax">Title: Paper ${n}</div><div class="list-authors">Jane Doe</div></dd>`;
+const PAGES = {
+  [PAPER]: fs.readFileSync(path.join(root, 'tests/fixtures/papers/2305.18290.html'), 'utf8'),
+  [AUTHOR]: `<dl><div class="mathjax">${entry(10001)}</div><div class="mathjax">${entry(10002)}</div></dl>`,
+  [LIST]: `<dl>${Array.from({ length: 130 }, (_, i) => entry(20001 + i)).join('')}</dl>`,
+};
+
+(async () => {
+  const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-e2e-pick-'));
+  const ctx = await chromium.launchPersistentContext(prof, {
+    headless: false, executablePath: process.env.CHROME_PATH || undefined,
+    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--lang=en'],
+  });
+  let code = 1;
+  try {
+    await ctx.route(/^https?:/, (route) => {
+      const body = PAGES[route.request().url()];
+      return body ? route.fulfill({ contentType: 'text/html; charset=utf-8', body }) : route.abort();
+    });
+    const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 15000 });
+    const base = `chrome-extension://${new URL(sw.url()).host}`;
+    await sw.evaluate(async () => { await chrome.storage.local.set({ language: 'en' }); await chrome.storage.sync.set({ language: 'en' }); });
+
+    const batch = await ctx.newPage();
+    const pick = async (url) => {
+      await batch.goto(`${base}/batch.html?from=${encodeURIComponent(url)}`);
+      await batch.waitForSelector('#pickList li', { timeout: 15000 });
+      return batch.locator('#pickList li').count();
+    };
+    assert.equal(await pick(AUTHOR), 2);
+    assert.equal(await pick(LIST), 130);
+    assert.match(await batch.textContent('#pickAllText'), /100 of 130/);
+    await batch.click('#pickAll');
+    assert.equal(await batch.locator('#pickList :checked').count(), 100);
+    assert.match(await batch.textContent('#pickAdd'), /Export 100/);
+    await batch.locator('#pickList input').nth(120).check();
+    assert.ok(await batch.isDisabled('#pickAdd'));
+    await batch.locator('#pickList input').nth(120).uncheck();
+    await batch.click('#pickAdd');
+    // 队列满了：已加入的标出来、不能重复勾，也不会悄悄丢掉后面的
+    await batch.waitForFunction(() => document.querySelectorAll('#pickList input:disabled').length > 90, null, { timeout: 10000 });
+    assert.ok(await batch.isDisabled('#pickAll'));
+    await batch.locator('#pickList input').nth(125).check();
+    assert.ok(await batch.isDisabled('#pickAdd'));
+    assert.match(await batch.textContent('#pickAdd'), /room for 0/);
+    await batch.evaluate(() => chrome.runtime.sendMessage({ type: 'BATCH', op: 'pause' }));
+
+    const paper = await ctx.newPage();
+    await paper.goto(PAPER);
+    await paper.waitForTimeout(1500);
+    const tab = await sw.evaluate(async (url) => (await chrome.tabs.query({ url }))[0].id, PAPER);
+    const preview = await ctx.newPage();
+    const errors = [];
+    preview.on('pageerror', (e) => errors.push(e.message));
+    await preview.goto(`${base}/preview.html?tab=${tab}&url=${encodeURIComponent(PAPER)}`);
+    await preview.waitForSelector('.pv-item', { timeout: 30000 });
+    const total = await preview.locator('.pv-item').count();
+    assert.ok(total >= 5, `只有 ${total} 节`);
+    await preview.waitForFunction((n) => [...document.querySelectorAll('.pv-note > .pv-part:not(.pv-head)')].filter((s) => s.childElementCount).length === n, total, { timeout: 20000 });
+    assert.equal(await preview.locator('.katex-error').count(), 0);
+    assert.ok(await preview.locator('.pv-note math').count() > 5);
+    await preview.locator('.pv-outline .pv-row .btn').last().click(); // None
+    assert.match(await preview.textContent('.pv-sum'), new RegExp(`0 of ${total}`));
+    await preview.locator('.pv-item input').last().check();
+    assert.match(await preview.textContent('.pv-sum'), new RegExp(`[1-3] of ${total} parts`));
+    await preview.setViewportSize({ width: 390, height: 844 });
+    await preview.locator('.pv-outline .pv-row .btn').last().evaluate((b) => b.click()); // All：全部展开后再量宽度
+    await preview.waitForTimeout(500);
+    const width = await preview.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    assert.ok(width[0] <= width[1], `390px 宽时横向滚动：${width}`);
+    assert.deepEqual(errors, []);
+    console.log('e2e pick: PASS');
+    code = 0;
+  } catch (e) {
+    console.error('e2e pick: FAIL —', e.message);
+  } finally {
+    await ctx.close();
+    fs.rmSync(prof, { recursive: true, force: true });
+  }
+  process.exit(code);
+})();

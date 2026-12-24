@@ -59,6 +59,7 @@ jobs:
         scripts/e2e-popup-addendum.js
         scripts/e2e-focus-red.js
         scripts/e2e-keepalive.js
+        scripts/e2e-pick.js
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

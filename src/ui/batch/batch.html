@@ -14,6 +14,17 @@
         <div><h1 data-i18n="batch_title">批量导出</h1><p data-i18n="batch_intro"></p></div>
       </header>
 
+      <form id="pick" class="panel hidden" aria-labelledby="pickTitle">
+        <div class="pick-hd">
+          <h2 id="pickTitle" data-i18n="batch_pick_title">从这一页挑选论文</h2>
+          <label id="pickAllRow" class="pick-all hidden"><input id="pickAll" type="checkbox" /> <span id="pickAllText"></span></label>
+        </div>
+        <p id="pickStatus" role="status"></p>
+        <button id="pickRetry" class="btn btn-secondary btn-xs hidden" type="button" data-i18n="batch_pick_retry">重试</button>
+        <ul id="pickList" class="hidden"></ul>
+        <div id="pickFoot" class="pick-foot hidden"><button id="pickAdd" class="btn btn-primary" type="submit" disabled></button></div>
+      </form>
+
       <form id="form" class="panel">
         <label for="ids" data-i18n="batch_input">论文编号或链接</label>
         <textarea id="ids" class="field" rows="6" spellcheck="false" autocomplete="off" aria-describedby="found target"></textarea>

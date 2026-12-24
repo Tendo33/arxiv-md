@@ -37,13 +37,14 @@
 ## Highlights
 
 - **Official HTML First, Graceful Fallback** — Injects `Markdown`, `PDF`, and `BibTeX` buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and when neither exists tells you so and lets you download the PDF (named after the paper title) or parse it.
+- **Look Before You Save** — "Preview & pick" in the popup opens the rendered paper in a new tab. Untick the sections you don't need, watch the token count, then copy or save just that selection.
 - **Math & Academic Structure Intact** — Keeps LaTeX as `$...$` / `$$...$$`, converts tables to GFM (merged-cell tables without math stay HTML), and turns in-text citations into `[^n]` footnotes that show the reference on hover. Supports optional YAML frontmatter (`title`, `arxiv_id`, `source`, `authors`, `year`) and one-click BibTeX copy.
 - **Copy Directly to AI or Notes** — "Copy Markdown" in both the toolbar popup and the post-export result card writes straight to your clipboard without downloading a file—ready for Obsidian, Logseq, Zotero, or an LLM prompt. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused on hover or focus).
 - **Save straight into your notes** — Pick your notes folder once in Settings; after that, **Save to …** writes the `.md` file and its images (in `images/`) there. If the browser withdraws access, one click in the popup restores it. Browsers that can't write to a folder, such as Firefox, can use **Save to Obsidian** instead (enter your vault name), with a ZIP download for images.
 - **Batch export** — Open **Batch export** at the bottom of the popup, paste IDs, links or a reference list, or add your open paper tabs. Papers are converted one by one in the background with 3 seconds between requests; pause, continue and retry at any time, even after closing the page.
 - **Agent / MCP Local Bridge (Optional, Zero Extra Permissions)** — Disabled by default; connects to loopback `ws://127.0.0.1:17390` with a Pairing Token. Use the unified [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) router (`npx -y to-md-mcp`, manages arXiv + Zhihu + Journal in one MCP config).
 - **Optional PDF Parsing (PaddleOCR / MinerU)** — For papers without an HTML version, supply your own API key to parse PDFs in the background via PaddleOCR (default, with a free quota) or MinerU. Results go into your notes folder or download as a ZIP with images, with live progress in the popup.
-- **Five Entry Points & Bilingual Themes** — Trigger exports from in-page buttons, the toolbar popup, right-click menus, `Alt+Shift+M`, or the floating button on `arxiv.org/pdf/*` pages. Built-in English and Chinese UI with light and dark theme support.
+- **Five Entry Points & Bilingual Themes** — Trigger exports from in-page buttons, the toolbar popup, right-click menus, `Alt+Shift+M`, or the floating button on PDF and HTML pages (also on abstract pages once the buttons are out of view). Built-in English and Chinese UI with light and dark theme support.
 - **Local-First, Zero Server** — No backend and no analytics. Standard mode runs entirely inside your browser talking only to arXiv and ar5iv; PDF provider API keys remain strictly on-device in `chrome.storage.local` and never sync.
 
 ---
@@ -77,7 +78,8 @@ Open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and 
 | **Toolbar popup** | Export buttons, Copy Markdown, and the PDF parsing task list |
 | **Shortcut** | `Alt+Shift+M` (`Option+Shift+M` on macOS) exports the current paper from its abstract, PDF, or HTML page. If the popup shows "No shortcut set", click Set or open `chrome://extensions/shortcuts` |
 | **Context menu** | On a paper page: "Export paper as Markdown" and (once keyed) "Export with PDF parsing"; on an arXiv link: "Export linked arXiv paper as Markdown" |
-| **PDF floating button** | Bottom-right on `arxiv.org/pdf/*`; can be turned off in Settings |
+| **Floating button** | Bottom-right on `arxiv.org/pdf/*` and `arxiv.org/html/*`, and on abstract pages while the page buttons are out of view (no scrolling on phones). Can be turned off in Settings |
+| **Listing pages** | Open the popup on an arXiv listing, search or author page and choose "Pick papers" to tick papers for batch export |
 
 > [!TIP]
 > Pasting a paper straight into an AI assistant? Use **Copy Markdown** from the popup or the in-page result card to copy straight to your clipboard without saving a file.
@@ -193,7 +195,7 @@ Engineering docs: [Architecture](./docs/ARCHITECTURE.md) · [Development](./docs
 | Ask to export | Offer to export when you open a paper |
 | Metadata | Add YAML frontmatter to the top of the file |
 | Desktop notifications | Notify when a PDF parsing task finishes or fails |
-| PDF floating button | Show the floating button on PDF pages |
+| Floating button | Show the floating button on PDF and HTML pages, and on abstract pages while the page buttons are out of view |
 | Language | Follow browser / 中文 / English |
 | Usage | Export counts, synced with your browser account if sync is on, never uploaded; can be reset |
 
@@ -217,7 +219,7 @@ Changes save automatically. "Restore defaults" resets options only; it keeps you
 | `paddleocr.aistudio-app.com` | Only when you use PaddleOCR: submit tasks |
 | `*.bj.bcebos.com` | Only when you use PaddleOCR: PaddleOCR serves parse results and figures from this Baidu storage domain |
 | `declarativeNetRequestWithHostAccess` | Only removes the `Origin` header on this extension's requests to `paddleocr.aistudio-app.com` |
-| Content script on `arxiv.org/abs/*`, `arxiv.org/pdf/*`, `arxiv.org/html/*` | Adds the page buttons, result card and PDF floating button on those pages |
+| Content script on `arxiv.org/abs/*`, `arxiv.org/pdf/*`, `arxiv.org/html/*` | Adds the page buttons, result card and floating button on those pages |
 
 </details>
 

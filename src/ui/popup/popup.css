@@ -266,16 +266,20 @@ body{min-width:360px}
 .empty .empty-title { color: var(--text); font: 600 var(--fs-md)/1.3 var(--font-sans); }
 .empty .empty-desc { color: var(--text-2); font-size: var(--fs-xs); line-height: 1.55; max-width: 280px; }
 
+#listPage .btn{align-self:stretch;min-height:38px;margin-top:8px}
+
 /* Action grid: Export & Copy full-width primary path, PDF Parse / Download PDF paired below */
 .acts{display:grid;gap:8px}
 .acts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .acts #exportBtn{grid-column:1/-1;min-height:38px}
-.acts #copyBtn{grid-column:1/-1;min-height:36px}
+.acts #copyBtn{min-height:36px}
 .acts #vaultBtn{grid-column:1/-1;min-height:36px}
+.acts #previewBtn{min-height:36px}
 .acts #vaultBtn:not(.btn-primary){color:var(--brand-text);border-color:color-mix(in srgb,var(--brand) 32%,var(--border));background:color-mix(in srgb,var(--brand) 6%,var(--surface))}
 .acts #vaultBtn:not(.btn-primary):hover:not(:disabled){background:color-mix(in srgb,var(--brand) 11%,var(--surface));border-color:color-mix(in srgb,var(--brand) 48%,var(--border))}
 /* Vault connected: Save to Vault leads; Export and Copy share the second row */
 .acts.vault-first #vaultBtn{min-height:38px}
+.acts.vault-first #previewBtn{grid-column:1/-1}
 .acts.vault-first #exportBtn,.acts.vault-first #copyBtn{grid-column:auto;min-height:36px}
 .acts .btn{min-width:0}
 .acts .btn>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -283,7 +287,7 @@ body{min-width:360px}
 .acts #mineruBtn,
 .acts #pdfBtn { min-height: 36px; }
 /* 没有 HTML 版：只留下两个能走通的选择，解析 PDF 为主 */
-.acts.no-html #exportBtn,.acts.no-html #copyBtn,.acts.no-html #vaultBtn{display:none}
+.acts.no-html #exportBtn,.acts.no-html #copyBtn,.acts.no-html #previewBtn,.acts.no-html #vaultBtn{display:none}
 .acts.no-html #mineruBtn,.acts.no-html #pdfBtn{grid-column:1/-1;min-height:38px}
 .backend-label { font-weight: 400; font-size: 12px; color: var(--text-2); }
 

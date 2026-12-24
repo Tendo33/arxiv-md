@@ -10,6 +10,7 @@ import { refocusTask } from './task-focus';
 import { renderTaskRows, setTaskListLanguage, alignRowNotes } from './task-list';
 import { bindListScroll, fitListToHalfRow, refitOnResize } from './list-scroll';
 import { pageContext, recentTasks } from './page-context';
+import { paperListUrl } from '@core/paper-list';
 import { renderShortcutGuide } from './shortcut-guide';
 import { providerLabel } from '@config/pdf-providers';
 import { svg } from '@utils/dom';
@@ -22,6 +23,7 @@ import { watchJob } from '@utils/export-jobs';
 import { bindDiagnostics } from '@utils/diagnostics';
 import { createRecentList } from '@utils/recent-exports';
 import { needsSettings, saveButtonText, saveErrorText, saveTarget, saveText, wantsImages } from '@utils/save-panel';
+import { openPreview, previewText } from '@utils/preview-page';
 import { createPopupCopyActions } from './copy-actions';
 
 let currentTasks = [];
@@ -30,6 +32,7 @@ let reloadTimer = null;
 let ctx = { supported: false };
 let tabId = null;
 let tabUrl = '';
+let activeTab = null;
 let showAll = false;
 let busy = false;
 let lastMode = 'markdown';
@@ -93,12 +96,14 @@ async function init() {
   });
   $('exportBtn').addEventListener('click', () => runPrimary('exportBtn', () => runExport('markdown')));
   $('copyBtn').addEventListener('click', runCopy);
+  $('previewBtn').addEventListener('click', async () => { await openPreview('preview.html', activeTab); window.close(); });
   $('quickBibtex')?.addEventListener('click', runCopyBibtex);
   $('mineruBtn').addEventListener('click', () => runExport('mineru'));
   $('pdfBtn').addEventListener('click', () => runExport('pdf'));
   $('vaultBtn')?.addEventListener('click', () => runPrimary('vaultBtn', runSave));
   $('saveSettingsBtn').addEventListener('click', () => openSettings('save'));
   $('batchBtn').addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL('batch.html') }); window.close(); });
+  $('pickBtn').addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL(`batch.html?from=${encodeURIComponent(paperListUrl(tabUrl))}`) }); window.close(); });
   $('footerVersion').textContent = `v${chrome.runtime.getManifest().version}`;
   bindTaskActions();
   loadShortcut();
@@ -108,6 +113,7 @@ async function init() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     tabId = tab?.id ?? null;
     tabUrl = tab?.url || '';
+    activeTab = tab;
     ctx = pageContext(tab);
   } catch (error) {
     logger.warn('tabs.query failed:', error);
@@ -184,6 +190,8 @@ function updateLanguage(lang) {
     const key = el.getAttribute('data-i18n');
     if (tr[key]) el.textContent = tr[key];
   });
+  $('previewBtn').querySelector('.label').textContent = previewText(currentLang)('open');
+  $('previewBtn').title = previewText(currentLang)('openTitle');
   document.querySelectorAll('[data-i18n-title]').forEach((el) => {
     const key = el.getAttribute('data-i18n-title');
     if (tr[key]) el.title = tr[key];
@@ -231,10 +239,14 @@ function renderContext() {
   const tr = t();
   const supported = ctx.supported;
   $('ctxCard').classList.toggle('hidden', !supported);
-  $('unsupported').classList.toggle('hidden', supported);
+  // 列表页和搜索页上没有「当前论文」，导出按钮用不上，换成从这一页里挑
+  const listPage = !supported && Boolean(paperListUrl(tabUrl));
+  $('listPage').classList.toggle('hidden', !listPage);
+  $('acts').classList.toggle('hidden', listPage);
+  $('unsupported').classList.toggle('hidden', supported || listPage);
   $('quickBar')?.classList.toggle('hidden', !supported);
   const disabled = !supported || ctx.loading || busy;
-  ['exportBtn', 'copyBtn', 'mineruBtn', 'pdfBtn', 'vaultBtn'].forEach((id) => {
+  ['exportBtn', 'copyBtn', 'previewBtn', 'mineruBtn', 'pdfBtn', 'vaultBtn'].forEach((id) => {
     const el = $(id);
     if (el) el.disabled = disabled;
   });
