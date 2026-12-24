@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-24
+
 ### Added
 - **Look before you save**: "Preview & pick" in the popup opens the whole paper on one page, with formulas, tables and images. Untick the sections you don't need, or select "Main text only" to leave out references and appendices; the token count updates as you go. Copy, download or save just that selection. Citations whose entry was left out become plain `[12]` instead of broken footnotes.
 - **Pick papers from a listing or search page**: On arXiv listing, search and author pages the popup now offers "Pick papers" instead of four disabled buttons. Tick the papers you want and they go to the batch export queue. "Select all" skips papers listed without an HTML version; you can still tick them. If the queue is nearly full, the page says how many more it can take.
