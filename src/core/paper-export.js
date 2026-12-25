@@ -3,6 +3,7 @@
  * 扩展后台与 to-md-mcp 离线转换共用这一个入口（见 to-md-mcp/scripts/build-cores.js），不依赖 chrome.* 和标签页。
  */
 import logger from '@utils/logger';
+import { fetchWithTimeout } from '@utils/fetch-timeout';
 import ar5ivConverter from './converter/ar5iv-converter';
 import { arxivApiUrl, parseArxivAtom, yearFromArxivId } from './arxiv-api';
 import { buildFrontMatter, generateFilename } from './export-options';
@@ -56,7 +57,7 @@ export function buildAbstractFallbackMarkdown(meta = {}, exportOptions = {}) {
 async function fetchPaperInfo(arxivId, fetchImpl) {
   const known = { arxivId, title: '', authors: [], year: yearFromArxivId(arxivId), url: `https://arxiv.org/abs/${arxivId}` };
   try {
-    const response = await fetchImpl(arxivApiUrl(arxivId));
+    const response = await fetchWithTimeout(arxivApiUrl(arxivId), {}, { fetchImpl });
     if (!response.ok) throw new Error(`arXiv API returned ${response.status}`);
     const { title, authors, year, abstract, subjects } = parseArxivAtom(await response.text());
     return { ...known, title, authors, year: year || known.year, abstract, subjects };
