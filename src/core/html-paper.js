@@ -34,9 +34,14 @@ export function hasLtxDocument(html) {
 }
 
 /**
+ * 作者用 \includepdf 交稿时（例如 1412.6980），arXiv HTML 用一整段「See pages 1-last of paper.pdf」代替 PDF 里的正文。
+ */
+const PDF_PLACEHOLDER = /<p\b[^>]*>\s*See pages? [^<]{1,60}? of\s+(?:<a\b[^>]*>[^<]*<\/a>|[^<\s]+\.pdf)\s*<\/p>/gi;
+
+/**
  * AR-02：ar5iv 没有可用转换时（例如 hep-th/9711200）仍返回 200 和 ltx_document，
  * 但标题是「No content available」、正文只有一个空 article 加上 ltx_ERROR 的 Fatal error 提示。
- * 这种页面不算可转换，交给 PDF 兜底。
+ * 这种页面和只有 PDF 占位句的页面都不算可转换，交给 PDF 兜底。
  */
 export function isNoContentPage(html) {
   if (typeof html !== 'string') return true;
@@ -44,6 +49,7 @@ export function isNoContentPage(html) {
   const body = html.replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<style\b[\s\S]*?<\/style>/gi, '');
   const docs = body.match(/<article\b[^>]*\bltx_document\b[^>]*>[\s\S]*?<\/article>/gi) || [];
   const text = docs.join(' ')
+    .replace(PDF_PLACEHOLDER, '')
     .replace(/<span\b[^>]*\bltx_ERROR\b[^>]*>[\s\S]*?<\/span>/gi, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|\s+/g, '');
