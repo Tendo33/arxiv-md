@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-25
+
 ### Fixed
 - Settings tabs respond as soon as the page appears. A click in the first moments used to be ignored.
 
