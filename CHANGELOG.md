@@ -26,6 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The words "subscript" and "superscript" are no longer deleted from the text ("the i superscript indicates…" lost the word, which changed the sentence).
 - A paragraph that starts with a number in brackets, such as "(1) is unbiased, because…", stays a paragraph. It used to become a heading and lose its brackets.
 - Indicator functions written with `\mathds{1}` or `\mathbbm{1}` render in Obsidian, GitHub and other viewers.
+- Tables whose cells contain line breaks (`\makecell`, as in the Mixtral, Mistral, LoRA and Llama 2 papers) become Markdown tables. They used to be saved as one long line of HTML in which formulas and citations did not render.
+- Words in the remaining HTML tables no longer stick together (`SignificantlyBetter`, `PowerConsumption`).
+- Batch export waits while the browser's save dialog is open. After four minutes it used to pause, and continuing exported the same paper a second time.
 
 ## [1.9.1] - 2026-12-25
 
