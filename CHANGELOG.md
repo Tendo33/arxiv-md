@@ -15,6 +15,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - An export no longer waits forever when arXiv accepts the connection but never answers. After 25 seconds it tries ar5iv, and if that is silent too it says so.
 - Settings keep what you typed when you close the tab straight away. A text field (API key, vault name, tags, file name…) used to be saved only after you clicked somewhere else, or after a short pause. Pasted values are saved at once.
 - Code listings keep their lines and indentation in a code block. They were squeezed into one line of inline code, with `⬇`, `␣` and line numbers mixed in. Code inside algorithm boxes (PyTorch-style pseudocode) keeps its indentation too.
+- Firefox: the extension can connect to the local MCP server. Firefox's default policy turned the `ws://127.0.0.1` address into `wss://`, so it never connected, and an idle background page was closed after 30 seconds.
+- File names no longer keep invisible characters from a title (zero-width spaces, soft hyphens). Firefox refuses such names, so the file was saved as `arxiv-<id>` instead. Joined emoji and Persian joiners are only dropped for Firefox downloads.
+- Index order in tensor formulas is kept: `T^{a}{}_{b}` used to become `T^{a}_{b}`, which reads differently, and longer ones failed with "Double subscript".
+- Words inside formulas (`\mbox{ if }`) stay upright text with their spaces instead of turning into italic letters run together, and commands no longer stick to the next word (`\nablaf`, `\cdotRic`).
+- More formulas render in KaTeX viewers: `\matrix` and `\cases` with `\cr`, `\qed`, section signs, and formulas ending in `\ `.
+- Papers with thousands of formulas convert faster; equations are no longer recounted for every equation group.
+- Pasting text that ends in a space into a settings field (`My `, then typing `Vault`) no longer drops the space.
 
 ## [1.9.1] - 2026-12-25
 

@@ -27,3 +27,11 @@ test('源 manifest 不被修改', () => {
 test('manifest-target 不再导出 FIREFOX_REQUIRED_DNR', () => {
   expect(require('../scripts/manifest-target')).not.toHaveProperty('FIREFOX_REQUIRED_DNR');
 });
+
+// Firefox 的默认策略带 upgrade-insecure-requests，会把 ws://127.0.0.1 改成 wss://，本地 MCP 桥接连不上
+test('Firefox 产物允许 ws:// 连本地 MCP；Chrome 产物不带这一项', () => {
+  const { extension_pages: policy } = manifestForTarget(src, 'firefox').content_security_policy;
+  expect(policy).toContain("script-src 'self'");
+  expect(policy).not.toContain('upgrade-insecure-requests');
+  expect(manifestForTarget(src, 'chrome')).not.toHaveProperty('content_security_policy');
+});

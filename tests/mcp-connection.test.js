@@ -27,12 +27,12 @@ class FakeSocket {
   receive(msg) { this.onmessage?.({ data: JSON.stringify(msg) }); }
 }
 
-async function connected({ vaultEnabled = true } = {}) {
+async function connected({ vaultEnabled = true, runtime = {} } = {}) {
   const connection = createMcpConnection({
     handleRpc: async () => ({}),
     logger: {},
     storage: null,
-    runtime: { getManifest: () => ({ version: '9.9.9' }) },
+    runtime: { getManifest: () => ({ version: '9.9.9' }), ...runtime },
     WebSocketImpl: FakeSocket,
   });
   await connection.applyConfig({ mcpEnabled: true, mcpToken: 'a'.repeat(32) });
@@ -130,6 +130,19 @@ describe('shared mcp-connection', () => {
     jest.advanceTimersByTime(60000);
     expect(FakeSocket.instances).toHaveLength(2);
     connection.stop();
+  });
+
+  // Firefox closes an idle background page after 30 s; only extension API calls count as activity, WebSocket traffic does not
+  test('the heartbeat also calls an extension API, and stops with the connection', async () => {
+    const getPlatformInfo = jest.fn(async () => ({}));
+    const { connection, socket } = await connected({ runtime: { getPlatformInfo } });
+    jest.advanceTimersByTime(20000);
+    socket.receive({ type: 'pong' });
+    jest.advanceTimersByTime(20000);
+    expect(getPlatformInfo).toHaveBeenCalledTimes(2);
+    connection.stop();
+    jest.advanceTimersByTime(60000);
+    expect(getPlatformInfo).toHaveBeenCalledTimes(2);
   });
 
   test('other disconnects schedule a reconnect', async () => {

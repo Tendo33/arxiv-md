@@ -205,15 +205,6 @@ export function preprocessTables(doc, mathMap) {
 
 const MATH_PLACEHOLDER_RE = /MATHBLOCKSTART(\d+)MATHBLOCKEND|MATHINLINESTART(\d+)MATHINLINEEND/g;
 
-function nextMathId(mathMap) {
-  let max = -1;
-  mathMap.forEach((_, key) => {
-    const m = /MATH(?:BLOCK|INLINE)START(\d+)MATH/.exec(key);
-    if (m) max = Math.max(max, Number(m[1]));
-  });
-  return max + 1;
-}
-
 /**
  * 表格单元格里的公式降级为行内。display 公式塞进 <td> 是非法的，而且会让整张表
  * 回退成 HTML（GitHub / Obsidian 都不在 HTML 块里解析 $…$）。
@@ -285,7 +276,7 @@ function mergeEquationRows(table, mathMap) {
     i += group.length;
   }
 
-  let nextId = nextMathId(mathMap);
+  let nextId = mathMap.size; // 编号从 0 连续递增，只加不删
   const placeholders = formulas.map((latex) => {
     const key = `MATHBLOCKSTART${nextId}MATHBLOCKEND`;
     mathMap.set(key, { latex, isBlock: true });

@@ -136,6 +136,40 @@ export function removeMathMLArtifacts(doc) {
 }
 
 /**
+ * 去掉一个命令，只留 inner 返回的内容。前面是 \cdot 这类命令、后面是字母时留一个空格，
+ * 否则 \cdot\textcolor{red}{x} 会粘成 \cdotx。
+ */
+function dropCommand(latex, re, inner = () => '') {
+  return latex.replace(re, (match, ...rest) => {
+    const [offset, whole] = rest.slice(-2);
+    const kept = inner(...rest);
+    const next = kept || whole.slice(offset + match.length);
+    return /\\[a-zA-Z]+$/.test(whole.slice(0, offset)) && /^[a-zA-Z]/.test(next) ? ` ${kept}` : kept;
+  });
+}
+
+/**
+ * plain TeX 的 \matrix{a\cr b} / \pmatrix{…} / \cases{…} 换成 LaTeX 环境，KaTeX 不认前者。
+ * 含 $…$ 的不动：\cases 的第二列在 plain TeX 里是文字，换了会错。
+ */
+function convertPlainTexArrays(latex) {
+  const start = /\\(matrix|pmatrix|cases)\s*\{/.exec(latex);
+  if (!start) return latex;
+  const from = start.index + start[0].length;
+  const end = groupEnd(latex, from);
+  if (end < 0) return latex;
+  const body = convertPlainTexArrays(latex.slice(from, end));
+  const rest = convertPlainTexArrays(latex.slice(end + 1));
+  const head = latex.slice(0, start.index);
+  if (!/\\cr(?![a-zA-Z])/.test(body) || body.includes('$')) return `${head}${start[0]}${body}}${rest}`;
+  const rows = body
+    .replace(/\s*\\hfill\s*(?=\\cr(?![a-zA-Z]))/g, '') // 只管对齐，KaTeX 不认
+    .replace(/\s*\\cr(?![a-zA-Z])\s*$/, '')
+    .replace(/\s*\\cr(?![a-zA-Z])\s*/g, '\\\\ ');
+  return `${head}\\begin{${start[1]}}${rows}\\end{${start[1]}}${rest}`;
+}
+
+/**
  * 清理 LaTeX 公式中不支持的命令（颜色、字体大小等）
  */
 export function cleanLatexFormula(latex) {
@@ -148,12 +182,13 @@ export function cleanLatexFormula(latex) {
   );
 
   // 2. 移除 \color[rgb]{...} 或 \color{...} 命令（保留后续内容）
-  result = result.replace(/\\color\s*(?:\[[^\]]*\])?\s*\{[^}]*\}/g, '');
+  result = dropCommand(result, /\\color\s*(?:\[[^\]]*\])?\s*\{[^}]*\}/g);
 
   // 3. 移除 \textcolor{...}{content} - 保留 content（处理嵌套大括号）
-  result = result.replace(
+  result = dropCommand(
+    result,
     /\\textcolor\s*\{[^}]*\}\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g,
-    '$1',
+    (content) => content,
   );
 
   // 4. 移除 pgf 相关颜色命令
@@ -162,10 +197,12 @@ export function cleanLatexFormula(latex) {
   result = result.replace(/\\pgfsetfillcolor\s*\{[^}]*\}/g, '');
 
   // 5. 移除字体大小命令（模块级预编译单正则，避免逐公式编译 14 个 RegExp）
-  result = result.replace(FONT_SIZE_RE, '');
+  result = dropCommand(result, FONT_SIZE_RE);
 
   // 6. 移除其他不常见的格式命令
-  result = result.replace(/\\mbox\s*\{([^}]*)\}/g, '$1'); // \mbox{text} -> text
+  // \mbox 是文字：换成 \text，词间空格和正体才留得住。\mbox{\bf E} → \textbf{E}
+  result = result.replace(/\\mbox\s*\{\s*\\(rm|bf|it|sf|tt)(?![a-zA-Z])\s*([^{}]*)\}/g, '\\text$1{$2}');
+  result = result.replace(/\\mbox(?![a-zA-Z])/g, '\\text');
   result = result.replace(/\\text\s*\{([^}]*)\}/g, '\\text{$1}'); // 保留 \text
 
   // 6a. 通用性修补：Springer/ar5iv 常见的 bm 宏在 MathJax（Obsidian、GitHub）里默认不存在，
@@ -187,13 +224,19 @@ export function cleanLatexFormula(latex) {
   // LaTeXML 输出的 \\begin{array}[]{c} 空可选参数 KaTeX 不认
   result = result.replace(/\\begin\{(array|tabular)\}\s*\[\s*\]/g, '\\begin{$1}');
 
+  // LaTeXML 自己的章节号命令，和 KaTeX、MathJax 不认的 \qed
+  result = result.replace(/\\lx@sectionsign(?![a-zA-Z@])\s*/g, '\\S ');
+  result = result.replace(/\\qed(?![a-zA-Z])/g, '\\square');
+  result = convertPlainTexArrays(result);
+
   // 6c. \text{3$\times$3} 这类文本组里的行内 $...$ 会破坏 Markdown 公式定界符，拆成 }…\text{
   result = splitDollarsInTextGroups(result);
   result = result.replace(/\\text(?:rm|bf|it|tt|sf)?\s*\{\s*\}/g, '');
 
-  // 7. 清理多余空格和空大括号
-  result = result.replace(/\{\s*\}/g, ''); // 移除空大括号 {}
+  // 7. 清理多余空格。空大括号 {} 要留着：\nabla{}f 靠它隔开，T^{a}{}_{b} 靠它标明指标先后
   result = result.replace(/\s{2,}/g, ' ').trim();
+  // 结尾的控制空格「\ 」去掉空格后只剩一个反斜杠，会让整条公式报错；\\ 是换行，不动
+  result = result.replace(/(?<!\\)((?:\\\\)*)\\(?:\s+\\)*$/, '$1').trimEnd();
 
   return result;
 }
@@ -218,6 +261,18 @@ export function restoreMathPlaceholders(markdown, mathMap) {
       return out;
     },
   );
+}
+
+/** from 是组内第一个字符的位置；返回配对的 } 的位置，没有配对时返回 -1 */
+function groupEnd(latex, from) {
+  let depth = 1;
+  for (let i = from; i < latex.length; i += 1) {
+    if (latex[i] === '\\') { i += 1; continue; }
+    if (latex[i] === '{') depth += 1;
+    else if (latex[i] === '}') depth -= 1;
+    if (depth === 0) return i;
+  }
+  return -1;
 }
 
 const TEXT_GROUP_RE = /\\(?:text|textrm|textbf|textit|texttt|textsf|mbox)\s*\{/g;
