@@ -220,7 +220,7 @@ class MainConverter {
 
     let saved;
     try {
-      saved = await deliverNote({ markdown: result.markdown, filename, target: paperInfo.target, tabId, onProgress: onProgress || undefined });
+      saved = await deliverNote({ markdown: result.markdown, filename, target: paperInfo.target, onProgress: onProgress || undefined });
     } catch (error) {
       logger.warn('Saving failed:', error);
       const known = saveErrorText('en', error.code);

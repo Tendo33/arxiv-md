@@ -162,7 +162,7 @@ export function downloadBlob(blob, filename) {
 
   let cleanFilename =
     filename
-      .replace(/[<>:"/\\|?*[\]]/g, '_')
+      .replace(/[<>:"/\\|?*]/g, '_')
       .replace(/\s+/g, ' ')
       .replace(/^\.+/, '')
       .trim() || `arxiv_${Date.now()}.md`;
@@ -220,11 +220,7 @@ export function downloadBlob(blob, filename) {
     );
   }));
 
-  const bd = getSharedBlobDownloader(logger);
-  if (bd.canUseOffscreen()) {
-    return bd.downloadBlob(blob, cleanFilename, viaApi);
-  }
-  return viaApi();
+  return getSharedBlobDownloader(logger).downloadBlob(blob, cleanFilename, viaApi);
 }
 
 export async function showNotification(title, message, type = 'basic') {
