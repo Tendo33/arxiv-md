@@ -43,6 +43,10 @@ describe('粗体、斜体紧挨文字', () => {
     [`un${bold('believ')}able`, 'un**believ**able'],
     [`${bold('Setup.')} We train`, '**Setup.** We train'],
     [`${bold('Let:')}<math alttext="x"><mi>x</mi></math> be`, '**Let:**$x$ be'],
+    ['<strong>Note:</strong><abbr>We</abbr> train', '**Note:** We train'],
+    ['<strong>Note:</strong><em>we</em> train', '**Note:** *we* train'],
+    ['un<strong><em>believ</em></strong>able', 'un***believ***able'],
+    ['<strong>See:</strong><span><a href="https://a.com/">link</a></span>', '**See:**[link](https://a.com/)'],
   ])('%s', (html, expected) => {
     expect(conv(`<p class="ltx_p">${html}</p>`)).toBe(expected);
   });
