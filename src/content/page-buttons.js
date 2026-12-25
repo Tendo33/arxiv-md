@@ -3,6 +3,7 @@ import { copyText } from '@utils/clipboard';
 import { ICON_MARKDOWN, ICON_PDF } from './page-icons';
 import metadataExtractor from '@core/metadata-extractor';
 import logger from '@utils/logger';
+import { fetchWithTimeout } from '@utils/fetch-timeout';
 import { buildArxivBibtex, chooseBibtex } from '@core/bibtex';
 import { PAGE_BUTTON_STYLES } from './page-button-styles';
 import { detectPageTheme } from './page-theme';
@@ -158,7 +159,7 @@ async function copyBibtex(button, hintEl) {
     let official = '';
     if (metadata.arxivId) {
       const id = metadata.arxivId.replace(/v\d+$/i, '');
-      const response = await fetch(`https://arxiv.org/bibtex/${encodeURIComponent(id)}`);
+      const response = await fetchWithTimeout(`https://arxiv.org/bibtex/${encodeURIComponent(id)}`, {}, { responseMs: 8000 });
       if (response.ok) official = await response.text();
     }
     await copyText(chooseBibtex(official, fallback));

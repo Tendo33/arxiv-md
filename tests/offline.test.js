@@ -63,6 +63,35 @@ describe('离线 / 网络错误', () => {
     }
   });
 
+  describe('网站一直不响应', () => {
+    const original = global.fetch;
+    const hang = (url, init) => new Promise((resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal.reason));
+    });
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => { jest.useRealTimers(); global.fetch = original; });
+
+    test('两个来源都不响应：到时限后报「没有响应」，不一直等', async () => {
+      global.fetch = jest.fn(hang);
+      const result = converter.convert('1706.03762').catch((e) => e);
+      await jest.advanceTimersByTimeAsync(60000);
+      const outcome = await Promise.race([result, Promise.resolve('still waiting')]);
+      expect(outcome.code).toBe('SOURCE_BUSY');
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    test('官方 HTML 不响应时改用 ar5iv', async () => {
+      const html = '<html><body><article class="ltx_document"><h1 class="ltx_title ltx_title_document">T</h1><section class="ltx_section"><h2 class="ltx_title ltx_title_section">Intro</h2><p class="ltx_p">Body text.</p></section></article></body></html>';
+      global.fetch = jest.fn((url, init) => (String(url).includes('ar5iv')
+        ? Promise.resolve({ ok: true, status: 200, url: String(url), headers: { get: () => 'text/html' }, text: async () => html })
+        : hang(url, init)));
+      const result = converter.convert('1706.03762').catch((e) => e);
+      await jest.advanceTimersByTimeAsync(30000);
+      const outcome = await Promise.race([result, Promise.resolve('still waiting')]);
+      expect(outcome.markdown).toContain('Body text.');
+    });
+  });
+
   test('中文和英文都有明确的断网提示', () => {
     expect(translations.zh.content_error_offline).toBe('网络未连接，请检查网络后重试');
     expect(translations.en.content_error_offline).toMatch(/No network connection/);

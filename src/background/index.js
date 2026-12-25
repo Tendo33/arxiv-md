@@ -4,6 +4,7 @@ import converter from '@core/converter';
 import ar5ivConverter from '@core/converter/ar5iv-converter';
 import taskManager from '@core/task-manager';
 import logger from '@utils/logger';
+import { fetchWithTimeout } from '@utils/fetch-timeout';
 import storage from '@utils/storage';
 import { arxivApiUrl } from '@core/arxiv-api';
 import { exportArxivPaper } from '@core/paper-export';
@@ -227,7 +228,7 @@ async function handleBatch({ op, papers, target, id }) {
 async function handleFetchArxivApi(arxivId, sendResponse) {
   try {
     if (!isValidArxivId(arxivId)) throw new Error('Invalid arXiv ID');
-    const response = await fetch(arxivApiUrl(arxivId));
+    const response = await fetchWithTimeout(arxivApiUrl(arxivId));
     if (!response.ok) throw new Error(`API returned ${response.status}`);
     sendResponse({ success: true, xml: await response.text() });
   } catch (error) {

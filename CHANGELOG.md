@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 - Theorem, lemma, remark and proof titles read `**Theorem 1.**` instead of `**Theorem**: ###### (**Theorem 1**)**.**`, and remarks or definitions are no longer labelled "Theorem".
 - Bold or italic text that ends in punctuation and runs straight into the next word (`**Setup.**We`) no longer shows its asterisks; a space is added so it renders.
+- An export no longer waits forever when arXiv accepts the connection but never answers. After 25 seconds it tries ar5iv, and if that is silent too it says so.
 
 ## [1.9.1] - 2026-12-25
 

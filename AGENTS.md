@@ -14,7 +14,7 @@ Import direction is strictly enforced by `eslint.config.js` (`no-restricted-impo
 
 ## Cross-Repo Contracts (Single Source of Truth)
 
-- **Shared modules (`to-md-mcp/shared/`)**: Do **not** hand-edit copies of `mcp-protocol.js`, `mcp-connection.js`, `mcp-panel.js`, `folder-store.js`, `obsidian-uri.js`, `export-jobs.js`, `save-panel.js`, `recent-exports.js`, `settings-page.js`, `diagnostics.js`, `welcome.js`, `blob-download.js`, `offscreen-download.js`, `clipboard.js`, `sender-guards.js`, `unzip.js`, `parsed-pdf.js`, or `src/ui/shared/ui-v3.css`. Edit in `../to-md-mcp/shared/`, then run `npm run sync:shared` and `npm run check:parity` in `../to-md-mcp`. Per-extension identity lives only in `src/utils/mcp-identity.js`.
+- **Shared modules (`to-md-mcp/shared/`)**: Do **not** hand-edit copies of `mcp-protocol.js`, `mcp-connection.js`, `mcp-panel.js`, `folder-store.js`, `obsidian-uri.js`, `export-jobs.js`, `save-panel.js`, `recent-exports.js`, `settings-page.js`, `diagnostics.js`, `welcome.js`, `blob-download.js`, `offscreen-download.js`, `clipboard.js`, `sender-guards.js`, `fetch-timeout.js`, `unzip.js`, `parsed-pdf.js`, or `src/ui/shared/ui-v3.css`. Edit in `../to-md-mcp/shared/`, then run `npm run sync:shared` and `npm run check:parity` in `../to-md-mcp`. Per-extension identity lives only in `src/utils/mcp-identity.js`.
 - **Offline conversion bundle**: `../to-md-mcp/scripts/cores/index.js` imports `src/core/paper-export.js`, `src/core/converter/paper-markdown.js`, `src/core/markdown/markdown-convert.js`, and `src/core/export-options.js`. After changing those, run `npm run build:cores` and `npm run check:parity` in `../to-md-mcp`.
 - **MCP RPC (`17390`)**: `export_paper`, `export_active_tab`, `get_active_tab_info` (`src/background/mcp-bridge.js`).
 

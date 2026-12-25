@@ -1,5 +1,6 @@
 import { API } from '@config/constants';
 import logger from '@utils/logger';
+import { fetchWithTimeout } from '@utils/fetch-timeout';
 import { isAr5ivHtmlAvailable } from './ar5iv-availability';
 import { ParseError, ERROR_REASONS } from '@pdf-core/errors';
 
@@ -59,7 +60,7 @@ export { hasMarkdownBody } from '@pdf-core/output/pre-save';
 export async function loadHtmlPaper(source, arxivId, fetchImpl = fetch, onError = null) {
   const url = `${source.base}/${arxivId}`;
   try {
-    const response = await fetchImpl(url, { method: 'GET', redirect: 'follow' });
+    const response = await fetchWithTimeout(url, { method: 'GET', redirect: 'follow' }, { fetchImpl });
     const finalUrl = response.url || url;
     const contentType = response.headers?.get?.('content-type') || '';
     const html = typeof response.text === 'function' ? await response.text() : '';
