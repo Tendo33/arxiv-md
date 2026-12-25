@@ -103,6 +103,14 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
     },
   });
 
+  turndownService.addRule('arxivEmphasis', {
+    filter: ['strong', 'b', 'em', 'i'],
+    replacement: (content, node) => {
+      if (!content.trim()) return '';
+      return emphasize(/^(?:STRONG|B)$/.test(node.nodeName) ? '**' : '*', content, node);
+    },
+  });
+
   // 自定义规则：处理 ar5iv 的定理/引理/证明等
   turndownService.addRule('arxivTheorems', {
     filter: (node) => {
@@ -118,6 +126,8 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
       return false;
     },
     replacement: (content, node) => {
+      // 环境自带标题（Theorem 1、Remark 3.1、Proof of …），不再另加类型
+      if (node.querySelector(RUNIN_TITLE)) return `\n\n${content.trim()}\n\n`;
       let type = '';
       if (node.classList.contains('ltx_theorem')) type = '**Theorem**';
       else if (node.classList.contains('ltx_proof')) type = '**Proof**';
@@ -289,6 +299,70 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
       return content;
     },
   });
+
+  // 定理、备注、证明的标题：一行粗体，不进大纲。最后注册，先于上面按 class 匹配的粗体 / 斜体规则
+  turndownService.addRule('arxivRuninTitle', {
+    filter: (node) => /\bltx_title_(?:theorem|proof)\b/.test(node.className || ''),
+    replacement: (content, node) => {
+      const title = node.textContent.replace(/\s+/g, ' ').trim();
+      return title ? `\n\n**${title}**\n\n` : '';
+    },
+  });
+}
+
+const RUNIN_TITLE = '.ltx_title_theorem, .ltx_title_proof';
+
+// ---- 粗体、斜体紧挨文字 ----
+// CommonMark 里「标点 + ** + 文字」不能结束粗体（**注意：**先 会露出星号），这时在外侧补一个空格。
+// 公式和引用这时还是占位符，还原后是 $…$ 和 [^n]，按标点算。
+const PUNCT_START = /^(?:[\p{P}\p{S}]|MATH(?:INLINE|BLOCK)START|ARXIVMD)/u;
+const PUNCT_END = /(?:[\p{P}\p{S}]|MATH(?:INLINE|BLOCK)END|ARXIVMD[A-Z]+\d+END)$/u;
+const PASS_THROUGH = new Set(['SPAN', 'FONT', 'ABBR', 'CITE']);
+const EMPHASIS = new Set(['STRONG', 'B', 'EM', 'I']);
+
+/** node 输出的第一段（side 为 firstChild）或最后一段（lastChild）文字；链接、公式、图片等输出以标点开头和结尾，记作 '*' */
+function edgeText(node, side, marker) {
+  if (node.nodeType === 3) return node.nodeValue;
+  if (node.nodeType !== 1) return '';
+  if (node.nodeName === 'BR') return ' ';
+  // 相邻的 * 和 ** 会连成一串，要看里面的文字
+  const transparent = PASS_THROUGH.has(node.nodeName)
+    || (node.nodeName === 'A' && !node.hasAttribute('href'))
+    || (marker[0] === '*' && EMPHASIS.has(node.nodeName));
+  if (!transparent) return '*';
+  const next = side === 'firstChild' ? 'nextSibling' : 'previousSibling';
+  for (let c = node[side]; c; c = c[next]) {
+    const text = edgeText(c, side, marker);
+    if (text) return text;
+  }
+  return '';
+}
+
+/** 紧挨着 node 的那段输出文字；没有（段落边缘、外层还是强调标记）时返回 '' */
+function adjacentText(node, sibling, marker) {
+  const side = sibling === 'nextSibling' ? 'firstChild' : 'lastChild';
+  for (let n = node; n; n = n.parentNode) {
+    for (let s = n[sibling]; s; s = s[sibling]) {
+      const text = edgeText(s, side, marker);
+      if (text) return text;
+    }
+    if (!PASS_THROUGH.has(n.parentNode?.nodeName)) return '';
+  }
+  return '';
+}
+
+const WORD_START = /^[^\s\p{P}\p{S}]/u;
+const WORD_END = /[^\s\p{P}\p{S}]$/u;
+
+function emphasize(marker, content, node) {
+  // 内层的 * 和外层连成一串（***词***），判断时跳过
+  const inner = marker[0] === '*' ? content.replace(/^\*+|(?<!\\)\*+$/g, '') : content;
+  const own = node.textContent; // 自带的首尾空白 turndown 会移到标记外面
+  const before = adjacentText(node, 'previousSibling', marker).replace(PUNCT_END, '*');
+  const after = adjacentText(node, 'nextSibling', marker).replace(PUNCT_START, '*');
+  const open = PUNCT_START.test(inner) && !/^\s/.test(own) && WORD_END.test(before) ? ' ' : '';
+  const close = PUNCT_END.test(inner) && !/\s$/.test(own) && WORD_START.test(after) ? ' ' : '';
+  return `${open}${marker}${content}${marker}${close}`;
 }
 
 // AA3-01（审查 B1 后收紧）：强特征只认 Python 才有的写法；弱特征只用来凑第二条。
