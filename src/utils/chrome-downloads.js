@@ -1,7 +1,7 @@
 // Chrome 下载进度跟踪、Blob 下载和桌面通知
 import { toDownloadUrl } from '@pdf-core/output/save';
 import { STORAGE_KEYS } from '@config/constants';
-import { getSharedBlobDownloader } from './blob-download';
+import { downloadFilename, getSharedBlobDownloader } from './blob-download';
 import logger from './logger';
 
 // batch8 AB7-01：拿到 downloadId 只代表下载开始了，不代表保存成功（404/403/429/500、DNS 失败、用户取消都会先给 id）。
@@ -97,7 +97,7 @@ export function downloadFile(url, filename, { timeoutMs = DOWNLOAD_TIMEOUT_MS, k
     }, timeoutMs);
 
     try {
-      downloads.download({ url, filename, saveAs: false }, (downloadId) => {
+      downloads.download({ url, filename: downloadFilename(filename), saveAs: false }, (downloadId) => {
         if (chrome.runtime.lastError || downloadId === undefined) {
           finish(reject, chrome.runtime.lastError || new Error('Download failed to start'));
           return;
@@ -190,7 +190,7 @@ export function downloadBlob(blob, filename) {
     chrome.downloads.download(
       {
         url,
-        filename: cleanFilename,
+        filename: downloadFilename(cleanFilename),
         saveAs: false,
         conflictAction: 'uniquify',
       },
