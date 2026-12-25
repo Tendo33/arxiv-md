@@ -3,6 +3,23 @@ import logger from '../../utils/logger.js';
 import { resolvePaperAssetUrl } from './paper-assets.js';
 
 /**
+ * 代码清单（lstlisting）的文字：一行一个 .ltx_listingline，保留缩进。
+ * 去掉行号；␣ 是排版出来的可见空格，’ 和 ‘ 是排版后的 ' 和 `，都还原。
+ */
+function listingText(listing) {
+  return Array.from(listing.querySelectorAll('.ltx_listingline'), (line) => {
+    let text = '';
+    for (const child of line.childNodes) {
+      if (child.nodeType === 1 && child.classList.contains('ltx_tag')) continue;
+      // 行号和代码之间的换行、缩进来自网页源码，不是代码
+      if (!text && child.nodeType === 3 && /^\s*\n\s*$/.test(child.textContent)) continue;
+      text += child.textContent;
+    }
+    return text.replace(/␣/g, ' ').replace(/’/g, '\'').replace(/‘/g, '`').trimEnd();
+  }).join('\n').replace(/^\n+|\s+$/g, '');
+}
+
+/**
  * 预处理：清理 ar5iv 特有元素
  */
 export function preprocessAr5ivElements(doc, options = {}) {
@@ -75,6 +92,15 @@ export function preprocessAr5ivElements(doc, options = {}) {
     .forEach((code) => {
       // 跳过算法块内的 listing，稍后会单独处理
       if (code.closest('figure.ltx_float_algorithm')) {
+        return;
+      }
+      if (code.matches('.ltx_listing') && code.querySelector('.ltx_listingline')) {
+        // 表格里放不下多行代码块，仍用行内代码
+        const inTable = code.closest('.ltx_tabular, table');
+        const block = doc.createElement(inTable ? 'code' : 'pre');
+        if (!inTable) block.className = code.className;
+        block.textContent = listingText(code);
+        code.replaceWith(block);
         return;
       }
       if (!code.querySelector('code')) {
@@ -177,7 +203,10 @@ export function preprocessAr5ivElements(doc, options = {}) {
       });
 
       // 2. 提取算法步骤（直接查找所有 ltx_listingline）
-      const listingLines = alg.querySelectorAll('.ltx_listingline');
+      // 用 lstlisting 排的是真代码，缩进有意义，整段原样取
+      const codeListing = alg.querySelector('.ltx_lstlisting');
+      if (codeListing) steps.push(listingText(codeListing));
+      const listingLines = codeListing ? [] : alg.querySelectorAll('.ltx_listingline');
       logger.debug(`找到 ${listingLines.length} 个 ltx_listingline`);
 
       listingLines.forEach((line) => {

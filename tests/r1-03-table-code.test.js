@@ -46,3 +46,32 @@ def dpo_loss(pi_logps, ref_logps, beta):
     expect(guessCodeLanguage('#include <stdio.h>\nint main(){}')).toBe('cpp');
   });
 });
+
+// 结构取自 2107.03374（可见空格 ␣）、2302.13971（行号、弯引号）、2011.10566（算法框里的 PyTorch）
+describe('lstlisting 代码清单', () => {
+  const span = (text) => `<span class="ltx_text ltx_font_typewriter">${text}</span>`;
+  const line = (text, number = '') => `<div class="ltx_listingline">${number && `
+      <span class="ltx_tag ltx_tag_listingline">${number}</span>
+      `}${span(text)}
+</div>`;
+  const listing = (lines) => `<div class="ltx_listing ltx_lst_language_Python ltx_lstlisting"><div class="ltx_listing_data"><a href="data:text/plain;base64,eA==" download="">⬇</a></div>
+${lines.join('')}</div>`;
+
+  test('一行一行输出，保留缩进和空行，去掉下载箭头和可见空格', () => {
+    const md = conv(`<div class="ltx_para">${listing([line('def f(x):'), line('    """␣Add␣1.'), line('␣␣␣␣"""'), line(''), line('    return x + 1')])}</div>`);
+    expect(md).toContain('```python\ndef f(x):\n    """ Add 1.\n    """\n\n    return x + 1\n```');
+    expect(md).not.toMatch(/[⬇␣]/);
+  });
+  test('不带行号，引号还原成直引号，尖括号照原样', () => {
+    const md = conv(`<div class="ltx_para">${listing([line('import re', '1'), line('def f(t):', '2'), line("    return re.sub(’&lt;[^&gt;]*&gt;’, ’’, t)", '3')])}</div>`);
+    expect(md).toContain("```python\nimport re\ndef f(t):\n    return re.sub('<[^>]*>', '', t)\n```");
+  });
+  test('算法框里的代码保留缩进', () => {
+    const md = conv(`<figure class="ltx_float ltx_float_algorithm"><figcaption>Algorithm 1 SimSiam</figcaption>${listing([line('for x in loader:'), line('    z = f(x)'), line(''), line('def D(p, z):'), line('    return p')])}</figure>`);
+    expect(md).toMatch(/```\nAlgorithm 1 SimSiam\n─+\nfor x in loader:\n    z = f\(x\)\n\ndef D\(p, z\):\n    return p\n```/);
+  });
+  test('表格里仍是行内代码，尖括号不会变成 HTML 标签', () => {
+    const md = conv(`<table class="ltx_tabular"><tr><td>Format</td><td>Example</td></tr><tr><td>Jupyter</td><td>${listing([line('&lt;jupyter_code&gt;a␣=␣1'), line('print(a)')])}</td></tr></table>`);
+    expect(md).toContain('| Jupyter | `<jupyter_code>a = 1 print(a)` |');
+  });
+});
