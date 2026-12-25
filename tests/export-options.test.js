@@ -131,7 +131,7 @@ test.each([
   ['零宽空格', 'a\u200bb', 'ab.md'],
   ['软连字符', 'co\u00adoperation', 'cooperation.md'],
   ['方向标记', '\u200eTitle\u200f', 'Title.md'],
-  ['emoji 连接符', '\u{1F468}\u200d\u{1F4BB} notes', '\u{1F468}\u{1F4BB} notes.md'],
+  ['组合 emoji 和波斯文的连接符留着', '\u{1F468}\u200d\u{1F4BB} می\u200cروم', '\u{1F468}\u200d\u{1F4BB} می\u200cروم.md'],
   ['残缺的半个 emoji', 'x\ud83d y', 'x y.md'],
   ['C1 控制字符', 'a\u0085b', 'ab.md'],
   ['普通 emoji 和中文不变', '\u{1F600} 你好\uff1f', '\u{1F600} 你好\uff1f.md'],

@@ -10,7 +10,7 @@ import { saveDeliverable } from '@pdf-core/output/save';
 import { createParseTaskRunner } from './parse-task-runner';
 import { taskNotificationText } from './task-notification-text';
 import { requirePaddleOriginRule } from './paddle-origin-rule';
-import { getSharedBlobDownloader } from '@utils/blob-download';
+import { downloadFilename, getSharedBlobDownloader } from '@utils/blob-download';
 import { readMineruZip, savePdfToFolder } from '@utils/parsed-pdf';
 
 export const deletedTaskGuard = createDeletedTaskGuard(chrome.storage.local);
@@ -18,7 +18,7 @@ export const providerRegistry = createDefaultRegistry();
 
 function downloadViaChrome(opts) {
   return new Promise((resolve, reject) => {
-    chrome.downloads.download(opts, (id) => {
+    chrome.downloads.download({ ...opts, filename: downloadFilename(opts.filename) }, (id) => {
       if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message)); else resolve(id);
     });
   });
