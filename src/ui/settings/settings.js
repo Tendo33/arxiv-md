@@ -23,7 +23,7 @@ import {
 } from '@core/export-options';
 import { createMcpSettingsController } from '@utils/mcp-panel';
 import { createSavePanel } from '@utils/save-panel';
-import { createResetCard, createSettingsTabs, initSegmentedIndicators } from '@utils/settings-page';
+import { createResetCard, createSettingsTabs, initSegmentedIndicators, saveFieldsOnLeave } from '@utils/settings-page';
 
 const showSaveStatus = createSaveStatus({ doc: document, t: () => translations[currentLang] });
 
@@ -357,6 +357,7 @@ function bindEvents() {
   }
 
   mcpPanel.bind();
+  saveFieldsOnLeave();
 
   document.getElementById('toggleTokenBtn').addEventListener('click', toggleTokenVisibility);
   document.getElementById('resetStatsBtn').addEventListener('click', resetStatistics);
