@@ -80,7 +80,7 @@ export const parseTaskRunner = createParseTaskRunner({
     if (saved) return saved;
     const bd = getSharedBlobDownloader(logger);
     const downloadBlob = bd.canUseOffscreen()
-      ? (blob, filename, fallback) => bd.downloadBlob(blob, filename, fallback)
+      ? (blob, filename, fallback) => bd.downloadBlob(blob, filename, fallback, { waitForSave: false }) // 取消保存不能算解析失败：重试会再花一次解析额度
       : null;
     return saveDeliverable(result, base, { download: downloadViaChrome, downloadBlob });
   },

@@ -7,7 +7,6 @@ import { isCanceledDownload, isContextInvalidated, isNoMarkdown, statusCardError
 import { REGEX } from '@config/constants';
 import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';
-import { handleFileDownload, handleBlobDownload } from './page-download';
 import { mountPdfFab } from './pdf-fab';
 import { clearHint, injectConvertButton, pdfButtonContent, setConversionHandler, setPageButtonText } from './page-buttons';
 import { svg, setChildren } from '@utils/dom';
@@ -103,16 +102,6 @@ async function init() {
     case 'CONVERSION_PROGRESS':
       updateProgressUI(message.data);
       break;
-
-    case 'DOWNLOAD_FILE':
-      // 在页面环境中执行文本文件下载（使用 <a> download 属性）
-      handleFileDownload(message.data, sendResponse);
-      return true; // 保持消息通道打开以异步响应
-
-    case 'DOWNLOAD_BLOB':
-      // 在页面环境中执行 Blob 文件下载（从 base64）
-      handleBlobDownload(message.data, sendResponse);
-      return true; // 保持消息通道打开以异步响应
     }
 
     sendResponse({ received: true });

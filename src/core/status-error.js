@@ -49,7 +49,7 @@ export function isNoMarkdown(failure) {
 export function isCanceledDownload(failure) {
   const body = failure?.data?.success === false ? failure.data : failure;
   const kind = body?.downloadFailure;
-  return kind === 'canceled' || kind === 'removed';
+  return kind === 'canceled' || kind === 'removed' || body?.errorCode === 'download_canceled';
 }
 
 /** 扩展重载后旧内容脚本调用扩展 API 抛出的异常（Chrome："Extension context invalidated."） */

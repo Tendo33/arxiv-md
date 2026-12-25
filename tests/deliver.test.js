@@ -21,32 +21,27 @@ const png = new Uint8Array([137, 80, 78, 71]);
 const fetchImpl = jest.fn(async (url) => (url.includes('gone')
   ? new Response('<h1>404</h1>', { status: 404, headers: { 'content-type': 'text/html' } })
   : new Response(png, { headers: { 'content-type': 'image/png' } })));
-const tabs = { sendMessage: jest.fn(async () => ({ success: true })) };
 let saveImages;
 
 beforeEach(() => {
   jest.clearAllMocks();
   Object.assign(mockFolder, { state: 'none', name: '' });
   saveImages = undefined;
-  globalThis.chrome = { tabs, storage: { sync: { get: async () => ({ saveImages }) } } };
+  globalThis.chrome = { storage: { sync: { get: async () => ({ saveImages }) } } };
 });
 
-test('没选文件夹、没开图片：在页面里下载原文，不碰图片', async () => {
-  const saved = await deliverNote({ markdown, filename: 'T (2024).md', tabId: 3, fetchImpl });
-  expect(saved).toMatchObject({ target: 'download', path: 'T (2024).md' });
-  expect(tabs.sendMessage).toHaveBeenCalledWith(3, expect.objectContaining({ data: expect.objectContaining({ content: markdown }) }));
+test('没选文件夹、没开图片：由后台下载原文，不碰图片；取消就报取消，不算已保存', async () => {
+  const saved = await deliverNote({ markdown, filename: 'T (2024).md', fetchImpl });
+  expect(saved).toMatchObject({ target: 'download', path: 'T (2024).md', downloadId: 1 });
+  expect(await mockDownload.mock.calls[0][0].text()).toBe(markdown);
   expect(fetchImpl).not.toHaveBeenCalled();
-});
-
-test('标签页关了：后台接着下载', async () => {
-  tabs.sendMessage.mockRejectedValueOnce(new Error('No tab'));
-  await deliverNote({ markdown, filename: 'T.md', tabId: 3, fetchImpl });
-  expect(mockDownload).toHaveBeenCalledWith(expect.any(Blob), 'T.md');
+  mockDownload.mockRejectedValueOnce(Object.assign(new Error('USER_CANCELED'), { code: 'download_canceled' }));
+  await expect(deliverNote({ markdown, filename: 'T.md', fetchImpl })).rejects.toMatchObject({ code: 'download_canceled' });
 });
 
 test('开了图片：ZIP 里正文用论文标题命名，失败的图保留在线链接', async () => {
   saveImages = true;
-  const saved = await deliverNote({ markdown, filename: 'What... Now (2024).md', tabId: 3, fetchImpl });
+  const saved = await deliverNote({ markdown, filename: 'What... Now (2024).md', fetchImpl });
   expect(saved).toEqual({ target: 'download', path: 'What... Now (2024).zip', downloadId: 1, images: 1, imagesFailed: 1 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'deliver-')), 'a.zip');
   fs.writeFileSync(file, Buffer.from(await mockDownload.mock.calls[0][0].arrayBuffer()));
@@ -57,14 +52,13 @@ test('开了图片：ZIP 里正文用论文标题命名，失败的图保留在�
 test('选了文件夹就默认存进去并带图；权限失效时不下载图片，也不改成下载', async () => {
   Object.assign(mockFolder, { state: 'ready', name: 'Notes' });
   const onProgress = jest.fn();
-  expect(await deliverNote({ markdown, filename: 'T.md', tabId: 3, fetchImpl, onProgress })).toMatchObject({ target: 'folder', path: 'Notes/T.md', images: 1 });
+  expect(await deliverNote({ markdown, filename: 'T.md', fetchImpl, onProgress })).toMatchObject({ target: 'folder', path: 'Notes/T.md', images: 1 });
   expect(onProgress).toHaveBeenLastCalledWith({ stage: 'images', done: 2, total: 2 });
   fetchImpl.mockClear();
   mockFolder.state = 'locked';
-  await expect(deliverNote({ markdown, filename: 'T.md', tabId: 3, fetchImpl })).rejects.toMatchObject({ code: 'folder_locked' });
+  await expect(deliverNote({ markdown, filename: 'T.md', fetchImpl })).rejects.toMatchObject({ code: 'folder_locked' });
   expect(fetchImpl).not.toHaveBeenCalled();
   expect(mockDownload).not.toHaveBeenCalled();
-  expect(tabs.sendMessage).not.toHaveBeenCalled();
 });
 
 test('存进知识库也带图', async () => {

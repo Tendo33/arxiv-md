@@ -55,18 +55,16 @@ docs/
 - `src/content/page-buttons.js`
 - `src/content/progress-ui.js`
 
-这里承担了三件大事：
+这里承担了两件大事：
 
 1. 页面按钮和 PDF 页悬浮按钮注入
 2. 页面元数据提取和进度展示
-3. 没选笔记文件夹时，用 `<a download>` 触发 Markdown 下载
 
 第一次读的时候先只追这几个函数：
 
 - `src/content/index.js` 的 `init()`
 - `src/content/page-buttons.js` 的 `injectConvertButton()`
 - `src/content/index.js` 的 `handleConversionTrigger()`
-- `src/content/page-download.js` 的 `handleFileDownload()`
 
 ### 3. 后台层
 

@@ -23,20 +23,11 @@ function toBase64(bytes) {
   return btoa(s);
 }
 
-/** 标签页里点 <a download>；标签页已关时改由后台下载 */
-async function downloadMarkdown(content, filename, tabId) {
-  if (tabId != null) {
-    const response = await chrome.tabs.sendMessage(tabId, { type: 'DOWNLOAD_FILE', data: { content, filename, mimeType: 'text/markdown;charset=utf-8' } }).catch(() => null);
-    if (response?.success) return undefined;
-  }
-  return downloadBlob(new Blob([content], { type: 'text/markdown;charset=utf-8' }), filename);
-}
-
 /**
- * @param {{ markdown: string, filename: string, target?: string, tabId?: number|null, onProgress?: Function, fetchImpl?: typeof fetch }} note
+ * @param {{ markdown: string, filename: string, target?: string, onProgress?: Function, fetchImpl?: typeof fetch }} note
  * @returns {Promise<{ target: string, path: string, downloadId?: number, images: number, imagesFailed: number }>} path：给用户看的位置
  */
-export async function deliverNote({ markdown, filename, target, tabId = null, onProgress = () => {}, fetchImpl }) {
+export async function deliverNote({ markdown, filename, target, onProgress = () => {}, fetchImpl }) {
   const to = target || await defaultTarget();
   if (to === 'folder' && (await folderStatus()).state !== 'ready') await saveToFolder([]); // 先报权限问题，不白下载图片
   const { saveImages } = await chrome.storage.sync.get('saveImages');
@@ -57,7 +48,7 @@ export async function deliverNote({ markdown, filename, target, tabId = null, on
     return { target: to, path: [saved.vaultDirName, saved.relativePath].filter(Boolean).join('/'), ...counts };
   }
   if (!local.images.length) {
-    const downloadId = await downloadMarkdown(local.markdown, filename, tabId);
+    const downloadId = await downloadBlob(new Blob([local.markdown], { type: 'text/markdown;charset=utf-8' }), filename);
     return { target: to, path: filename, downloadId, ...counts };
   }
   const stem = safeSegment(filename.replace(/\.md$/i, ''), 'paper');

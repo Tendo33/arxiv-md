@@ -35,7 +35,7 @@ npm run dev
 - `src/content/page-buttons.js -> injectConvertButton()`
 - `src/content/progress-ui.js -> updateProgressUI()`
 - `src/background/deliver.js -> deliverNote()`
-- `src/content/page-download.js -> handleFileDownload()`
+- `src/utils/chrome-downloads.js -> downloadBlob()`
 
 ## 第 3 步：看一次模式读取
 

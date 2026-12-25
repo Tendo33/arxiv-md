@@ -78,11 +78,11 @@
 入口：
 
 - `src/background/deliver.js -> deliverNote()`
-- `src/content/page-download.js -> handleFileDownload()`
+- `src/utils/chrome-downloads.js -> downloadBlob()`
 
 目标有三种：笔记文件夹、本机 MCP 知识库、浏览器下载。设置过笔记文件夹时它是默认去处，写不进去会报错，不会悄悄改成下载。
 
-单个 Markdown 的下载先交给内容脚本创建 `<a download>`；标签页已关或带图片打包 ZIP 时由后台下载。
+下载都由后台发起，等浏览器确认文件写完才算保存成功；取消、磁盘已满等情况会报错。
 
 ### Step 7：失败时交给用户选择
 
