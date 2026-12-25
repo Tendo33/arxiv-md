@@ -56,3 +56,14 @@ test('a pasted API key is stored at once', async () => {
   await settle();
   expect(Object.values(stored.local.providerKeys || {})).toEqual(['test-key']);
 });
+
+test('pasting text that ends in a space leaves the field alone while you type on', async () => {
+  type('obsidianVault', 'My ', 'insertFromPaste');
+  await settle();
+  expect(page.document.getElementById('obsidianVault').value).toBe('My ');
+  type('obsidianVault', 'My Vault');
+  Object.defineProperty(page.document, 'visibilityState', { configurable: true, value: 'hidden' });
+  page.document.dispatchEvent(new page.window.Event('visibilitychange'));
+  await settle();
+  expect(stored.sync.obsidianVault).toBe('My Vault');
+});
