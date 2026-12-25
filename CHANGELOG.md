@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 - Theorem, lemma, remark and proof titles read `**Theorem 1.**` instead of `**Theorem**: ###### (**Theorem 1**)**.**`, and remarks or definitions are no longer labelled "Theorem".
 - Bold or italic text that ends in punctuation and runs straight into the next word (`**Setup.**We`) no longer shows its asterisks; a space is added so it renders.
+- Papers whose arXiv source only wraps a finished PDF (such as 1412.6980, Adam) no longer save an empty note as a success. You are told there is no text to convert and can download or parse the PDF.
 - An export no longer waits forever when arXiv accepts the connection but never answers. After 25 seconds it tries ar5iv, and if that is silent too it says so.
 - Settings keep what you typed when you close the tab straight away. A text field (API key, vault name, tags, file name…) used to be saved only after you clicked somewhere else, or after a short pause. Pasted values are saved at once.
 
