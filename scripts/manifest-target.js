@@ -37,6 +37,9 @@ function parseVerifyArgs(argv) {
   return { target: target || 'chrome', dist: dirs[0] || 'dist' };
 }
 
+// Firefox 的默认策略带 upgrade-insecure-requests，会把连本地 MCP 的 ws://127.0.0.1 改成 wss:// 而连不上，所以写明不带它的策略
+const FIREFOX_CSP = { extension_pages: "script-src 'self'" };
+
 function manifestForTarget(manifest, target) {
   const t = normalizeTarget(target);
   const out = JSON.parse(JSON.stringify(manifest));
@@ -46,6 +49,7 @@ function manifestForTarget(manifest, target) {
   }
   if (t === 'firefox') {
     if (out.background) delete out.background.service_worker;
+    out.content_security_policy = { ...FIREFOX_CSP };
     if (Array.isArray(out.permissions)) {
       out.permissions = out.permissions.filter((p) => p !== 'offscreen');
     }

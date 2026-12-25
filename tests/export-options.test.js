@@ -125,3 +125,16 @@ describe('export-options: Front Matter (Standard vs Obsidian) & custom tags', ()
     expect(fm).toContain('aliases:\n  - "Attention Is All You Need"\n  - "arXiv:1706.03762"');
   });
 });
+
+// Firefox 的 downloads.download 遇到看不见的格式字符会整个拒绝下载（DownloadPaths.sanitize），Chrome 不会
+test.each([
+  ['零宽空格', 'a\u200bb', 'ab.md'],
+  ['软连字符', 'co\u00adoperation', 'cooperation.md'],
+  ['方向标记', '\u200eTitle\u200f', 'Title.md'],
+  ['emoji 连接符', '\u{1F468}\u200d\u{1F4BB} notes', '\u{1F468}\u{1F4BB} notes.md'],
+  ['残缺的半个 emoji', 'x\ud83d y', 'x y.md'],
+  ['C1 控制字符', 'a\u0085b', 'ab.md'],
+  ['普通 emoji 和中文不变', '\u{1F600} 你好\uff1f', '\u{1F600} 你好\uff1f.md'],
+])('文件名去掉看不见的字符：%s', (_, title, expected) => {
+  expect(generateFilename({ title, arxivId: '1' }, 'md', { filenameTemplate: '{title}' })).toBe(expected);
+});
