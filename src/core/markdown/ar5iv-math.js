@@ -208,6 +208,8 @@ export function cleanLatexFormula(latex) {
   // 6a. 通用性修补：Springer/ar5iv 常见的 bm 宏在 MathJax（Obsidian、GitHub）里默认不存在，
   // 整条公式会因此报错；\boldsymbol 在 TeX、KaTeX、MathJax 里都可用。
   result = result.replace(/\\bm(?![a-zA-Z])/g, '\\boldsymbol');
+  // dsfont / bbm 宏包的双线体（指示函数 \mathds{1}），KaTeX 和 MathJax 都不认
+  result = result.replace(/\\math(?:ds|bbm)(?![a-zA-Z])/g, '\\mathbb');
 
   // 6b. KaTeX 不支持的文本命令 / 交叉引用
   result = result.replace(/\\textsc\b/g, '\\text');
