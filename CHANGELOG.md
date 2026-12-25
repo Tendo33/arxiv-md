@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+- Theorem, lemma, remark and proof titles read `**Theorem 1.**` instead of `**Theorem**: ###### (**Theorem 1**)**.**`, and remarks or definitions are no longer labelled "Theorem".
+- Bold or italic text that ends in punctuation and runs straight into the next word (`**Setup.**We`) no longer shows its asterisks; a space is added so it renders.
+
 ## [1.9.1] - 2026-12-25
 
 ### Fixed
