@@ -5,6 +5,7 @@
 import { createZip } from '@pdf-core/output/zip';
 import { folderStatus, safeSegment, saveToFolder } from '@utils/folder-store';
 import { wantsImages } from '@utils/save-panel';
+import { waitForDownload } from '@utils/blob-download';
 import { downloadBlob } from '@utils/chrome-downloads';
 import { localizeImages, IMAGE_DIR } from '@core/paper-images';
 
@@ -23,11 +24,24 @@ function toBase64(bytes) {
   return btoa(s);
 }
 
+/** 保存窗口一直开着时 downloadBlob 会先报 download_pending；untilSaved 为 true 就接着等到存好或取消 */
+async function save(blob, filename, untilSaved) {
+  let saving = downloadBlob(blob, filename);
+  for (;;) {
+    try {
+      return await saving;
+    } catch (error) {
+      if (!untilSaved || error.code !== 'download_pending') throw error;
+      saving = waitForDownload(error.downloadId);
+    }
+  }
+}
+
 /**
- * @param {{ markdown: string, filename: string, target?: string, onProgress?: Function, fetchImpl?: typeof fetch }} note
+ * @param {{ markdown: string, filename: string, target?: string, untilSaved?: boolean, onProgress?: Function, fetchImpl?: typeof fetch }} note
  * @returns {Promise<{ target: string, path: string, downloadId?: number, images: number, imagesFailed: number }>} path：给用户看的位置
  */
-export async function deliverNote({ markdown, filename, target, onProgress = () => {}, fetchImpl }) {
+export async function deliverNote({ markdown, filename, target, untilSaved = false, onProgress = () => {}, fetchImpl }) {
   const to = target || await defaultTarget();
   if (to === 'folder' && (await folderStatus()).state !== 'ready') await saveToFolder([]); // 先报权限问题，不白下载图片
   const { saveImages } = await chrome.storage.sync.get('saveImages');
@@ -48,7 +62,7 @@ export async function deliverNote({ markdown, filename, target, onProgress = () 
     return { target: to, path: [saved.vaultDirName, saved.relativePath].filter(Boolean).join('/'), ...counts };
   }
   if (!local.images.length) {
-    const downloadId = await downloadBlob(new Blob([local.markdown], { type: 'text/markdown;charset=utf-8' }), filename);
+    const downloadId = await save(new Blob([local.markdown], { type: 'text/markdown;charset=utf-8' }), filename, untilSaved);
     return { target: to, path: filename, downloadId, ...counts };
   }
   const stem = safeSegment(filename.replace(/\.md$/i, ''), 'paper');
@@ -56,6 +70,6 @@ export async function deliverNote({ markdown, filename, target, onProgress = () 
     { name: `${stem}.md`, data: local.markdown },
     ...local.images.map((image) => ({ name: `${IMAGE_DIR}/${image.filename}`, data: image.data })),
   ]);
-  const downloadId = await downloadBlob(new Blob([zip], { type: 'application/zip' }), `${stem}.zip`);
+  const downloadId = await save(new Blob([zip], { type: 'application/zip' }), `${stem}.zip`, untilSaved);
   return { target: to, path: `${stem}.zip`, downloadId, ...counts };
 }

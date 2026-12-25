@@ -90,6 +90,7 @@ export function preprocessTables(doc, mathMap) {
   // 表格单元格里的块级公式：单元格内不可能放 display 公式，降级成行内，
   // 否则整张表被迫回退成 HTML，而 GitHub / Obsidian 不在 HTML 块里解析 $…$。
   if (mathMap) demoteBlockMathInTableCells(doc, mathMap);
+  flattenLineBreakTables(doc);
 
   doc.querySelectorAll('table').forEach((table) => {
     const isEquationTable =
@@ -200,6 +201,27 @@ export function preprocessTables(doc, mathMap) {
         ),
       );
     }
+  });
+}
+
+/**
+ * \makecell、\shortstack 在单元格里只是换行，LaTeXML 却写成一张单列小表。
+ * 留着它，外面整张表只能退回 HTML，里面的公式和引用都不渲染；这里换成 <br>。
+ */
+function flattenLineBreakTables(doc) {
+  Array.from(doc.querySelectorAll('td table, th table')).reverse().forEach((table) => {
+    if (table.closest('.ltx_eqn_table, .ltx_equation, .ltx_equationgroup')) return;
+    const rows = Array.from(table.querySelectorAll('tr'));
+    if (rows.some((row) => row.querySelectorAll('td, th').length > 1)) return;
+    const text = doc.createElement('span');
+    rows.forEach((row) => {
+      // few- / shot 换行前的连字符后面不加空格
+      if (text.childNodes.length && !/[a-z]-\s*$/i.test(text.textContent)) text.appendChild(doc.createElement('br'));
+      row.querySelectorAll('td, th').forEach((cell) => {
+        while (cell.firstChild) text.appendChild(cell.firstChild);
+      });
+    });
+    table.replaceWith(text);
   });
 }
 

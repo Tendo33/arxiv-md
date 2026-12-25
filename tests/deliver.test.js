@@ -39,6 +39,28 @@ test('没选文件夹、没开图片：由后台下载原文，不碰图片；�
   await expect(deliverNote({ markdown, filename: 'T.md', fetchImpl })).rejects.toMatchObject({ code: 'download_canceled' });
 });
 
+test('批量导出时保存窗口一直开着：接着等，存好才算完；单篇仍先报还没存完', async () => {
+  const pending = () => Object.assign(new Error('still running'), { code: 'download_pending', downloadId: 7 });
+  mockDownload.mockRejectedValueOnce(pending());
+  await expect(deliverNote({ markdown, filename: 'T.md' })).rejects.toMatchObject({ code: 'download_pending' });
+
+  let state = 'in_progress';
+  const listeners = new Set();
+  chrome.downloads = {
+    search: async () => [{ id: 7, state }],
+    onChanged: { addListener: (f) => listeners.add(f), removeListener: (f) => listeners.delete(f) },
+  };
+  mockDownload.mockRejectedValueOnce(pending());
+  let saved = null;
+  const done = deliverNote({ markdown, filename: 'T.md', untilSaved: true }).then((x) => { saved = x; });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(saved).toBeNull();
+  state = 'complete';
+  listeners.forEach((f) => f({ id: 7, state: { current: 'complete' } }));
+  await done;
+  expect(saved).toMatchObject({ path: 'T.md', downloadId: 7 });
+});
+
 test('开了图片：ZIP 里正文用论文标题命名，失败的图保留在线链接', async () => {
   saveImages = true;
   const saved = await deliverNote({ markdown, filename: 'What... Now (2024).md', fetchImpl });
