@@ -15,15 +15,6 @@ export function postProcessMarkdown(markdown) {
   // 恢复被转义的引用方括号
   result = result.replace(/\\\[(\d+(?:\s*,\s*\d+)*)\\\]/g, '[$1]');
 
-  // 修复章节标题格式
-  result = result.replace(
-    /^\s*\((\d+(?:\.\d+)*)\)\s+(.+)$/gm,
-    (match, num, title) => {
-      const level = num.split('.').length + 1;
-      return `${'#'.repeat(Math.min(level, 6))} ${num} ${title}`;
-    },
-  );
-
   // 修复列表项格式
   result = result.replace(/-\s+\(•\)\s*\n\n\s+/g, '- ');
   result = result.replace(/-\s+\(•\)\s*/g, '- ');
@@ -40,10 +31,7 @@ export function postProcessMarkdown(markdown) {
   // 移除孤立的 Unicode 数学符号
   result = result.replace(/([a-zA-Z])([\u{1D400}-\u{1D7FF}]+)(\d)/gu, '$1$3');
 
-  // 清理脚标文本和脚注标记
-  result = result
-    .replace(/\bsubscript\b/gi, '')
-    .replace(/\bsuperscript\b/gi, '');
+  // 清理脚注标记
   result = result
     .replace(/\d+footnotemark:\s*\d+/g, '')
     .replace(/footnotemark:\s*/g, '');

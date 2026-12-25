@@ -21,6 +21,7 @@ test.each([
   ['结尾的控制空格（1909.03550）', '\\|x\\|^{2}\\ ', '\\|x\\|^{2}'],
   ['结尾连着两个控制空格（1909.03550）', '\\min_{X}\\ \\ ', '\\min_{X}'],
   ['矩阵行尾的 \\hfill（gr-qc/9712019）', '\\matrix{a\\hfill\\cr b\\hfill\\cr}', '\\begin{matrix}a\\\\ b\\end{matrix}'],
+  ['双线体的指示函数（1606.08415）', 'x\\mathds{1}_{x>0}+\\mathbbm{1}', 'x\\mathbb{1}_{x>0}+\\mathbb{1}'],
   ['结尾的换行保留', 'a\\\\', 'a\\\\'],
   ['plain TeX 矩阵（gr-qc/9712019）', '\\left(\\matrix{1&0\\cr 0&\\matrix{a\\cr b}\\cr}\\right)', '\\left(\\begin{matrix}1&0\\\\ 0&\\begin{matrix}a\\\\ b\\end{matrix}\\end{matrix}\\right)'],
   ['plain TeX 分段（gr-qc/9712019）', 'u=\\cases{0\\ ,&{\\rm(in)}\\cr 2\\ .&{\\rm(out)}\\cr}', 'u=\\begin{cases}0\\ ,&{\\rm(in)}\\\\ 2\\ .&{\\rm(out)}\\end{cases}'],
@@ -43,4 +44,16 @@ test('公式变多时，扫描次数按比例增加，不按平方增加', () =>
     return calls;
   };
   expect(scans(80)).toBeLessThan(scans(20) * 6);
+});
+
+test('正文里的 subscript / superscript 不能删，(1) 开头的段落不是标题（2006.11239、1909.03550、2107.03374）', () => {
+  const { document } = parseHTML(`<!doctype html><html><body><article class="ltx_document">
+    <p>and the <math alttext="i"></math> superscript indicates extraction of one coordinate. We drop the subscript.</p>
+    <p>Two facts:</p><p>(1) is unbiased, because it estimates the probability.</p><p>(2.1) follows from it.</p>
+  </article></body></html>`);
+  const md = convertAr5ivDocument(document);
+  expect(md).toContain('and the $i$ superscript indicates extraction of one coordinate. We drop the subscript.');
+  expect(md).toContain('\n(1) is unbiased, because it estimates the probability.\n');
+  expect(md).toContain('(2.1) follows from it.');
+  expect(md).not.toMatch(/^#/m);
 });
