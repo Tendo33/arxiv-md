@@ -19,8 +19,11 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
         el.removeAttribute('id');
         el.removeAttribute('style');
       });
+      // 后面会清掉表格以外的标签，<br> 直接消失会让两行的词粘在一起
+      clone.querySelectorAll('br').forEach((br) => br.replaceWith(' '));
       const cleanHtml = clone.outerHTML
-        .replace(/>\s+</g, '><')
+        // 只去掉表格标签两边的空白；<b>A</b> <b>B</b> 之间的空格是正文
+        .replace(/\s*(<\/?(?:table|thead|tbody|tfoot|tr|td|th)(?=[\s>])[^>]*>)\s*/g, '$1')
         .replace(/\n\s*/g, ' ');
       return '\n\n' + cleanHtml + '\n\n';
     },

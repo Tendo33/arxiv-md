@@ -27,6 +27,28 @@ describe('R1-03 表格', () => {
     expect(md).toContain('| x |   |');
     expect(md).toContain('| a | b |');
   });
+  // 结构取自 2401.04088 表 2：\\makecell 里的换行是一张嵌套的单列小表
+  const cell = (...lines) => `<table class="ltx_tabular ltx_align_middle">${lines.map((x) => `<tr class="ltx_tr"><td class="ltx_td"><span class="ltx_text">${x}</span></td></tr>`).join('\n')}</table>`;
+  test('单元格里用来换行的小表不影响整张表转成 GFM', () => {
+    const md = conv(`<table class="ltx_tabular"><tr><td>Model</td><td>${cell('Active', 'Params')}</td></tr>
+      <tr><td>Mixtral 8x7B</td><td>${cell('<math alttext="\\pm 13"><mi>x</mi></math>', 'B')}</td></tr></table>`);
+    expect(md).not.toContain('<table');
+    expect(md).toContain('| Model | Active Params |');
+    expect(md).toContain('| Mixtral 8x7B | $\\pm 13$ B |');
+  });
+  test('只能用 HTML 表示的表格里，换行和单词间的空格都还在', () => {
+    const md = conv(`<table class="ltx_tabular"><tr><td rowspan="2">${cell('Active', 'Params')}</td><td><b>Top</b> <b>one</b></td></tr><tr><td>b</td></tr></table>`);
+    expect(md).toContain('>Active Params<');
+    expect(md).toContain('>Top one<');
+    expect(md.match(/<table/g)).toHaveLength(1);
+  });
+  test('行尾的连字符后面不加空格', () => {
+    expect(conv(`<table class="ltx_tabular"><tr><td>x</td><td>${cell('Few-', 'shot')}</td></tr></table>`)).toContain('| x | Few-shot |');
+  });
+  test('嵌套的多列表格不摊开', () => {
+    const md = conv(`<table class="ltx_tabular"><tr><td>x</td><td><table><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table></td></tr></table>`);
+    expect(md.match(/<table/g)).toHaveLength(2);
+  });
 });
 
 describe('R1-03 代码块语言', () => {

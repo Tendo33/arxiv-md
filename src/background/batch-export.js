@@ -28,7 +28,8 @@ export async function exportBatchPaper(arxivId, target) {
     if (isEmptyResultError(error)) throw Object.assign(error, { code: 'EMPTY_HTML' });
     throw error;
   }
-  const saved = await deliverNote({ markdown: paper.content, filename: paper.filename, target }).catch(stop(target));
+  // 保存窗口开多久都等：当成没存成的话，用户存好再点继续，同一篇会存两份
+  const saved = await deliverNote({ markdown: paper.content, filename: paper.filename, target, untilSaved: true }).catch(stop(target));
   await storage.incrementConversion(CONVERSION_TIER.AR5IV_LOCAL);
   return { title: paper.title, path: saved.path, downloadId: saved.downloadId, imagesFailed: saved.imagesFailed, incomplete: paper.incomplete };
 }
