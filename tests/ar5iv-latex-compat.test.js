@@ -209,3 +209,21 @@ describe('正文残留清理', () => {
     expect(tableLine).toContain('| z |');
   });
 });
+
+describe('\\mbox 里装公式', () => {
+  test.each([
+    ['\\mbox{\\boldsymbol{\\theta}}', '{\\boldsymbol{\\theta}}'],
+    ['x_{\\mbox{\\cal A}}', 'x_{{\\cal A}}'],
+    ['\\mbox{\\bf{E}}', '{\\bf{E}}'],
+    ['\\mbox{\\rm I\\hspace{-.17em}R}', '{\\rm I\\hspace{-.17em}R}'],
+    ['\\mbox{\\em foo bar}', '\\textit{foo bar}'],
+    ['\\mbox{\\sc Sat}', '\\text{Sat}'],
+    ['\\mbox{\\quad if \\quad}x', '\\text{\\quad if \\quad }x'],
+    ['\\mbox{ if }x', '\\text{ if }x'],
+    ['\\mbox{\\rm 5\\% of data}', '\\textrm{5\\% of data}'],
+    ['\\mbox{\\rm for all\\ }x', '\\textrm{for all\\ }x'],
+  ])('%s', (tex, expected) => {
+    expect(cleanLatexFormula(tex)).toBe(expected);
+    renders(expected);
+  });
+});

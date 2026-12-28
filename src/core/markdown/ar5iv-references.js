@@ -20,6 +20,11 @@ function collapse(text) {
 export function preprocessReferences(doc) {
   const items = Array.from(doc.querySelectorAll('.ltx_biblist .ltx_bibitem'));
   const numbers = new Map(items.map((item, i) => [item.getAttribute('id'), i + 1]).filter(([id]) => id));
+  // 参考文献列表里显示的编号：「[66]」→ 66；作者年份式没有
+  const labels = new Map(items.map((item) => [
+    item.getAttribute('id'),
+    /^[[(]?(\d+)[\])]?$/.exec(collapse(item.querySelector('.ltx_tag_bibitem, .ltx_tag')?.textContent))?.[1],
+  ]));
   let cited = false;
 
   const cite = (a) => {
@@ -34,7 +39,7 @@ export function preprocessReferences(doc) {
     if (!links.length) return;
     const numeric = links.every((a) => /^\W*\d+\W*$/.test(a.textContent));
     const rest = links.reduce((text, a) => text.replace(a.textContent, ''), el.textContent);
-    if (!numeric || /[^\s[\](),;–-]/.test(rest)) return;
+    if (!numeric || /[^\s[\](),;]/.test(rest)) return; // 「[1–5]」的横线要留着，否则像只引了两篇
     const refs = links.map(cite);
     if (refs.every(Boolean)) el.replaceWith(doc.createTextNode(refs.join('')));
   });
@@ -44,7 +49,14 @@ export function preprocessReferences(doc) {
     const text = a.textContent;
     const ref = href.startsWith('#bib.') ? cite(a) : '';
     // 「[35, Section 2]」这类带说明的数字引用：编号本身就是脚注号
-    a.replaceWith(doc.createTextNode(ref && /^\d+$/.test(text.trim()) ? ref : `${text}${ref}`));
+    if (ref && /^\d+$/.test(text.trim())) {
+      a.replaceWith(doc.createTextNode(ref));
+      return;
+    }
+    // 「Rabe and Staats [66]」整段都是链接：末尾的编号由脚注代替；「[2021]」这种年份和编号对不上，保留
+    const tail = ref ? /\s*(?:\[(\d+)\]|\((\d+)\))\s*$/.exec(text) : null;
+    const repeated = tail && (tail[1] || tail[2]) === labels.get(href.slice(1));
+    a.replaceWith(doc.createTextNode(`${repeated ? text.slice(0, tail.index) : text}${ref}`));
   });
 
   doc.querySelectorAll('.ltx_biblist').forEach((list) => {
@@ -197,6 +209,8 @@ export function appendFootnotes(markdown, definitions = []) {
 /** 还原引用脚注；参考文献条目之间不留空行（在 postProcessMarkdown 之后调用） */
 export function finalizeReferences(markdown) {
   return markdown
+    // ar5iv 的「Tay et al. [80]」只有编号是链接，外面的方括号不再需要；「[35, Section 2]」里还有文字，保留
+    .replace(/\\\[((?:ARXIVMDCITE\d+END[\s,;]*)+)\\\]/g, (_, refs) => refs.replace(/[\s,;]+/g, ''))
     .replace(/[ \t]*((?:ARXIVMDCITE\d+END)+)/g, (_, refs) => refs.replace(/ARXIVMDCITE(\d+)END/g, '[^$1]'))
     .replace(/\n{2,}(?=ARXIVMDBIBDEF(?!1END))/g, '\n')
     .replace(/ARXIVMDBIBDEF(\d+)END/g, '[^$1]:')

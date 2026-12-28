@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Fixed
+- Algorithm boxes keep every line when they mix steps with code, or hold more than one code listing.
+- Formulas that put math inside `\mbox{…}` (`\mbox{\boldsymbol{\theta}}`, `\mbox{\cal A}`) keep their symbols instead of showing command names as words.
+- An export whose save dialog is still open is no longer listed as failed when it was started from the preview page or with the shortcut.
+- Citations written as author plus number no longer show the number twice: `Rabe and Staats [66][^66]` is now `Rabe and Staats[^66]`. On ar5iv pages the leftover brackets in `Rabe and Staats [[^66]]` are gone too.
 - While the browser’s save dialog is open, the page and the popup say so; they used to stay on “Looking for the HTML version…”. If the dialog is left open for four minutes, the message is no longer titled “Failed” and offers no Retry, which would have saved a second copy.
 - “Saved” appears only once the file is really on disk. With “Ask where to save each file” on, it used to appear while the save dialog was still open, and also when you canceled or the disk was full. Each of these now has its own message.
 - Theorem, lemma, remark and proof titles read `**Theorem 1.**` instead of `**Theorem**: ###### (**Theorem 1**)**.**`, and remarks or definitions are no longer labelled "Theorem".

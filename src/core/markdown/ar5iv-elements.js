@@ -202,14 +202,18 @@ export function preprocessAr5ivElements(doc, options = {}) {
         }
       });
 
-      // 2. 提取算法步骤（直接查找所有 ltx_listingline）
-      // 用 lstlisting 排的是真代码，缩进有意义，整段原样取
-      const codeListing = alg.querySelector('.ltx_lstlisting');
-      if (codeListing) steps.push(listingText(codeListing));
-      const listingLines = codeListing ? [] : alg.querySelectorAll('.ltx_listingline');
-      logger.debug(`找到 ${listingLines.length} 个 ltx_listingline`);
+      // 2. 提取算法步骤：按出现顺序取每一行和每一段代码，两者可以混排，代码也可以有几段
+      const isCode = (el) => el.classList.contains('ltx_lstlisting') && el.querySelector('.ltx_listingline');
+      const blocks = Array.from(alg.querySelectorAll('.ltx_lstlisting, .ltx_listingline'))
+        .filter((el) => isCode(el) || el.classList.contains('ltx_listingline'));
+      const inner = new Set(blocks.flatMap((el) => Array.from(el.querySelectorAll('.ltx_lstlisting, .ltx_listingline'))));
 
-      listingLines.forEach((line) => {
+      blocks.filter((el) => !inner.has(el)).forEach((line) => {
+        // 用 lstlisting 排的是真代码，缩进有意义，整段原样取
+        if (isCode(line)) {
+          steps.push(listingText(line));
+          return;
+        }
         // 提取行号（在 .ltx_tag 或 .ltx_tag_listingline 中）
         const tagEl = line.querySelector('.ltx_tag_listingline, .ltx_tag');
         const lineNum = tagEl ? tagEl.textContent.trim() : '';

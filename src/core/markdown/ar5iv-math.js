@@ -201,7 +201,8 @@ export function cleanLatexFormula(latex) {
 
   // 6. 移除其他不常见的格式命令
   // \mbox 是文字：换成 \text，词间空格和正体才留得住。\mbox{\bf E} → \textbf{E}
-  result = result.replace(/\\mbox\s*\{\s*\\(rm|bf|it|sf|tt)(?![a-zA-Z])\s*([^{}]*)\}/g, '\\text$1{$2}');
+  result = result.replace(/\\mbox\s*\{\s*\\(rm|bf|it|sf|tt|em|sl|sc)(?![a-zA-Z])\s*((?:[^{}\\]|\\[^a-zA-Z])*)\}/g, (_, font, text) => `\\text${{ em: 'it', sl: 'it', sc: '' }[font] ?? font}{${text}}`);
+  result = unwrapMathBoxes(result);
   result = result.replace(/\\mbox(?![a-zA-Z])/g, '\\text');
   result = result.replace(/\\text\s*\{([^}]*)\}/g, '\\text{$1}'); // 保留 \text
 
@@ -293,6 +294,18 @@ const TEXT_SYMBOLS = {
   infty: '∞',
 };
 
+/** \mbox 里装的是公式（\mbox{\mathbf{x}}、\mbox{\cal A}）时只留大括号，当文字处理会把命令名排成字；含 $…$ 的由 splitDollarsInTextGroups 拆 */
+function unwrapMathBoxes(latex) {
+  return latex.replace(/\\mbox\s*(?=\{)/g, (match, offset) => {
+    const from = offset + match.length + 1;
+    const end = groupEnd(latex, from);
+    const body = end < 0 ? '' : latex.slice(from, end);
+    const isMath = Array.from(body.matchAll(/\\([a-zA-Z]+)/g)).some(([, name]) => !TEXT_FONT_CMDS.has(name) && !TEXT_SPACES.has(name) && !TEXT_SYMBOLS[name]);
+    if (!isMath || body.includes('$')) return match;
+    return /[a-zA-Z]/.test(latex[offset - 1] || '') ? ' ' : '';
+  });
+}
+
 /**
  * 用平衡大括号扫描遍历 \text{…} / \mbox{…} 组，对组内容调用 fn。
  * 正则处理不了嵌套的 {}（\text{\bm{x}}），这里按深度配对。
@@ -337,10 +350,13 @@ function cleanTextGroupContent(inner) {
     if (TEXT_SYMBOLS[name]) return TEXT_SYMBOLS[name];
     // \textbf{…} / \mbox{…} 这类文本命令在 text 模式下合法，保留命令本身
     if (TEXT_FONT_CMDS.has(name)) return `\\${name}`;
+    if (TEXT_SPACES.has(name)) return `\\${name} `;
     // 其余数学命令（\diag、\argmax…）在 text 模式下非法，只留名字
     return name;
   });
 }
+
+const TEXT_SPACES = new Set(['quad', 'qquad', 'enspace', 'thinspace']);
 
 const TEXT_FONT_CMDS = new Set([
   'text', 'textrm', 'textbf', 'textit', 'texttt', 'textsf', 'textsc', 'textnormal', 'mbox',

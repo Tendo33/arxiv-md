@@ -317,7 +317,7 @@ async function handleSaveNote({ markdown, filename, title, target }, sendRespons
     sendResponse({ success: true, ...saved });
   } catch (error) {
     logger.error('Saving the picked note failed:', error);
-    remember({ ok: false, title, filename });
+    if (!NOT_A_FAILURE.has(error.code)) remember({ ok: false, title, filename });
     sendResponse({ success: false, error: error.message, errorCode: error.code || (target === 'mcp' ? 'mcp_failed' : 'save_failed'), folder: error.details?.folder });
   }
 }
