@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Fixed
+- While the browser’s save dialog is open, the page and the popup say so; they used to stay on “Looking for the HTML version…”. If the dialog is left open for four minutes, the message is no longer titled “Failed” and offers no Retry, which would have saved a second copy.
 - “Saved” appears only once the file is really on disk. With “Ask where to save each file” on, it used to appear while the save dialog was still open, and also when you canceled or the disk was full. Each of these now has its own message.
 - Theorem, lemma, remark and proof titles read `**Theorem 1.**` instead of `**Theorem**: ###### (**Theorem 1**)**.**`, and remarks or definitions are no longer labelled "Theorem".
 - Bold or italic text that ends in punctuation and runs straight into the next word (`**Setup.**We`) no longer shows its asterisks; a space is added so it renders.

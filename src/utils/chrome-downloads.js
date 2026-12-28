@@ -155,7 +155,7 @@ export function downloadFailureKind(error) {
   return 'other';
 }
 
-export function downloadBlob(blob, filename) {
+export function downloadBlob(blob, filename, opts) {
   if (!filename || typeof filename !== 'string' || filename.trim() === '') {
     filename = `arxiv_document_${Date.now()}.md`;
   }
@@ -220,7 +220,7 @@ export function downloadBlob(blob, filename) {
     );
   }));
 
-  return getSharedBlobDownloader(logger).downloadBlob(blob, cleanFilename, viaApi);
+  return getSharedBlobDownloader(logger).downloadBlob(blob, cleanFilename, viaApi, opts);
 }
 
 export async function showNotification(title, message, type = 'basic') {
