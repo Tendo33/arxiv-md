@@ -2,6 +2,8 @@
  * Round 2 审查：/html/ 和 /pdf/ 页没有页内进度 UI，快捷键转换的进度/结果用工具栏徽标反馈。
  * chrome.action.setBadgeText / setBadgeBackgroundColor 不需要额外权限。
  */
+import { isSavePending } from '@utils/save-panel';
+
 export const BADGE = {
   running: { text: '…', color: '#1d4ed8', textColor: '#ffffff' },
   success: { text: '✓', color: '#15803d', textColor: '#ffffff' },
@@ -80,6 +82,10 @@ export function createActionBadge(actionApi, timers = defaultTimers, { onError =
     finish(tabId, ok) {
       if (!shortcutTabs.has(tabId)) return false;
       shortcutTabs.delete(tabId);
+      if (ok === 'waiting') {
+        clear(tabId);
+        return true;
+      }
       // ok 也可以直接传状态名（AF3-01：'warning'）
       show(tabId, typeof ok === 'string' && BADGE[ok] ? ok : (ok ? 'success' : 'error'));
       return true;
@@ -144,8 +150,9 @@ export function conversionSucceeded(result) {
   return result.success !== false;
 }
 
-/** AF3-01：转换结果对应的徽标状态；成功但可能不完整时是 'warning'，不显示 ✓ */
+/** AF3-01：转换结果对应的徽标状态；成功但可能不完整时是 'warning'，不显示 ✓；保存窗口还开着时是 'waiting'，只清掉「…」 */
 export function conversionBadgeState(result) {
+  if (isSavePending(result?.errorCode)) return 'waiting';
   if (!conversionSucceeded(result)) return 'error';
   return result.incomplete ? 'warning' : 'success';
 }

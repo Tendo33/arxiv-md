@@ -1,4 +1,4 @@
-import { createActionBadge, BADGE, BADGE_CLEAR_MS } from '../src/background/action-badge';
+import { createActionBadge, conversionBadgeState, BADGE, BADGE_CLEAR_MS } from '../src/background/action-badge';
 import { triggerConversionInActiveTab } from '../src/background/message-guards';
 
 function stub() {
@@ -40,6 +40,15 @@ describe('Round 2 审查：快捷键转换的工具栏徽标反馈', () => {
     expect(state[9].text).toBe('!');
     timers[1].fn();
     expect(state[9].text).toBe('');
+  });
+
+  test('保存窗口还开着：只清掉「…」，不显示「!」', () => {
+    const { state, action, t } = stub();
+    const badge = createActionBadge(action, t);
+    badge.shortcutStarted(5);
+    badge.finish(5, conversionBadgeState({ success: false, errorCode: 'download_pending' }));
+    expect(state[5].text).toBe('');
+    expect(badge.isTracking(5)).toBe(false);
   });
 
   test('不是快捷键发起的转换（页内按钮）不动徽标', () => {
