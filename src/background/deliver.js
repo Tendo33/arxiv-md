@@ -25,8 +25,8 @@ function toBase64(bytes) {
 }
 
 /** 保存窗口一直开着时 downloadBlob 会先报 download_pending；untilSaved 为 true 就接着等到存好或取消 */
-async function save(blob, filename, untilSaved) {
-  let saving = downloadBlob(blob, filename);
+async function save(blob, filename, { untilSaved, onProgress }) {
+  let saving = downloadBlob(blob, filename, { onWaiting: () => onProgress({ stage: 'saving' }) });
   for (;;) {
     try {
       return await saving;
@@ -62,7 +62,7 @@ export async function deliverNote({ markdown, filename, target, untilSaved = fal
     return { target: to, path: [saved.vaultDirName, saved.relativePath].filter(Boolean).join('/'), ...counts };
   }
   if (!local.images.length) {
-    const downloadId = await save(new Blob([local.markdown], { type: 'text/markdown;charset=utf-8' }), filename, untilSaved);
+    const downloadId = await save(new Blob([local.markdown], { type: 'text/markdown;charset=utf-8' }), filename, { untilSaved, onProgress });
     return { target: to, path: filename, downloadId, ...counts };
   }
   const stem = safeSegment(filename.replace(/\.md$/i, ''), 'paper');
@@ -70,6 +70,6 @@ export async function deliverNote({ markdown, filename, target, untilSaved = fal
     { name: `${stem}.md`, data: local.markdown },
     ...local.images.map((image) => ({ name: `${IMAGE_DIR}/${image.filename}`, data: image.data })),
   ]);
-  const downloadId = await save(new Blob([zip], { type: 'application/zip' }), `${stem}.zip`, untilSaved);
+  const downloadId = await save(new Blob([zip], { type: 'application/zip' }), `${stem}.zip`, { untilSaved, onProgress });
   return { target: to, path: `${stem}.zip`, downloadId, ...counts };
 }

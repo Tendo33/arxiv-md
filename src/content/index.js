@@ -11,6 +11,7 @@ import { mountPdfFab } from './pdf-fab';
 import { clearHint, injectConvertButton, pdfButtonContent, setConversionHandler, setPageButtonText } from './page-buttons';
 import { svg, setChildren } from '@utils/dom';
 import { writeClipboard } from '@utils/clipboard';
+import { isSavePending } from '@utils/save-panel';
 import { ICON_SPINNER } from './page-icons';
 import {
   clearProgressState,
@@ -23,6 +24,7 @@ import {
   showCanceled,
   showError,
   showNoMarkdown,
+  showNotSavedYet,
   showResult,
   isPendingShown,
   settlePending,
@@ -261,6 +263,10 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null, 
             });
             return;
           }
+          if (isSavePending(failure.errorCode)) {
+            showNotSavedYet();
+            return;
+          }
           const text = statusCardErrorText(failure, t, 'Conversion failed');
           if (isNoMarkdown(failure)) {
             showNoMarkdown(text, {
@@ -434,7 +440,8 @@ function trackOnFab() {
   fab.setState('run');
   fab.showTip('');
   onNextOutcome((res) => {
-    fab.setState(res && res.ok ? 'ok' : 'err');
+    const waiting = isSavePending(res?.errorCode);
+    fab.setState(res?.ok ? 'ok' : waiting ? 'idle' : 'err');
     if (fab.button.hidden) return; // 结果卡片就在眼前
     const card = document.querySelector('.arxiv-md-btn-container');
     if (res?.ok) {
@@ -444,7 +451,7 @@ function trackOnFab() {
         onClick: async () => (await writeClipboard(markdown) ? t.content_copy_done : t.content_copy_failed),
       } : null);
     } else {
-      fab.showTip(res?.error, card ? { label: t.content_fab_options, onClick: () => card.scrollIntoView({ block: 'center' }) } : null);
+      fab.showTip(res?.error, card && !waiting ? { label: t.content_fab_options, onClick: () => card.scrollIntoView({ block: 'center' }) } : null);
     }
   });
 }

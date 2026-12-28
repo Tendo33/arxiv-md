@@ -8,6 +8,7 @@ export function ctxBadgeState({ busy, loading, state, kind }, tr) {
   if (state === 'ok') return ['ok', tr.popup_badge_ok];
   // 设计验收 B1：PDF 解析任务已提交但还没完成，用等待样式
   if (state === 'submitted') return ['wait', tr.content_progress_submitted];
+  if (state === 'waiting') return ['wait', tr.popup_badge_waiting];
   if (state === 'err') return ['err', tr.popup_badge_err];
   if (state === 'nohtml') return ['warn', tr.popup_badge_nohtml];
   if (state === 'needkey') return ['idle', tr.popup_badge_needkey];

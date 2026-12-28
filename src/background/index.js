@@ -242,8 +242,8 @@ async function handleFetchArxivApi(arxivId, sendResponse) {
  * 复制只回给弹窗，不登记。
  */
 const jobs = createJobRunner();
-// 没有 HTML 版是论文本身的情况，不算导出失败
-const NOT_A_FAILURE = new Set(['NO_HTML', 'EMPTY_HTML']);
+// 没有 HTML 版是论文本身的情况，保存窗口还开着是没存完，都不算导出失败
+const NOT_A_FAILURE = new Set(['NO_HTML', 'EMPTY_HTML', 'download_pending']);
 /** 弹窗里的「最近导出」：PDF 解析有自己的任务列表，不记在这里 */
 const remember = ({ title, filename, ...entry }) => recordRecent(chrome.storage, { title: title || titleFromFilename(filename), ...entry }).catch((error) => logger.warn('Failed to record the export:', error));
 async function runForPage(url, info, work) {

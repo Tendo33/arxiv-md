@@ -22,7 +22,7 @@ import { unlockFolder } from '@utils/folder-store';
 import { watchJob } from '@utils/export-jobs';
 import { bindDiagnostics } from '@utils/diagnostics';
 import { createRecentList } from '@utils/recent-exports';
-import { needsSettings, saveButtonText, saveErrorText, saveTarget, saveText, wantsImages } from '@utils/save-panel';
+import { isSavePending, needsSettings, saveButtonText, saveErrorText, saveTarget, saveText, wantsImages } from '@utils/save-panel';
 import { openPreview, previewText } from '@utils/preview-page';
 import { createPopupCopyActions } from './copy-actions';
 
@@ -277,7 +277,7 @@ function setBusy(on) {
 /** 图片有总数，徽标里写「正在下载图片 3/9」；其余阶段没有真实进度，只走不确定动画 */
 function showProgress(progress) {
   const counted = progress?.stage === 'images' && progress.total;
-  if (counted) setBadge('run', saveText(currentLang)('images_progress', progress));
+  if (counted || progress?.stage === 'saving') setBadge('run', saveText(currentLang)(`${progress.stage}_progress`, progress));
   $('ctxProgText').textContent = t().popup_converting;
   $('ctxProgBar').style.width = counted ? `${Math.round((progress.done / progress.total) * 100)}%` : '';
   $('ctxProgBar').parentElement.classList.toggle('indeterminate', !counted);
@@ -343,6 +343,10 @@ function showFailure(res, retry, fallbackTitle, { route = lastMode, ms = Date.no
   const tr = t();
   failure = { code: res?.errorCode || (res?.unreachable ? 'unreachable' : 'failed'), route, ms };
   const saving = saveErrorText(currentLang, res?.errorCode, res?.folder);
+  if (isSavePending(res?.errorCode)) {
+    showOk(saving[1], saving[0], 'waiting');
+    return;
+  }
   if (saving) {
     showErr(saving[0], saving[1], needsSettings(res.errorCode) ? null : retry);
     // 权限要在能弹询问框的页面里恢复；弹窗弹不出来时，设置页是退路
@@ -366,7 +370,7 @@ function showOk(text, title = null, state = 'ok') {
   $('okTitle').textContent = title || t().popup_saved;
   $('okFile').textContent = text || '';
   // 设计建议 S-2：已提交≠已完成，用时钟图标和蓝色信息色，不用绿色 ✓
-  const pending = state === 'submitted';
+  const pending = state === 'submitted' || state === 'waiting';
   $('alertOk').classList.toggle('pending', pending);
   $('okIconDone').classList.toggle('hidden', pending);
   $('okIconPending').classList.toggle('hidden', !pending);

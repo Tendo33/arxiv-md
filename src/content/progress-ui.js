@@ -1,6 +1,6 @@
 import { translations } from '@config/locales';
 import { providerLabel } from '@config/pdf-providers';
-import { saveText } from '@utils/save-panel';
+import { saveErrorText, saveText } from '@utils/save-panel';
 import { writeClipboard } from '@utils/clipboard';
 
 let t = translations.en;
@@ -34,7 +34,7 @@ export function updateProgressUI(progress) {
   };
 
   setProgressState({
-    text: progress.stage === 'images' ? imagesProgressText(progress) : withProvider(stageText[progress.stage] || t.content_progress_processing),
+    text: savingStageText(progress) || withProvider(stageText[progress.stage] || t.content_progress_processing),
     // M-1（rp2）：只有下载阶段且已知总大小（bytesKnown，来自 bytesReceived/totalBytes）才算确定进度；
     // 检查/提交/解析/提取等阶段的百分比只是估算，一律走不确定态：不写 aria-valuenow、不显示百分比
     percent: isDeterminate(progress) ? Math.round(progress.progress) : null,
@@ -43,7 +43,7 @@ export function updateProgressUI(progress) {
 }
 
 const lang = () => (t === translations.zh ? 'zh' : 'en');
-const imagesProgressText = (progress) => saveText(lang())('images_progress', progress);
+const savingStageText = (progress) => (progress.stage === 'images' || progress.stage === 'saving' ? saveText(lang())(`${progress.stage}_progress`, progress) : '');
 
 export function isDeterminate(progress) {
   return !!progress && progress.stage === 'downloading' && progress.bytesKnown === true
@@ -425,6 +425,16 @@ export function showPending(message, downloadId = null) {
     progressIndicator.appendChild(actions);
   }
   // batch9 M2（Simon 决定）：pending 不自动收起，留到用户点「关闭」、新的转换替换它，或下载补完成（settlePending）
+  cancelAutoHide();
+}
+
+/** 保存窗口开了很久还没选位置：不是失败，也不给「重试」，否则会多导一份 */
+export function showNotSavedYet() {
+  const [title, hint] = saveErrorText(lang(), 'download_pending');
+  notifyOutcome({ ok: false, error: `${title}${lang() === 'zh' ? '。' : '. '}${hint}`, errorCode: 'download_pending' });
+  setProgressState({ text: title, detail: hint, percent: null, state: 'submitted' });
+  appendActions([]);
+  reportShortcutClear();
   cancelAutoHide();
 }
 
