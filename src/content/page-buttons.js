@@ -1,157 +1,81 @@
-import { h, svg, setChildren } from '@utils/dom';
+// 摘要页投稿记录下面的一排按钮：保存 Markdown、下载 PDF、复制 BibTeX，进度和结果就写在它们下面。
+// 放在 Shadow DOM 里；按钮和卡片的样子来自共用的 utils/page-ui.js。
 import { copyText } from '@utils/clipboard';
-import { ICON_MARKDOWN, ICON_PDF } from './page-icons';
 import metadataExtractor from '@core/metadata-extractor';
 import logger from '@utils/logger';
 import { fetchWithTimeout } from '@utils/fetch-timeout';
 import { buildArxivBibtex, chooseBibtex } from '@core/bibtex';
-import { PAGE_BUTTON_STYLES } from './page-button-styles';
-import { detectPageTheme } from './page-theme';
 import storage from '@utils/storage';
-import { REGEX } from '@config/constants';
 import { translations } from '@config/locales';
 import { providerLabel, PDF_PROVIDER_LABELS } from '@config/pdf-providers';
-import { setProgressProvider } from './progress-ui';
+import { createCard, followTheme, pageStyles } from '@utils/page-ui';
+import { h, icon, setText } from '@utils/ui-dom';
 
-let t = translations.en;
-let startConversion = () => {};
-let hintEpoch = 0;
-const isArxivAbsPage = REGEX.ARXIV_ABS_PAGE.test(window.location.href);
+const STYLE = `
+:host { display: block; margin: 14px 20px 18px; }
+.strip { max-width: 560px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.act { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 6px 15px; border: 1px solid transparent; border-radius: 10px; background: var(--fill); color: var(--ink); font-weight: 500; text-align: start; }
+.act:hover { background: var(--fill-hover); }
+.act.main { background: var(--brand); color: #fff; }
+.act.main:hover { background: var(--brand-hover); }
+.act:disabled, .act:disabled:is(:hover, .main) { background: var(--fill); color: var(--ink-2); cursor: default; }
+.about { margin: 8px 0 0; color: var(--ink-2); font-size: 13px; line-height: 1.55; }
+.about:empty { display: none; }
+.card { width: auto; margin-top: 12px; background: var(--fill); border-color: transparent; }
+@media (prefers-reduced-motion: no-preference) { .act { transition: background-color 120ms, color 120ms; } }
+@media (forced-colors: active) { .act { border-color: ButtonText; } }
+@media (max-width: 600px) { :host { margin-inline: 12px; } .act { flex: 1 1 auto; min-height: 44px; } }
+@media print { :host { display: none; } }
+`;
 
-/** PDF 按钮内容：图标 +「PDF」+ 副标题「标题」（abs-buttons v2：不加括号，分隔点由 CSS 生成）；恢复按钮时 content/index.js 也用它 */
-export function pdfButtonContent(tr) {
-  return [svg(document, ICON_PDF), `${tr.content_btn_pdf} `, h(document, 'span', { class: 'arxiv-md-btn-sub' }, tr.content_btn_sub_title)];
-}
-
-export function setPageButtonText(next) {
-  t = next || translations.en;
-}
-
-export function setConversionHandler(handler) {
-  startConversion = handler;
-}
-
-export async function injectConvertButton() {
-  if (!isArxivAbsPage) return; // 只在 Abstract 页面注入
-
-  // 查找 Submission history 板块
-  const submissionHistory = document.querySelector('.submission-history');
-  if (!submissionHistory) {
+/** @returns {Promise<{ host, card, md, pdf, setAbout }|null>} 不是摘要页，或页面上没有投稿记录时是 null */
+export async function mountStrip({ lang, onConvert }) {
+  const history = document.querySelector('.submission-history');
+  if (!history) {
     logger.warn('Submission history section not found, cannot inject buttons');
-    return;
+    return null;
   }
+  const t = translations[lang] || translations.en;
+  const mode = await storage.getConversionMode().catch(() => 'fast');
+  const provider = await storage.getPdfProvider((id) => Object.hasOwn(PDF_PROVIDER_LABELS, id)).catch(() => undefined);
+  const parses = mode === 'always'; // 设置里选了总是解析 PDF：按钮上就说清楚会发给谁
 
-  // 读取用户设置的转换模式
-  let conversionMode = 'fast'; // 默认模式
-  let pdfProvider; // 未选择时 providerLabel 用默认后端
-  try {
-    const result = await chrome.storage.sync.get(['conversionMode', 'pdfProvider']);
-    conversionMode = result.conversionMode || 'fast';
-    pdfProvider = result.pdfProvider;
-    // QA L-02：和设置页 / popup 用同一套规则（pickPdfProvider：未选 → 有 MinerU Key 用 MinerU，否则默认 PaddleOCR），
-    // 不能拿 sync 原值直接查名字（未设置时会显示成 MinerU）
-    pdfProvider = await storage.getPdfProvider((id) => Object.prototype.hasOwnProperty.call(PDF_PROVIDER_LABELS, id)).catch(() => pdfProvider);
-  } catch (error) {
-    logger.warn('Failed to get conversion mode, using default:', error);
+  const about = h('p', { class: 'about', role: 'status' });
+  const setAbout = (text) => setText(about, text);
+  const md = h('button', { class: 'act main', id: 'markdown', onclick: () => onConvert('markdown') }, icon('save', 17), parses ? t.content_btn_parse.replace('{provider}', providerLabel(provider)) : t.content_btn_markdown);
+  const pdf = h('button', { class: 'act', id: 'pdf', title: t.content_btn_pdf_label, text: t.content_btn_pdf, onclick: () => onConvert('pdf') });
+  const bibtex = h('button', { class: 'act', id: 'bibtex', text: t.content_btn_bibtex, onclick: () => copyBibtex(bibtex, t) });
+  const card = createCard({ lang });
+
+  const host = h('arxiv-md-strip', { id: 'arxiv-md-strip' });
+  host.attachShadow({ mode: 'open' }).append(h('style', { text: pageStyles('arxiv') + STYLE }), h('div', { class: 'strip' }, h('div', { class: 'buttons', role: 'group', 'aria-label': 'arXiv to Markdown' }, md, pdf, bibtex), about, card.root, card.live));
+  followTheme(host);
+  history.after(host);
+
+  const strip = { host, card, md, pdf, setAbout, untouched: true };
+  if (!parses) checkHtml(strip, t);
+  if (await storage.getAutoConvert()) {
+    card.show({
+      tone: 'info', title: t.content_auto_prompt_title, text: t.content_auto_prompt_desc, stay: true,
+      actions: [{ label: t.content_auto_prompt_confirm, main: true, run: () => { onConvert('markdown'); } }, { label: t.content_auto_prompt_cancel, run: card.hide }],
+    });
   }
-
-  // 根据模式设置显示标签
-  const modeLabel =
-    conversionMode === 'always'
-      ? t.content_mode_mineru.replace('{provider}', providerLabel(pdfProvider))
-      : t.content_mode_ar5iv;
-  setProgressProvider(pdfProvider);
-
-  // 注入样式
-  const style = document.createElement('style');
-  style.textContent = PAGE_BUTTON_STYLES;
-  document.head.appendChild(style);
-
-  const container = document.createElement('div');
-  container.className = 'arxiv-md-btn-container';
-  container.dataset.theme = detectPageTheme();
-
-  const mdButton = document.createElement('button');
-  mdButton.className = 'arxiv-md-convert-btn arxiv-md-btn arxiv-md-btn-primary';
-  mdButton.setAttribute('aria-label', t.content_btn_markdown);
-  // AR-04：DOM API 构建，文案走文本节点
-  setChildren(mdButton, svg(document, ICON_MARKDOWN), `${t.content_btn_markdown} `,
-    h(document, 'span', { class: 'arxiv-md-btn-sub' }, modeLabel));
-  mdButton.addEventListener('click', () => startConversion('markdown'));
-
-  const pdfButton = document.createElement('button');
-  pdfButton.className = 'arxiv-pdf-download-btn arxiv-md-btn arxiv-md-btn-secondary';
-  // release-polish 设计：可见文字只有「PDF（标题）」，完整含义放在 title 和 aria-label 里
-  pdfButton.setAttribute('aria-label', t.content_btn_pdf_label);
-  pdfButton.title = t.content_btn_pdf_label;
-  setChildren(pdfButton, ...pdfButtonContent(t));
-  pdfButton.addEventListener('click', () => startConversion('pdf'));
-
-  const citeButton = document.createElement('button');
-  citeButton.type = 'button';
-  citeButton.className = 'arxiv-md-btn arxiv-md-btn-quiet';
-  citeButton.setAttribute('aria-label', t.content_btn_bibtex);
-  citeButton.textContent = t.content_btn_bibtex;
-
-  const progressIndicator = document.createElement('div');
-  progressIndicator.className = 'arxiv-md-progress';
-  progressIndicator.setAttribute('role', 'status');
-  progressIndicator.setAttribute('aria-live', 'polite');
-  progressIndicator.setAttribute('aria-atomic', 'true');
-  setChildren(progressIndicator,
-    h(document, 'div', { class: 'progress-row' }, [
-      h(document, 'span', { class: 'progress-text' }, t.content_progress_processing),
-      // M-1：百分比不进读屏（live 区只播阶段文字），开始时不写死 0%
-      h(document, 'span', { class: 'progress-percent', 'aria-hidden': 'true' }, ''),
-    ]),
-    h(document, 'div', {
-      class: 'progress-bar indeterminate', role: 'progressbar',
-      'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': t.content_progress_bar_label,
-    }, h(document, 'i', { class: 'progress-fill' })),
-    h(document, 'div', { class: 'progress-detail' }));
-
-  const hintIndicator = document.createElement('div');
-  hintIndicator.className = 'arxiv-md-hint';
-  hintIndicator.setAttribute('role', 'status');
-
-  const autoPrompt = document.createElement('div');
-  autoPrompt.className = 'arxiv-md-auto';
-  setChildren(autoPrompt,
-    h(document, 'span', { class: 'auto-text' }, t.content_auto_prompt_title),
-    h(document, 'span', { class: 'auto-desc' }, t.content_auto_prompt_desc),
-    h(document, 'div', { class: 'arxiv-md-auto-actions' }, [
-      h(document, 'button', { class: 'arxiv-md-auto-btn primary', 'data-action': 'auto-confirm' }, t.content_auto_prompt_confirm),
-      h(document, 'button', { class: 'arxiv-md-auto-btn', 'data-action': 'auto-cancel' }, t.content_auto_prompt_cancel),
-    ]));
-
-  container.appendChild(mdButton);
-  container.appendChild(pdfButton);
-  container.appendChild(citeButton);
-  container.appendChild(progressIndicator);
-  container.appendChild(hintIndicator);
-  container.appendChild(autoPrompt);
-
-  // 插入到 Submission history 后面
-  submissionHistory.parentNode.insertBefore(
-    container,
-    submissionHistory.nextSibling,
-  );
-
-  citeButton.addEventListener('click', () => copyBibtex(citeButton, hintIndicator));
-
-  logger.info('Convert buttons injected below Submission history');
-
-  // 官方 HTML 和 ar5iv 都没有时，才提示 PDF 兜底
-  checkHtmlAvailability(mdButton, hintIndicator);
-
-  // Auto convert prompt (optional)
-  const autoConvert = await storage.getAutoConvert();
-  if (autoConvert) {
-    showAutoConvertPrompt(autoPrompt);
-  }
+  return strip;
 }
 
-async function copyBibtex(button, hintEl) {
+/** 两处都没有 HTML 版：先说一声，再把 PDF 换成主按钮 */
+async function checkHtml(strip, t) {
+  const arxivId = metadataExtractor._extractIdFromUrl(window.location.href);
+  if (!arxivId) return;
+  const response = await chrome.runtime.sendMessage({ type: 'CHECK_AR5IV', data: arxivId }).catch(() => null);
+  if (!strip.untouched || !response?.success || response.available !== false) return;
+  strip.setAbout(t.content_ar5iv_unavailable);
+  strip.md.classList.remove('main');
+  strip.pdf.classList.add('main');
+}
+
+async function copyBibtex(button, t) {
   const metadata = metadataExtractor.extractFromAbsPage(document);
   const fallback = buildArxivBibtex(metadata);
   button.disabled = true;
@@ -159,101 +83,15 @@ async function copyBibtex(button, hintEl) {
     let official = '';
     if (metadata.arxivId) {
       const id = metadata.arxivId.replace(/v\d+$/i, '');
-      const response = await fetchWithTimeout(`https://arxiv.org/bibtex/${encodeURIComponent(id)}`, {}, { responseMs: 8000 });
-      if (response.ok) official = await response.text();
+      const response = await fetchWithTimeout(`https://arxiv.org/bibtex/${encodeURIComponent(id)}`, {}, { responseMs: 8000 }).catch(() => null);
+      if (response?.ok) official = await response.text().catch(() => '');
     }
-    await copyText(chooseBibtex(official, fallback));
-    setHint(hintEl, t.content_bibtex_copied);
+    await copyText(chooseBibtex(official, fallback)).catch(() => copyText(fallback));
+    setText(button, t.content_bibtex_copied);
   } catch (error) {
-    logger.warn('BibTeX copy failed:', error);
-    try {
-      await copyText(fallback);
-      setHint(hintEl, t.content_bibtex_copied);
-    } catch (copyError) {
-      logger.error('BibTeX fallback copy failed:', copyError);
-      setHint(hintEl, t.content_bibtex_failed);
-    }
-  } finally {
-    button.disabled = false;
+    logger.error('BibTeX copy failed:', error);
+    setText(button, t.content_bibtex_failed);
   }
-}
-
-async function checkHtmlAvailability(button, hintEl) {
-  try {
-    // 首先检查用户设置的转换模式
-    let conversionMode = 'fast'; // 默认模式
-    try {
-      const result = await chrome.storage.sync.get('conversionMode');
-      conversionMode = result.conversionMode || 'fast';
-    } catch (error) {
-      logger.warn('Failed to get conversion mode:', error);
-    }
-
-    // MinerU 直接提交 PDF，不依赖 HTML 论文
-    if (conversionMode === 'always') {
-      logger.debug('MinerU mode enabled, skipping HTML availability check');
-      return;
-    }
-
-    const arxivId = metadataExtractor._extractIdFromUrl(window.location.href);
-    if (!arxivId) return;
-
-    const epoch = hintEpoch;
-    chrome.runtime.sendMessage(
-      { type: 'CHECK_AR5IV', data: arxivId },
-      (response) => {
-        if (epoch !== hintEpoch) return;
-        if (chrome.runtime.lastError) {
-          logger.warn('Failed to check HTML:', chrome.runtime.lastError);
-          return;
-        }
-
-        if (response && response.success && response.available === false) {
-          logger.info(`HTML not available for ${arxivId}, showing fallback hint`);
-          setHint(hintEl, t.content_ar5iv_unavailable);
-          button.setAttribute('data-html-unavailable', 'true');
-        } else {
-          logger.debug(`HTML available for ${arxivId}`);
-          clearHint(hintEl);
-          button.removeAttribute('data-html-unavailable');
-        }
-      },
-    );
-  } catch (error) {
-    logger.error('Error checking HTML availability:', error);
-  }
-}
-
-function setHint(hintEl, message) {
-  hintEpoch += 1;
-  if (!hintEl) return;
-  hintEl.textContent = message;
-  hintEl.style.display = message ? 'block' : 'none';
-}
-
-export function clearHint(hintEl) {
-  if (!hintEl) return;
-  hintEl.textContent = '';
-  hintEl.style.display = 'none';
-}
-
-function showAutoConvertPrompt(autoPromptEl) {
-  if (!autoPromptEl) return;
-  autoPromptEl.style.display = 'flex';
-
-  if (autoPromptEl.dataset.bound) return;
-  autoPromptEl.dataset.bound = 'true';
-
-  autoPromptEl.addEventListener('click', (event) => {
-    const btn = event.target.closest('[data-action]');
-    if (!btn) return;
-
-    const action = btn.dataset.action;
-    if (action === 'auto-confirm') {
-      autoPromptEl.style.display = 'none';
-      startConversion('markdown');
-    } else if (action === 'auto-cancel') {
-      autoPromptEl.style.display = 'none';
-    }
-  });
+  button.disabled = false;
+  setTimeout(() => setText(button, t.content_btn_bibtex), 2500);
 }

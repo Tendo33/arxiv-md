@@ -1,0 +1,188 @@
+// 弹窗从打开到出结果的整条路：认页面、保存、复制、存进 Obsidian、失败后的下一步、PDF
+import { translations } from '../src/config/locales';
+import { flush, openPage, src } from './helpers/page';
+
+const zh = translations.zh;
+
+async function open({ reply = () => ({ ok: true, filename: 'a.md' }), ...options } = {}) {
+  jest.resetModules();
+  const sendMessage = jest.fn(async (_id, message) => reply(message));
+  const page = openPage(src('ui/popup/popup.html'), { ...options, chrome: { ...options.chrome, tabs: { sendMessage, ...options.chrome?.tabs } } });
+  require('../src/ui/popup/popup.js');
+  await flush();
+  return { ...page, sendMessage, asked: () => sendMessage.mock.calls.map(([, m]) => m).filter((m) => m.type === 'TRIGGER_CONVERSION') };
+}
+const label = (ui) => ui.$('save').querySelector('.label').textContent;
+
+test('论文页：标题、编号和一个主按钮；次要操作都在', async () => {
+  const ui = await open();
+  expect(ui.text('note')).toContain('arXiv:2401.00001');
+  expect(label(ui)).toMatch(/导出 Markdown/);
+  for (const id of ['copy', 'preview', 'bibtex', 'pdf', 'parse', 'batch', 'images', 'obsidian', 'settings']) expect(ui.$(id)).toBeTruthy();
+  expect(ui.$('save').querySelector('kbd').textContent).toContain('Alt+Shift+M');
+});
+
+test('保存：一次点击，结果就在按钮的位置，带文件名', async () => {
+  const ui = await open();
+  await ui.click('save');
+  expect(ui.asked()).toEqual([expect.objectContaining({ mode: 'markdown', reply: true })]);
+  expect(ui.text('outcome')).toContain('已保存');
+  expect(ui.text('outcome')).toContain('a.md');
+  expect(ui.$('again')).toBeTruthy();
+});
+
+test('图片没下全：说清楚，不当成完全成功', async () => {
+  const ui = await open({ reply: () => ({ ok: true, filename: 'a.md', imagesFailed: 2 }) });
+  await ui.click('save');
+  expect(ui.$('outcome').className).toContain('is-warn');
+  expect(ui.text('outcome')).toContain('2');
+});
+
+test('复制：写进剪贴板，按钮上告诉多少 token；BibTeX 断网时用页面信息拼', async () => {
+  const ui = await open({ reply: () => ({ ok: true, markdown: '# 论文正文' }) });
+  await ui.click('copy');
+  const { writeText } = navigator.clipboard;
+  expect(writeText).toHaveBeenLastCalledWith('# 论文正文');
+  expect(ui.text('copy')).toMatch(/已复制.*token/);
+  global.fetch = async () => { throw new Error('offline'); };
+  await ui.click('bibtex');
+  expect(writeText.mock.calls.at(-1)[0]).toContain('@misc{arxiv240100001');
+  expect(ui.text('bibtex')).toBe(zh.popup_quick_bibtex_copied);
+});
+
+test('复制时剪贴板被拒：再点只重写剪贴板，不重新转换', async () => {
+  const ui = await open({ reply: () => ({ ok: true, markdown: '# 正文' }) });
+  navigator.clipboard.writeText = async () => { throw new Error('denied'); };
+  await ui.click('copy');
+  expect(ui.text('problem') || ui.text('outcome')).toContain('没有复制成功');
+  let copied = '';
+  navigator.clipboard.writeText = async (text) => { copied = text; };
+  await ui.click('copy');
+  expect(copied).toBe('# 正文');
+  expect(ui.asked()).toHaveLength(1);
+});
+
+test('填了 Obsidian 库名：经剪贴板新建笔记；正文不完整时提示', async () => {
+  const ui = await open({ sync: { obsidianVault: 'Research' }, reply: () => ({ ok: true, markdown: '# 正文', filename: 'Paper.md', incomplete: true }) });
+  await ui.click('save');
+  expect(navigator.clipboard.writeText).toHaveBeenCalledWith('# 正文');
+  expect(chrome.tabs.update.mock.calls[0][1].url).toBe('obsidian://new?vault=Research&file=Paper&clipboard');
+  expect(ui.text('outcome')).toContain(zh.popup_copied_incomplete);
+});
+
+describe('失败', () => {
+  test('主按钮变成「重试」，重跑同一件事；成功后换成结果', async () => {
+    let fail = true;
+    const ui = await open({ reply: () => (fail ? { ok: false, error: '断网' } : { ok: true, filename: 'a.md' }) });
+    await ui.click('save');
+    expect(label(ui)).toBe('重试');
+    expect(ui.text('problem')).toBeTruthy();
+    fail = false;
+    await ui.click('save');
+    expect(ui.text('outcome')).toContain('a.md');
+    expect(ui.asked().map((m) => m.mode)).toEqual(['markdown', 'markdown']);
+  });
+
+  test('没有 HTML 版：不说失败，主按钮换成解析 PDF，旁边能下载 PDF', async () => {
+    const ui = await open({ reply: () => ({ ok: false, error: '没有 HTML', errorCode: 'NO_HTML' }) });
+    await ui.click('save');
+    expect(label(ui)).toBe(zh.popup_btn_mineru);
+    expect(ui.$('problem').className).not.toContain('is-bad');
+    await ui.click('pdf-instead');
+    expect(ui.asked().at(-1).mode).toBe('pdf');
+  });
+
+  test('页面连不上：给「刷新页面」，点了就刷新', async () => {
+    const ui = await open({ reply: () => { throw new Error('Receiving end does not exist'); } });
+    await ui.click('save');
+    expect(ui.text('problem')).toContain(zh.popup_unreachable);
+    await ui.click('refresh');
+    expect(chrome.tabs.reload).toHaveBeenCalled();
+  });
+
+  test('页面连不上时复制：再点一次照样能重试，不会没反应', async () => {
+    const ui = await open({ reply: () => { throw new Error('Receiving end does not exist'); } });
+    await ui.click('copy');
+    await ui.click('copy');
+    expect(ui.asked()).toHaveLength(2);
+    expect(ui.text('problem')).toContain(zh.popup_unreachable);
+  });
+
+  test('页面说了具体原因：照原话说，不换成笼统的「导出失败」', async () => {
+    const ui = await open({ reply: () => ({ ok: false, error: zh.content_error_extension_reloaded }) });
+    await ui.click('pdf');
+    expect(ui.text('problem').replace(/\s/g, '')).toContain(zh.content_error_extension_reloaded.slice(0, 5));
+  });
+
+  test.each([['自己取消保存', { errorCode: 'download_canceled', error: '已取消' }, '已取消'], ['已经有解析任务', { errorCode: 'duplicate', error: '这篇论文已经有任务' }, zh.popup_duplicate_hint]])('%s：不当成失败', async (_name, reply, said) => {
+    const ui = await open({ reply: () => ({ ok: false, ...reply }) });
+    await ui.click('save');
+    expect(ui.$('problem').className).toContain('is-info');
+    expect(ui.text('problem')).toContain(said);
+  });
+
+  test('解析 PDF 没有 Key：带去设置，不发请求', async () => {
+    const ui = await open();
+    await ui.click('parse');
+    expect(ui.asked()).toHaveLength(0);
+    expect(ui.text('problem')).toContain('PaddleOCR');
+    expect(label(ui)).toBe(zh.popup_add_key);
+    await ui.click('save');
+    expect(chrome.tabs.create.mock.calls[0][0].url).toContain('settings.html#pdf');
+  });
+
+  test('换了电脑、Key 没同步过来：说明要在这台重新填', async () => {
+    const ui = await open({ sync: { pdfProvider: 'paddleocr' } });
+    await ui.click('parse');
+    expect(ui.text('problem')).toContain(zh.popup_key_here_title.replace('{provider}', 'PaddleOCR'));
+  });
+});
+
+test('提交 PDF 解析：说「已提交」，不说「已保存」', async () => {
+  const ui = await open({ sync: { pdfProvider: 'paddleocr' }, local: { providerKeys: { paddleocr: 'fixture' } }, reply: () => ({ ok: true, submitted: true }) });
+  await ui.click('parse');
+  expect(ui.asked()[0].mode).toBe('mineru');
+  expect(ui.text('outcome')).toContain(zh.content_progress_submitted);
+  expect(ui.text('outcome')).not.toContain('已保存');
+});
+
+test('解析任务读得比弹窗快也照常列出来', async () => {
+  const tasks = [{ id: 'k', status: 'processing', progress: 42, paperInfo: { title: 'Mamba' }, createdAt: 1 }];
+  const ui = await open({ chrome: { runtime: { sendMessage: async () => ({ success: true, tasks }) } } });
+  expect(ui.text('tasks')).toContain('Mamba');
+  expect(ui.text('tasks')).toContain('42%');
+});
+
+test('列表页：换成从这一页里挑', async () => {
+  const ui = await open({ url: 'https://arxiv.org/list/cs.CL/recent' });
+  expect(ui.$('save')?.closest('[hidden]') || !ui.$('save')).toBeTruthy();
+  await ui.click('pick');
+  expect(chrome.tabs.create.mock.calls[0][0].url).toContain('batch.html?from=');
+});
+
+test('不支持的页面：说明能在哪用，给粘贴编号的入口', async () => {
+  const ui = await open({ url: 'https://example.com/' });
+  expect(ui.document.body.textContent).toContain(zh.popup_unsupported_title);
+  await ui.click('batch-paste');
+  expect(chrome.tabs.create.mock.calls[0][0].url).toContain('batch.html');
+});
+
+describe('快捷键', () => {
+  test.each([['Chrome/130', 'chrome://extensions/shortcuts'], ['Chrome/130 Edg/130', 'edge://extensions/shortcuts']])('%s 没设时可以去设', async (userAgent, url) => {
+    const ui = await open({ userAgent, chrome: { commands: { getAll: async () => [{ name: 'convert-current-paper', shortcut: '' }] } } });
+    await ui.click('set-shortcut');
+    expect(chrome.tabs.create.mock.calls[0][0].url).toBe(url);
+    expect(ui.$('save').querySelector('kbd').textContent).toBe('');
+  });
+  test('命令缺失也算没设；Firefox 打不开那个页面，只说明在哪设', async () => {
+    const ui = await open({ userAgent: 'Mozilla/5.0 Firefox/142.0', chrome: { commands: { getAll: async () => [] } } });
+    expect(ui.$('set-shortcut')).toBeNull();
+    expect(ui.document.body.textContent).toContain('附加组件管理器');
+  });
+});
+
+test('英文界面里没有中文', async () => {
+  const ui = await open({ sync: { language: 'en' }, chrome: { tabs: { query: async () => [{ id: 1, url: 'https://arxiv.org/abs/2401.00001', title: 'T' }] } } });
+  await ui.click('save');
+  expect(ui.document.body.textContent).not.toMatch(/[\u4e00-\u9fff]/);
+});

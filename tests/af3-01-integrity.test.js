@@ -8,7 +8,8 @@ import { parseHTML, Node } from 'linkedom';
 import ar5ivConverter from '../src/core/converter/ar5iv-converter';
 import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
 import { measureSource, measureMarkdown, assessIntegrity } from '../src/core/converter/integrity';
-import { createActionBadge, conversionBadgeState, BADGE } from '../src/background/action-badge';
+import { createActionBadge, conversionBadgeState } from '../src/background/action-badge';
+import { BADGE } from '../src/utils/toolbar';
 import { listPaperFixtures, FIXTURE_DIR } from './helpers/paper-fixtures';
 import { translations } from '../src/config/locales';
 

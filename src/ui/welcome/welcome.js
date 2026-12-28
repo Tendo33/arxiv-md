@@ -13,7 +13,6 @@ async function main() {
   applyThemePreference(themePreference);
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   await renderWelcome({
-    root: document.getElementById('guide'),
     lang,
     name: 'arXiv to Markdown',
     icon: 'assets/icon-128.png',

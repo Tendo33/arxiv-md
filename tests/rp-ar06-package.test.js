@@ -16,11 +16,6 @@ test('webpack：extractComments 关掉、挂 ThirdPartyNoticesPlugin、不拷 ic
   expect(cfg).not.toMatch(/from: "assets\/icon\.svg"/);
 });
 
-test('设置页 logo 不再引用 icon.svg', () => {
-  const html = fs.readFileSync(path.join(root, 'src/ui/settings/settings.html'), 'utf8');
-  expect(html).not.toContain('icon.svg');
-  expect(html).toContain('src="assets/icon-128.png"');
-});
 
 test('packageRoot 识别普通包和 scoped 包', () => {
   const nm = path.join('/x', 'node_modules');

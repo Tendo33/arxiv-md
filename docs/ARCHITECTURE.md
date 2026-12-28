@@ -26,8 +26,8 @@
 ### 2. 内容脚本层
 
 - `src/content/index.js` 负责初始化、语言和消息
-- `src/content/page-buttons.js` 注入 `Markdown`、`PDF`、`BibTeX`
-- `src/content/progress-ui.js` 显示进度和结果卡片：带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（`SUCCESS_VISIBLE_MS`，悬停/焦点暂停）
+- `src/content/page-buttons.js` 注入「保存 Markdown」「下载 PDF」「BibTeX」，放在 Shadow DOM 里，样式来自共用的 `@utils/page-ui`
+- `src/content/progress-ui.js` 显示进度和结果卡片：带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（`page-ui.js` 的 `STAY_MS`，悬停/焦点暂停）
 
 职责：
 
@@ -81,8 +81,8 @@
 
 ### 6. UI 层
 
-- `src/ui/popup/*`（`popup.js`、`copy-actions.js`、`task-list.js`）
-- `src/ui/settings/*`（`settings.js`、`pdf-provider.js`）
+- `src/ui/popup/*`（`popup.js`、`page-context.js`、`task-list.js`），骨架是共用的 `@utils/popup-app`
+- `src/ui/settings/*`（`settings.js`、`pdf-actions.js`），骨架是共用的 `@utils/settings-app`
 - `src/ui/batch/batch.js`、`src/ui/welcome/welcome.js`
 - `src/config/locales.js`
 
@@ -105,8 +105,8 @@
 | 元数据与输出选项 | `src/core/metadata-extractor.js`、`src/core/export-options.js`、`src/core/status-error.js` | 论文元数据提取、Front Matter、文件名模板（`generateFilename`）与状态文案 |
 | 通用工具 | `src/utils/storage.js`、`async.js`、`chrome-downloads.js`、`dom.js` 及 `to-md-mcp/shared` 同步模块 | 设置读写、超时原语、下载/离屏桥接、剪贴板、来源校验与安全 DOM 构造 |
 | 本地任务队列 | `src/core/task-manager.js` | 读写 `chrome.storage.local` |
-| Popup | `src/ui/popup/popup.js`、`copy-actions.js`、`task-list.js` | 导出主流程、复制/BibTeX/Obsidian 交接与任务列表 |
-| 设置页 | `src/ui/settings/settings.js`、`pdf-provider.js` | 模式、PDF 后端、MCP Bridge、语言、通知与统计 |
+| Popup | `src/ui/popup/popup.js`、`page-context.js`、`task-list.js` | 导出主流程、复制/BibTeX/Obsidian 交接与任务列表 |
+| 设置页 | `src/ui/settings/settings.js`、`pdf-actions.js` | 模式、PDF 后端、MCP Bridge、语言、通知与统计 |
 
 ## 两条主链路
 

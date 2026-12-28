@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Changed
+- Every screen is new: popup, abstract page buttons and result card, corner button, settings, preview, batch export, welcome page, notifications and toolbar badge. Your settings, export records and tasks carry over, and exported Markdown is unchanged.
+- The popup has one large button. It turns into the progress, and then into the result, in the same place. Copy, preview, images and BibTeX sit right below it, no deeper than before.
+- The corner button can be dragged and remembers where you put it. Right-click copies. Hiding it offers an undo.
+- Parsing the same PDF twice asks in a card on the page instead of a browser dialog.
+- The preview page saves with Ctrl/⌘+S.
+
 ## [1.9.2] - 2026-12-28
 
 ### Fixed
@@ -318,6 +325,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Split the content script, popup, and MinerU background worker into smaller modules, and added fixture tests for conversion, filenames, ar5iv availability, and MinerU responses.
 
 ## [Unreleased]
+
+### Changed
+- Every screen is new: popup, abstract page buttons and result card, corner button, settings, preview, batch export, welcome page, notifications and toolbar badge. Your settings, export records and tasks carry over, and exported Markdown is unchanged.
+- The popup has one large button. It turns into the progress, and then into the result, in the same place. Copy, preview, images and BibTeX sit right below it, no deeper than before.
+- The corner button can be dragged and remembers where you put it. Right-click copies. Hiding it offers an undo.
+- Parsing the same PDF twice asks in a card on the page instead of a browser dialog.
+- The preview page saves with Ctrl/⌘+S.
 
 ### Documentation
 

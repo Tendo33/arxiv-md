@@ -5,42 +5,28 @@ import { paperTabTitle } from '@core/bibtex';
 import logger from '@utils/logger';
 import { isCanceledDownload, isContextInvalidated, isNoMarkdown, statusCardErrorText } from '@core/status-error';
 import { REGEX } from '@config/constants';
+import { PDF_PROVIDER_LABELS } from '@config/pdf-providers';
 import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';
-import { mountPdfFab } from './pdf-fab';
-import { clearHint, injectConvertButton, pdfButtonContent, setConversionHandler, setPageButtonText } from './page-buttons';
-import { svg, setChildren } from '@utils/dom';
-import { writeClipboard } from '@utils/clipboard';
+import { mountStrip } from './page-buttons';
+import { copyTextLater } from '@utils/clipboard';
+import { mountPageButton } from '@utils/page-ui';
+import { sentence } from '@utils/ui-dom';
 import { isSavePending } from '@utils/save-panel';
-import { ICON_SPINNER } from './page-icons';
 import {
-  clearProgressState,
-  notifyOutcome,
-  onNextOutcome,
-  reportShortcutClear,
-  reportShortcutFailure,
-  setProgressState,
-  setProgressText,
-  showCanceled,
-  showError,
-  showNoMarkdown,
-  showNotSavedYet,
-  showResult,
-  isPendingShown,
-  settlePending,
-  showSuccess,
-  successDetail,
-  showSubmitted,
-  showPending,
-  updateProgressUI,
+  askDuplicate, clearProgressState, isPendingShown, notifyOutcome, onNextOutcome, reportShortcutClear, savedName, say,
+  setCardFinder, setProgressProvider, setProgressText, showCanceled, showError, showNoMarkdown, showNotSavedYet, showPending, showResult,
+  showSubmitted, showSuccess, showWorking, updateProgressUI,
 } from './progress-ui';
 
 logger.info('Content script loaded on:', window.location.href);
 
-setConversionHandler(handleConversionTrigger);
-
 let currentLang = 'en';
 let t = translations.en;
+/** 摘要页那排按钮；右下角的按钮（关掉以后只剩结果卡片） */
+let strip = null;
+let corner = null;
+const doing = new Set(); // 转换和下载 PDF 可以同时进行
 
 // 检查是否在 arXiv 页面
 const isArxivAbsPage = REGEX.ARXIV_ABS_PAGE.test(window.location.href);
@@ -64,11 +50,9 @@ async function init() {
     if (title) document.title = title;
   }
 
-  // 注入转换按钮
-  await injectConvertButton();
-
-  // A3-1：右下角悬浮按钮（默认显示，设置里可关）
-  await setupFab();
+  setProgressProvider(await storage.getPdfProvider((id) => Object.hasOwn(PDF_PROVIDER_LABELS, id)).catch(() => undefined));
+  if (isArxivAbsPage) strip = await mountStrip({ lang: currentLang, onConvert: handleConversionTrigger });
+  await setupCorner();
 
   // 监听来自 Background 的消息
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -91,10 +75,9 @@ async function init() {
       // batch9 P3①：按 downloadId 匹配卡片；P3③：回复 handled，后台据此决定取消时还要不要弹系统通知
       const id = message.data?.downloadId ?? null;
       let handled = false;
-      if (message.data?.ok) handled = settlePending(t.content_progress_completed, id);
-      // batch9 审查 P3②：超时后又中断——仍是 pending 卡片时换成对应的失败 / 已取消卡
-      else if (message.data && isPendingShown(id)) {
-        (isCanceledDownload(message.data) ? showCanceled : showError)(statusCardErrorText(message.data, t, 'PDF download failed', { download: true }));
+      if (message.data && isPendingShown(id)) {
+        if (message.data.ok) showSuccess(savedName(message));
+        else (isCanceledDownload(message.data) ? showCanceled : showError)(statusCardErrorText(message.data, t, 'PDF download failed', { download: true }));
         handled = true;
       }
       sendResponse({ received: true, handled });
@@ -119,279 +102,95 @@ async function initLanguage() {
     currentLang = browserDefaultLanguage(); // AB8-04
   }
   t = translations[currentLang] || translations.en;
-  setPageButtonText(t);
-  setProgressText(t);
+  setProgressText(currentLang);
 }
 
+const message = (data) => chrome.runtime.sendMessage(data);
+
+/** 正在做哪一件，对应的按钮先不能再点 */
+function setRunning(type, on) {
+  if (on) doing.add(type); else doing.delete(type);
+  if (!strip) return;
+  strip.untouched = false;
+  if (on) strip.setAbout('');
+  strip.md.disabled = [...doing].some((x) => x !== 'pdf');
+  strip.pdf.disabled = doing.has('pdf');
+}
+
+/** type：markdown | mineru（强制解析 PDF）| pdf | copy（只要正文，不落盘） */
 async function handleConversionTrigger(type = 'markdown', exportOptions = null, { fromPopup = false, target } = {}) {
   const retry = () => handleConversionTrigger(type, exportOptions, { target });
   logger.info(`${type} conversion triggered`);
-
+  // 弹窗里点的「复制」只在弹窗里给结果，不在后面的页面上闪一张卡片
+  const quiet = type === 'copy';
+  setRunning(type, true);
   try {
-    const mdButton = document.querySelector('.arxiv-md-convert-btn');
-    const pdfButton = document.querySelector('.arxiv-pdf-download-btn');
-    const hintIndicator = document.querySelector('.arxiv-md-hint');
-
-    const activeButton = type === 'pdf' ? pdfButton : mdButton;
-
-    if (activeButton) {
-      activeButton.disabled = true; // 变暗和光标交给 CSS :disabled，不再叠 inline 样式
-    }
-
-    clearHint(hintIndicator);
-    if (type === 'markdown' && !fromPopup) trackOnFab();
-    // 复制是弹窗里的动作：页面在弹窗后面，不闪进度卡，结果只在弹窗里给
-    if (type !== 'copy') {
-      setProgressState({
-        text: t.content_progress_processing,
-        percent: null, // M-1：开始时还没有真实进度
-        state: 'processing',
-      });
-    }
-
-    // PDF 下载：直接在 content script 中处理（参考脚本方式）
-    if (type === 'pdf') {
-      await handlePdfDownloadDirect(activeButton);
-      return;
-    }
-
-    // 断网时直接提示，不再发起注定失败的请求
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      if (activeButton) {
-        activeButton.disabled = false;
-      }
+    if (!quiet) showWorking(type === 'pdf' ? t.content_progress_downloading : undefined);
+    if (type !== 'pdf' && navigator.onLine === false) {
       showError(t.content_error_offline, { onRetry: retry, errorCode: 'NETWORK_OFFLINE' });
       return;
     }
-
-    // Markdown 转换：通过 background script 处理
-    const metadata = isArxivAbsPage
-      ? metadataExtractor.extractFromAbsPage()
-      : await fetchMetadataFromAbsPage();
-    if (type === 'mineru') metadata.forceMineru = true;
-    if (type === 'copy') metadata.copyOnly = true;
-    if (target) metadata.target = target; // 弹窗选的去处；不带时由后台按设置决定
-    // PDF / HTML 页没有状态卡，失败原因改由系统通知告诉用户
-    if (!fromPopup && type !== 'copy' && !document.querySelector('.arxiv-md-progress')) metadata.notifyFailure = true;
-    if (exportOptions && typeof exportOptions === 'object') metadata.exportOptions = exportOptions;
-
-    logger.debug('Extracted metadata:', metadata);
-
-    chrome.runtime.sendMessage(
-      { type: 'CONVERT_PAPER', data: metadata },
-      async (response) => {
-        // Check for extension context invalidation (happens when extension reloads)
-        if (chrome.runtime.lastError) {
-          logger.error(
-            'Failed to send message to background:',
-            chrome.runtime.lastError.message,
-          );
-          // Restore button state
-          if (activeButton) {
-            activeButton.disabled = false;
-          }
-          showError(t.content_error_extension_reloaded);
-          return;
-        }
-
-        logger.debug('Markdown conversion response:', response);
-
-        // 处理重复任务的情况
-        if (response && response.duplicate) {
-          const existingTask = response.existingTask;
-          const statusText = {
-            pending: t.popup_status_pending || 'Pending',
-            processing: t.popup_status_processing || 'Processing',
-            completed: t.popup_status_completed || 'Completed',
-            failed: t.popup_status_failed || 'Failed',
-          }[existingTask.status] || existingTask.status;
-
-          const confirmMessage = t.content_confirm_duplicate.replace(
-            '{status}',
-            statusText,
-          );
-
-          if (confirm(confirmMessage)) {
-            // 用户确认，强制创建新任务
-            logger.info('User confirmed to create duplicate task');
-            chrome.runtime.sendMessage(
-              { type: 'START_MINERU_TASK_FORCE', data: metadata },
-              (forceResponse) => {
-                if (activeButton) {
-                  activeButton.disabled = false;
-                }
-                clearProgressState();
-                notifyOutcome({ ok: !!(forceResponse && forceResponse.success), background: true });
-                if (forceResponse && forceResponse.success) {
-                  logger.info('Duplicate task created successfully:', forceResponse.taskId);
-                  reportShortcutClear();
-                } else {
-                  // H-01：强制提交失败不经过 showError，单独上报，徽标「!」
-                  reportShortcutFailure();
-                }
-              }
-            );
-          } else {
-            // 用户取消
-            logger.info('User cancelled duplicate task creation');
-            notifyOutcome({ ok: false, cancelled: true });
-            reportShortcutClear();
-            if (activeButton) {
-              activeButton.disabled = false;
-            }
-            clearProgressState();
-          }
-          return;
-        }
-
-        if (activeButton) {
-          activeButton.disabled = false;
-        }
-
-        // 后台把转换结果包在 data 里：data.success === false 同样是失败
-        const failure = response?.success === false
-          ? response
-          : response?.data?.success === false ? response.data : null;
-        if (failure) {
-          // 复制失败只在弹窗里说，不在页面留一张红卡
-          if (type === 'copy') {
-            clearProgressState();
-            notifyOutcome({
-              ok: false,
-              error: statusCardErrorText(failure, t, 'Conversion failed'),
-              ...(failure.errorCode ? { errorCode: failure.errorCode } : {}),
-            });
-            return;
-          }
-          if (isSavePending(failure.errorCode)) {
-            showNotSavedYet();
-            return;
-          }
-          const text = statusCardErrorText(failure, t, 'Conversion failed');
-          if (isNoMarkdown(failure)) {
-            showNoMarkdown(text, {
-              errorCode: failure.errorCode,
-              onPdf: () => handleConversionTrigger('pdf'),
-              onParse: () => handleConversionTrigger('mineru'),
-            });
-          } else if (failure.errorCode === 'NEED_KEY') {
-            showError(text, {
-              errorCode: 'NEED_KEY',
-              action: { label: t.err_action_settings, onClick: () => chrome.runtime.sendMessage({ type: 'OPEN_SETTINGS', tab: 'pdf' }) },
-            });
-          } else if (isCanceledDownload(failure)) {
-            showCanceled(text);
-          } else {
-            showError(text, { onRetry: retry, errorCode: failure.errorCode });
-          }
-          return;
-        }
-
-        // 复制 Markdown：不落盘，直接把正文回给弹窗写剪贴板；正文可能不完整时一并告诉弹窗
-        if (type === 'copy') {
-          clearProgressState();
-          notifyOutcome({
-            ok: true,
-            filename: response?.data?.filename,
-            markdown: response?.data?.markdown || '',
-            incomplete: !!response?.data?.incomplete,
-            integrity: response?.data?.integrity || null,
-          });
-          return;
-        }
-
-        // batch9 ①：4 分钟后下载还在继续，不是失败
-        if (response?.data?.pending) {
-          showPending(t.content_download_pending, response.data.downloadId);
-        } else if (response?.data?.background) {
-          // rp2b ③：异步后端（PaddleOCR / MinerU）只是提交成功，不是完成
-          showSubmitted(response.data.provider);
-        } else if (response?.data?.filename) {
-          showResult({
-            filename: response.data.filename,
-            markdown: response.data.markdown || '',
-            integrity: response.data.incomplete ? response.data.integrity : null,
-            imagesFailed: response.data.imagesFailed,
-          });
-        } else {
-          // R5-06：标题已是「已完成」，detail 不再重复同一句
-          showSuccess(successDetail(response));
-        }
-
-        // 通知已由 background script 处理，不需要在这里显示 Toast
-      },
-    );
+    const metadata = isArxivAbsPage ? metadataExtractor.extractFromAbsPage() : await fetchMetadataFromAbsPage();
+    if (type === 'pdf') tellPdf(await message({ type: 'DOWNLOAD_PDF', data: metadata }));
+    else {
+      if (type === 'mineru') metadata.forceMineru = true;
+      if (quiet) metadata.copyOnly = true;
+      else if (!fromPopup && !strip) metadata.notifyFailure = true; // PDF 页、阅读页常在后台标签里：没存成时系统通知也说一声
+      if (target) metadata.target = target; // 弹窗选的去处；不带时由后台按设置决定
+      if (exportOptions && typeof exportOptions === 'object') metadata.exportOptions = exportOptions;
+      const response = await message({ type: 'CONVERT_PAPER', data: metadata });
+      if (response?.duplicate) confirmDuplicate(response.existingTask, metadata);
+      else tellConversion(response, { quiet, retry });
+    }
   } catch (error) {
     logger.error('Conversion trigger failed:', error);
-
-    // 恢复按钮状态
-    const activeButton =
-      type === 'pdf'
-        ? document.querySelector('.arxiv-pdf-download-btn')
-        : document.querySelector('.arxiv-md-convert-btn');
-    if (activeButton) {
-      activeButton.disabled = false;
-    }
-
-    showError(statusCardErrorText(error, t, 'Conversion trigger failed'), isContextInvalidated(error) ? {} : { onRetry: retry });
+    const text = isContextInvalidated(error) ? t.content_error_extension_reloaded : statusCardErrorText(error, t, 'Conversion trigger failed', type === 'pdf' ? { download: true } : undefined);
+    if (quiet) notifyOutcome({ ok: false, error: text });
+    else if (isCanceledDownload(error)) showCanceled(text);
+    else showError(text, isContextInvalidated(error) ? {} : { onRetry: retry });
+  } finally {
+    setRunning(type, false);
   }
 }
 
-async function handlePdfDownloadDirect(button) {
-  const restoreButton = () => {
-    if (button) {
-      button.disabled = false;
-      setChildren(button, ...pdfButtonContent(t)); // AR-04
-      button.removeAttribute('aria-busy');
-    }
-  };
+function tellPdf(response) {
+  if (response?.success === false || response?.data?.success === false) {
+    const text = statusCardErrorText(response, t, 'PDF download failed', { download: true });
+    if (isCanceledDownload(response)) showCanceled(text);
+    else showError(text, { onRetry: () => handleConversionTrigger('pdf') });
+  } else if (response?.data?.pending || response?.pending) showPending(t.content_download_pending, (response.data || response).downloadId);
+  else showSuccess(savedName(response));
+}
 
-  try {
-    setProgressState({
-      text: t.content_progress_downloading,
-      percent: null, // AB8-05：真实进度由后台 CONVERSION_PROGRESS 推送，开始时不显示 0%
-      state: 'processing',
-    });
+function confirmDuplicate(task, metadata) {
+  const status = t[`popup_status_${task.status}`] || task.status;
+  askDuplicate(status, async () => {
+    showWorking(t.content_progress_submitting);
+    const forced = await message({ type: 'START_MINERU_TASK_FORCE', data: metadata }).catch(() => null);
+    if (forced?.success) { showSubmitted(forced.provider); reportShortcutClear(); } else showError(statusCardErrorText(forced || {}, t, 'Conversion failed'));
+  }, () => { clearProgressState(); reportShortcutClear(); });
+}
 
-    if (button) {
-      // 设计附录 D2（AX-04）：下载中只把图标换成 spinner（同为 16px），文字不变，按钮宽度不变；状态交给 aria-busy
-      setChildren(button, svg(document, ICON_SPINNER), ...pdfButtonContent(t).slice(1)); // AR-04
-      button.setAttribute('aria-busy', 'true');
-    }
-
-    const metadata = isArxivAbsPage
-      ? metadataExtractor.extractFromAbsPage()
-      : await fetchMetadataFromAbsPage();
-
-    chrome.runtime.sendMessage(
-      { type: 'DOWNLOAD_PDF', data: metadata },
-      (response) => {
-        restoreButton();
-
-        if (chrome.runtime.lastError) {
-          logger.error('PDF download message failed:', chrome.runtime.lastError.message);
-          showError(t.content_error_extension_reloaded);
-          return;
-        }
-
-        if (response && (response.success === false || response.data?.success === false)) {
-          (isCanceledDownload(response) ? showCanceled : showError)(statusCardErrorText(response, t, 'PDF download failed', { download: true }), { onRetry: () => handleConversionTrigger('pdf') });
-          return;
-        }
-
-        if (response?.data?.pending || response?.pending) {
-          showPending(t.content_download_pending, (response.data || response).downloadId);
-          return;
-        }
-        showSuccess(successDetail(response)); // R5-06：不重复标题
-        logger.info('PDF download initiated via background');
-      }
-    );
-  } catch (error) {
-    logger.error('PDF download failed:', error);
-    restoreButton();
-    (isCanceledDownload(error) ? showCanceled : showError)(statusCardErrorText(error, t, 'PDF download failed', { download: true }), isContextInvalidated(error) ? {} : { onRetry: () => handleConversionTrigger('pdf') });
+function tellConversion(response, { quiet, retry }) {
+  // 后台把转换结果包在 data 里：data.success === false 同样是失败
+  const failure = response?.success === false ? response : response?.data?.success === false ? response.data : null;
+  if (failure) {
+    const text = statusCardErrorText(failure, t, 'Conversion failed');
+    const { errorCode } = failure;
+    if (quiet) notifyOutcome({ ok: false, error: text, ...(errorCode ? { errorCode } : {}) });
+    else if (isSavePending(errorCode)) showNotSavedYet();
+    else if (isNoMarkdown(failure)) showNoMarkdown(text, { errorCode, onPdf: () => handleConversionTrigger('pdf'), onParse: () => handleConversionTrigger('mineru') });
+    else if (errorCode === 'NEED_KEY') showError(text, { errorCode, action: { label: t.err_action_settings, run: () => { message({ type: 'OPEN_SETTINGS', tab: 'pdf' }); } } });
+    else if (isCanceledDownload(failure)) showCanceled(text);
+    else showError(text, { onRetry: retry, errorCode });
+    return;
   }
+  const data = response?.data || {};
+  if (quiet) notifyOutcome({ ok: true, filename: data.filename, markdown: data.markdown || '', incomplete: !!data.incomplete, integrity: data.integrity || null });
+  else if (data.pending) showPending(t.content_download_pending, data.downloadId);
+  else if (data.background) showSubmitted(data.provider);
+  else if (data.filename) showResult({ filename: data.filename, markdown: data.markdown || '', integrity: data.incomplete ? data.integrity : null, imagesFailed: data.imagesFailed });
+  else showSuccess(savedName(response));
 }
 
 async function fetchMetadataFromAbsPage() {
@@ -405,53 +204,60 @@ async function fetchMetadataFromAbsPage() {
   return await metadataExtractor.fetchMetadataFromApi(arxivId);
 }
 
+/** 右下角按钮上的「复制」、右键：在页面上复制，结果也写在页面上 */
+async function copyOnPage() {
+  if (doing.size) return;
+  showWorking(t.content_copying);
+  try {
+    // 剪贴板要在这次点击里就开始写，正文随后送到
+    await copyTextLater(() => new Promise((resolve, reject) => {
+      onNextOutcome((outcome) => (outcome.ok && outcome.markdown ? resolve(outcome.markdown) : reject(Object.assign(new Error(), { said: outcome.error }))));
+      handleConversionTrigger('copy');
+    }));
+    say({ tone: 'good', title: t.content_copy_done });
+  } catch (error) {
+    say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true });
+  }
+}
+const toCard = (text) => { const { title, hint } = sentence(text); return { title, text: hint }; };
 
-let pdfFab = null;
-let buttonsObserver = null;
-async function setupFab() {
-  const show = await storage.getShowPdfFab().catch(() => true);
-  if (show) mountFab();
+const PLACE_KEY = 'pageButtonPlace';
+/** PDF 页、HTML 阅读页一直有；摘要页只在那排按钮滚出屏幕时出现 */
+async function setupCorner() {
+  let wanted = await storage.getShowPdfFab().catch(() => true);
+  let stripInView = Boolean(strip);
+  corner = mountPageButton({
+    id: 'arxiv-md-page-button',
+    brand: 'arxiv',
+    lang: currentLang,
+    onSave: () => { if (!doing.size) handleConversionTrigger('markdown'); },
+    onCopy: copyOnPage,
+    onHide: () => storage.setShowPdfFab(false),
+    onShow: () => storage.setShowPdfFab(true),
+    place: {
+      load: async () => (await chrome.storage.local.get(PLACE_KEY))[PLACE_KEY],
+      save: (at) => chrome.storage.local.set({ [PLACE_KEY]: at }),
+    },
+  });
+  const card = () => (stripInView ? strip.card : corner.card);
+  setCardFinder(card);
+  const sync = () => corner.setHidden(!wanted || stripInView);
+  sync();
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync' || !changes.showPdfFab) return;
-    if (changes.showPdfFab.newValue === false) { buttonsObserver?.disconnect(); if (pdfFab) { pdfFab.remove(); pdfFab = null; } }
-    else if (!pdfFab) mountFab();
+    wanted = changes.showPdfFab.newValue !== false;
+    sync();
   });
-}
-
-function mountFab() {
-  pdfFab = mountPdfFab(document, {
-    labels: {
-      idle: t.content_fab_idle, run: t.content_fab_run, ok: t.content_fab_ok, err: t.content_fab_err,
-    },
-    onClick: () => handleConversionTrigger('markdown'),
-  });
-  // 摘要页的按钮在投稿记录下面，看得见它时不再放第二个
-  const buttons = document.querySelector('.arxiv-md-btn-container');
-  if (!buttons) return;
-  pdfFab.setHidden(true);
-  buttonsObserver = new IntersectionObserver(([entry]) => pdfFab?.setHidden(entry.isIntersecting));
-  buttonsObserver.observe(buttons);
-}
-
-/** 悬浮按钮和气泡跟着这次导出走；快捷键发起的也一样，不再只有系统通知 */
-function trackOnFab() {
-  const fab = pdfFab;
-  if (!fab) return;
-  fab.setState('run');
-  fab.showTip('');
-  onNextOutcome((res) => {
-    const waiting = isSavePending(res?.errorCode);
-    fab.setState(res?.ok ? 'ok' : waiting ? 'idle' : 'err');
-    if (fab.button.hidden) return; // 结果卡片就在眼前
-    const card = document.querySelector('.arxiv-md-btn-container');
-    if (res?.ok) {
-      const { markdown } = res;
-      fab.showTip(res.filename ? t.content_result_saved.replace('{filename}', res.filename) : res.message, markdown ? {
-        label: t.content_btn_copy_md,
-        onClick: async () => (await writeClipboard(markdown) ? t.content_copy_done : t.content_copy_failed),
-      } : null);
-    } else {
-      fab.showTip(res?.error, card && !waiting ? { label: t.content_fab_options, onClick: () => card.scrollIntoView({ block: 'center' }) } : null);
-    }
-  });
+  if (!strip) return;
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting === stripInView) return;
+    const from = card();
+    stripInView = entry.isIntersecting;
+    sync();
+    // 正在说的话跟着换到看得见的那张卡片上；已经说完的留在原处
+    if (from.state?.tone !== 'working') return;
+    const { state } = from;
+    from.hide();
+    card().show(state);
+  }).observe(strip.host);
 }

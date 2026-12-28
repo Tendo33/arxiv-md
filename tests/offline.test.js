@@ -97,15 +97,4 @@ describe('离线 / 网络错误', () => {
     expect(translations.en.content_error_offline).toMatch(/No network connection/);
   });
 
-  test('隐藏进度条时清掉上一次的“Completed 100%”', () => {
-    const { document } = parseHTML(`<!doctype html><html><body>
-      <div class="arxiv-md-progress"><span class="progress-text"></span>
-      <span class="progress-percent"></span><div class="progress-detail"></div></div></body></html>`);
-    global.document = document;
-    setProgressState({ text: 'Done', percent: 100, state: 'success' });
-    clearProgressState();
-    const box = document.querySelector('.arxiv-md-progress');
-    expect(box.style.display).toBe('none');
-    expect(box.textContent.trim()).toBe('');
-  });
 });

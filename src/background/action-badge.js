@@ -3,14 +3,8 @@
  * chrome.action.setBadgeText / setBadgeBackgroundColor 不需要额外权限。
  */
 import { isSavePending } from '@utils/save-panel';
+import { BADGE } from '@utils/toolbar';
 
-export const BADGE = {
-  running: { text: '…', color: '#1d4ed8', textColor: '#ffffff' },
-  success: { text: '✓', color: '#15803d', textColor: '#ffffff' },
-  error: { text: '!', color: '#b91c1c', textColor: '#ffffff' },
-  // AF3-01：已下载但可能不完整。设计验收：亮琥珀底 + 深字（8.49:1），与其余三态的深底白字明暗相反
-  warning: { text: '⚠', color: '#f59e0b', textColor: '#1f1300' },
-};
 export const BADGE_CLEAR_MS = { running: 120000, success: 4000, error: 6000, warning: 6000 };
 
 // A2-01：Chrome 里 setTimeout/clearTimeout 脱离 globalThis 调用会抛 "Illegal invocation"，
@@ -86,7 +80,7 @@ export function createActionBadge(actionApi, timers = defaultTimers, { onError =
         clear(tabId);
         return true;
       }
-      // ok 也可以直接传状态名（AF3-01：'warning'）
+      // ok 也可以直接传状态名（例如 'warning'）
       show(tabId, typeof ok === 'string' && BADGE[ok] ? ok : (ok ? 'success' : 'error'));
       return true;
     },

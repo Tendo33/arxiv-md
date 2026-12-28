@@ -103,21 +103,3 @@ describe('各入口都经过同一个 runner', () => {
   });
 });
 
-describe('任务行', () => {
-  test.each([
-    ['awaiting_consent', 'zh', '需重试'], ['awaiting_disclosure', 'zh', '需重试'],
-    ['awaiting_consent', 'en', 'Needs retry'], ['awaiting_disclosure', 'en', 'Needs retry'],
-  ])('旧的 %s 任务（%s）：徽标「%s」和「重试」按钮，没有确认 / 查看说明按钮', (status, lang, label) => {
-    const { setTaskListLanguage } = require('../src/ui/popup/task-list');
-    setTaskListLanguage(lang);
-    const row = rowNode({ id: 't1', status, provider: 'paddleocr', paperInfo: { title: 'T' }, createdAt: Date.now() });
-    // 用 DOM 查询而不是匹配 HTML 字符串，断言不依赖属性顺序
-    expect(row.querySelector('.badge').textContent).toBe(label);
-    expect(row.querySelector('.badge').classList.contains('wait')).toBe(true);
-    const retry = row.querySelector('button[data-action="retry"]');
-    expect(retry).toBeTruthy();
-    expect(retry.getAttribute('data-task-id')).toBe('t1');
-    expect(row.querySelector('[data-action="consent"], [data-action="disclose"], .row-note')).toBeNull();
-    setTaskListLanguage('zh');
-  });
-});

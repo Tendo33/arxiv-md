@@ -8,7 +8,7 @@
 
 按钮会注入到 `https://arxiv.org/abs/*` 这类摘要页，并插在 `Submission history` 下方。项目虽然也给 `pdf/*` 页面加载了 content script，但当前按钮注入逻辑只在摘要页执行。
 
-### 2. `Markdown` 按钮到底会做什么？
+### 2. 「保存 Markdown」按钮到底会做什么？
 
 这取决于设置页里的默认模式：
 

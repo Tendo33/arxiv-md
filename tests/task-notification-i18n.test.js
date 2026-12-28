@@ -35,13 +35,13 @@ describe('已知 reason / code', () => {
   const err = () => new ParseError('PROVIDER_FAILED', { provider: 'mineru', reason: 'forbidden_empty', httpStatus: 403, message: 'RAW-403 secret body' });
   test('zh：reason=forbidden_empty → err_reason_forbidden_empty', async () => {
     const c = await send('zh', 'failed', err());
-    expect(c.title).toBe('❌ PDF 解析失败（MinerU）');
+    expect(c.title).toBe('PDF 没有解析成功（MinerU）');
     expect(c.message).toContain(translations.zh.err_reason_forbidden_empty.replace('{provider}', 'MinerU'));
     expect(c.message).not.toContain('RAW-403');
   });
   test('en：reason=forbidden_empty → 英文，且无中文', async () => {
     const c = await send('en', 'failed', err());
-    expect(c.title).toBe('❌ PDF parsing failed (MinerU)');
+    expect(c.title).toBe('PDF not parsed (MinerU)');
     expect(c.message).toContain(translations.en.err_reason_forbidden_empty.replace('{provider}', 'MinerU'));
     expect(c.message).not.toContain('RAW-403');
     expect(c.title + c.message.replace(task.paperInfo.title, '')).not.toMatch(han);
@@ -83,11 +83,11 @@ test('扩展设置优先于浏览器语言：浏览器 en、设置 zh → 中文
 
 test('完成通知也按设置语言；1.2.2 起没有待确认通知', async () => {
   let c = await send('en', 'completed', 'x.md');
-  expect(c.title).toBe('✅ PDF parsed (MinerU)');
-  expect(c.buttons).toEqual([{ title: 'View task' }]);
+  expect(c.title).toBe('PDF parsed (MinerU)');
+  expect(c.buttons).toEqual([{ title: 'View' }]);
   chrome.notifications.create.mockClear();
   c = await send('zh', 'completed', 'x.md');
-  expect(c.buttons).toEqual([{ title: '查看任务' }]);
+  expect(c.buttons).toEqual([{ title: '查看' }]);
   chrome.notifications.create.mockClear();
   c = await send('en', 'completed', 'x.md');
   expect(c.title + c.message.replace(task.paperInfo.title, '')).not.toMatch(han);

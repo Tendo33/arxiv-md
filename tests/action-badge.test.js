@@ -1,4 +1,5 @@
-import { createActionBadge, conversionBadgeState, BADGE, BADGE_CLEAR_MS } from '../src/background/action-badge';
+import { createActionBadge, conversionBadgeState, BADGE_CLEAR_MS } from '../src/background/action-badge';
+import { BADGE } from '../src/utils/toolbar';
 import { triggerConversionInActiveTab } from '../src/background/message-guards';
 
 function stub() {
@@ -30,14 +31,14 @@ describe('Round 2 审查：快捷键转换的工具栏徽标反馈', () => {
     expect(state[5].text).toBe('');
   });
 
-  test('失败显示红色 !，旧的“进行中”定时器不会提前清掉结果', () => {
+  test('失败显示 ×，旧的“进行中”定时器不会提前清掉结果', () => {
     const { state, timers, action, t } = stub();
     const badge = createActionBadge(action, t);
     badge.shortcutStarted(9);
     badge.finish(9, false);
-    expect(state[9]).toEqual({ text: '!', color: BADGE.error.color });
+    expect(state[9]).toEqual({ text: '×', color: BADGE.error.color });
     timers[0].fn(); // running 的定时器已被 clearTimeout 作废
-    expect(state[9].text).toBe('!');
+    expect(state[9].text).toBe('×');
     timers[1].fn();
     expect(state[9].text).toBe('');
   });
@@ -75,4 +76,13 @@ describe('Round 2 审查：快捷键转换的工具栏徽标反馈', () => {
       expect(badge.isTracking(11)).toBe(false);
     });
   });
+});
+
+test('四种状态各有各的符号，不靠颜色也分得清；文字颜色都写明，对比度至少 4.5:1', () => {
+  const light = (hex) => { const [r, g, b] = hex.match(/\w\w/g).map((x) => { const v = parseInt(x, 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  expect(new Set(Object.values(BADGE).map((b) => b.text)).size).toBe(4);
+  for (const { color, textColor } of Object.values(BADGE)) {
+    const [a, b] = [light(color), light(textColor)].sort((x, y) => y - x);
+    expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
+  }
 });

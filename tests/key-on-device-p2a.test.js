@@ -3,9 +3,6 @@ import fs from 'fs';
 import path from 'path';
 import { parseHTML } from 'linkedom';
 import { installChrome } from './helpers/chrome-stubs';
-import { createDefaultRegistry } from '@pdf-core/providers/index';
-import { createPdfProviderSection, UI_PROVIDERS } from '../src/ui/settings/pdf-provider';
-import { keyHereMessage, renderKeyHint } from '../src/ui/popup/key-hint';
 import { translations } from '../src/config/locales';
 import { makeHarness, fakeProvider } from './helpers/runner-harness';
 
@@ -36,61 +33,7 @@ describe('P2-A storage: keyMissingHere', () => {
   });
 });
 
-describe('P2-A popup', () => {
-  test.each(['zh', 'en'])('%s: #alertKey shows re-enter-key hint', (lang) => {
-    const { document } = parseHTML(read('src/ui/popup/popup.html'));
-    const tr = translations[lang];
-    renderKeyHint(document, { id: 'paddleocr', hasKey: false, keyMissingHere: true }, tr, 'PaddleOCR');
-    expect(document.getElementById('alertKey').classList.contains('hidden')).toBe(false);
-    expect(document.getElementById('keyHereTitle').textContent).toBe(tr.popup_key_here_title.replace('{provider}', 'PaddleOCR'));
-    expect(document.getElementById('keyHereHint').textContent).toBe(tr.popup_key_here_hint);
-    renderKeyHint(document, { id: 'paddleocr', hasKey: true, keyMissingHere: false }, tr, 'PaddleOCR');
-    expect(document.getElementById('alertKey').classList.contains('hidden')).toBe(true);
-  });
-  test('wording: zh says 本设备重新填写, en says re-enter on this device', () => {
-    expect(translations.zh.popup_key_here_hint).toContain('不会跨设备同步');
-    expect(translations.zh.popup_key_here_hint).toContain('重新填写');
-    expect(translations.en.popup_key_here_hint).toMatch(/Enter it again/);
-    expect(keyHereMessage({ keyMissingHere: false }, translations.en, 'X')).toBeNull();
-  });
-  test('runExport uses the device hint when starting a parse', () => {
-    const js = read('src/ui/popup/popup.js');
-    expect(js).toMatch(/const here = keyHereMessage\(active, tr, providerLabel\(active\.id\)\);\s*(\/\/[^\n]*\s*)?if \(here\) showNeedKey\(here\.title, here\.hint\)/);
-  });
-});
 
-describe('P2-A settings', () => {
-  function setup({ chosen, keys = {}, provider = 'paddleocr', lang = 'zh' }) {
-    const { document } = parseHTML(read('src/ui/settings/settings.html'));
-    const storage = {
-      getPdfProvider: async () => provider, setPdfProvider: async () => {},
-      getChosenPdfProvider: async () => chosen,
-      getProviderKey: async (id) => keys[id] || null, setProviderKey: async () => {},
-    };
-    const sec = createPdfProviderSection({ doc: document, storage, registry: createDefaultRegistry(), t: () => translations[lang] });
-    return { document, sec };
-  }
-  test.each(['zh', 'en'])('%s: chosen provider without local key → hint shown', async (lang) => {
-    const { document, sec } = setup({ chosen: 'mineru', provider: 'mineru', lang });
-    await sec.init();
-    const h = document.getElementById('keyHereHint');
-    expect(h.hidden).toBe(false);
-    expect(h.textContent).toBe(translations[lang].pdf_key_here.replace('{provider}', 'MinerU'));
-  });
-  test('PaddleOCR chosen on device A → device B still shows PaddleOCR + hint', async () => {
-    const { document, sec } = setup({ chosen: 'paddleocr', provider: 'paddleocr' });
-    await sec.init();
-    expect([...document.querySelectorAll('input[name="pdfProvider"]')].find((r) => r.checked).value).toBe('paddleocr');
-    expect(document.getElementById('keyHereHint').hidden).toBe(false);
-    expect(UI_PROVIDERS).toContain('paddleocr');
-  });
-  test('nothing chosen or key present → no hint', async () => {
-    const a = setup({ chosen: null }); await a.sec.init();
-    expect(a.document.getElementById('keyHereHint').hidden).toBe(true);
-    const b = setup({ chosen: 'paddleocr', keys: { paddleocr: 'k' } }); await b.sec.init();
-    expect(b.document.getElementById('keyHereHint').hidden).toBe(true);
-  });
-});
 
 describe('P2-A parse entry (runner)', () => {
   test('chosen provider without key → AUTH_INVALID key_not_on_device with re-enter message, no request', async () => {

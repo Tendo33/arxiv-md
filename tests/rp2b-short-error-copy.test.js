@@ -1,14 +1,11 @@
 // rp2b（设计复核 46ecc9e ①②）：已单独显示后端名的地方（popup 任务行、设置页「{provider} 解析失败：」）
 // 用不带后端名的 err_short_*；通知 / 页面卡片继续用带 {provider} 的 err_* / err_reason_*
-import fs from 'fs';
-import path from 'path';
-import { parseHTML } from 'linkedom';
 import { translations } from '@config/locales';
 import { ALL_ERROR_CODES, ParseError } from '@pdf-core/errors';
 import { providerLabel } from '@config/pdf-providers';
 import { createDefaultRegistry } from '@pdf-core/providers/index';
 import { taskErrorText } from '../src/ui/popup/task-error-text';
-import { createPdfProviderSection } from '../src/ui/settings/pdf-provider';
+import { testKey } from '../src/ui/settings/pdf-actions';
 
 const { zh, en } = translations;
 const DESIGN = {
@@ -86,18 +83,7 @@ describe.each(['zh', 'en'])('通知 %s：没有单独的后端名，继续带 {p
   });
 });
 
-const html = fs.readFileSync(path.join(__dirname, '../src/ui/settings/settings.html'), 'utf8');
-async function settingsRow(lang, error) {
-  const { document } = parseHTML(html);
-  const base = createDefaultRegistry();
-  const p = { ...base.get('paddleocr'), testConnection: async () => ({ ok: false, error }) };
-  const registry = { ...base, get: (id) => (id === 'paddleocr' ? p : base.get(id)), list: base.list ? base.list.bind(base) : undefined };
-  const storage = { getPdfProvider: async () => 'paddleocr', setPdfProvider: async () => {}, getProviderKey: async () => 'fixture-key', setProviderKey: async () => {} };
-  const sec = createPdfProviderSection({ doc: document, storage, registry, t: () => translations[lang] });
-  await sec.init();
-  await sec.onTest();
-  return document.getElementById('tokenStatus').textContent;
-}
+const settingsRow = async (lang, error) => (await testKey({ ...createDefaultRegistry().get('paddleocr'), testConnection: async () => ({ ok: false, error }) }, 'fixture-key', translations[lang])).text;
 
 describe.each(['zh', 'en'])('设置页错误行 %s：后端名最多出现一次', (lang) => {
   const errs = [

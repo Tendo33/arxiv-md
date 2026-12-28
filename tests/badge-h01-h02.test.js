@@ -54,7 +54,7 @@ describe('H-01 background/index.js 接线：CONVERT_PAPER 返回 success:false �
     });
     await new Promise((r) => realSetTimeout(r, 10));
     expect(resp).toBeTruthy();
-    expect(action.state[21].text).toBe('!');
+    expect(action.state[21].text).toBe('×');
     const clear = pending.find(([, ms]) => ms === 6000);
     expect(clear).toBeTruthy();
     clear[0]();
@@ -71,18 +71,12 @@ describe('H-02 content 提前失败上报 SW', () => {
     expect(m).toBeTruthy();
     expect(m[1]).toMatch(/showError\(t\.content_error_offline, /);
   });
-  test('showError 调用 reportShortcutFailure → SHORTCUT_RESULT ok:false', () => {
-    const body = ui.match(/export function showError[\s\S]*?\n}\n/)[0];
-    expect(body).toMatch(/reportShortcutFailure\(\)/);
-    expect(ui).toMatch(/export function reportShortcutFailure\(\) \{ sendShortcutResult\(\{ ok: false \}\); \}/);
-    expect(ui).toMatch(/sendMessage\(\{ type: 'SHORTCUT_RESULT', \.\.\.extra \}\)/);
-  });
   test('SW 收到后「…」→「!」，6000 ms 后清除（离线 / 元数据失败同一路径）', () => {
     const a = mkAction(); const t = [];
     const badge = createActionBadge(a, { setTimeout: (fn, ms) => { t.push([fn, ms]); return t.length; }, clearTimeout: () => {} });
     badge.shortcutStarted(5);
     expect(handleShortcutResult(badge, { ok: false }, { id: 'me', tab: { id: 5 } }, 'me')).toBe(true);
-    expect(a.state[5].text).toBe('!');
+    expect(a.state[5].text).toBe('×');
     const c = t.filter(([, ms]) => ms === 6000).pop();
     expect(c).toBeTruthy(); c[0]();
     expect(a.state[5].text).toBe('');
