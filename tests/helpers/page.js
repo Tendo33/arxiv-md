@@ -43,7 +43,7 @@ export function openPage(html, { url = 'https://arxiv.org/abs/2401.00001', sync 
     matchMedia: window.matchMedia, CSS: { escape: (s) => s },
     getComputedStyle: () => ({ backgroundColor: 'rgb(255, 255, 255)', getPropertyValue: () => '' }),
     MutationObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} disconnect() {} },
-    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    requestAnimationFrame: (fn) => setImmediate(fn),
     innerWidth: 1280, innerHeight: 800, addEventListener: () => {}, removeEventListener: () => {},
   });
   Object.defineProperty(global, 'navigator', { configurable: true, value: { userAgent, onLine: true, language: 'zh-CN', clipboard: { writeText: jest.fn(async () => {}) } } });

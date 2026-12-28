@@ -60,6 +60,10 @@ test('文件名模板：边打边看例子，写错了说明原因、不存', as
   await ui.change(ui.$('filenameTemplate'), 'a/b');
   expect(ui.sync.filenameTemplate).not.toBe('a/b');
   expect(ui.text('note-filenameTemplate')).toBeTruthy();
+  await chrome.storage.sync.set({ themePreference: 'dark' }); // 别处改了设置，填错的内容和原因还在
+  await flush();
+  expect(ui.$('filenameTemplate').value).toBe('a/b');
+  expect(ui.text('note-filenameTemplate')).toBeTruthy();
 });
 
 describe('打开哪一栏', () => {
