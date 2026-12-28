@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-28
+
 ### Fixed
 - Algorithm boxes keep every line when they mix steps with code, or hold more than one code listing.
 - Formulas that put math inside `\mbox{…}` (`\mbox{\boldsymbol{\theta}}`, `\mbox{\cal A}`) keep their symbols instead of showing command names as words.
