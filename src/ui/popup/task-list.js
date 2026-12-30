@@ -1,108 +1,107 @@
+// 弹窗里的 PDF 解析任务：一行一个，平时最多 3 个；失败的写出原因
+import logger from '@utils/logger';
 import { translations } from '@config/locales';
 import { TASK_STATUS } from '@config/constants';
 import { providerLabel } from '@config/pdf-providers';
-import { h, svg } from '@utils/dom';
 import { formatTimeAgo } from '@utils/time-ago';
-import { nwNodes } from '../settings/nw-segments';
+import { ask, h, icon } from '@utils/ui-dom';
+import { recentTasks } from './page-context';
 import { taskErrorText, taskErrorTitle } from './task-error-text';
-import { rowErrSegments } from './row-err-segments';
 
-// 设计 D3（AX-07）：已知中文短文案按语义段包 .nw，段内不断行
-const errNodes = (doc, text) => { const seg = rowErrSegments(text); return seg ? seg.map((x) => h(doc, 'span', { class: 'nw' }, [x])) : [text]; };
+const SHOWN = 3;
+const WORKING = [TASK_STATUS.PENDING, TASK_STATUS.PROCESSING];
+// 1.2.2 前留下的 awaiting_* 任务：点重试直接解析
+const NEEDS_RETRY = [TASK_STATUS.FAILED, TASK_STATUS.AWAITING_CONSENT, TASK_STATUS.AWAITING_DISCLOSURE];
 
-let currentLang = 'en';
-
-export function setTaskListLanguage(lang) {
-  currentLang = lang || 'en';
-}
-
-// release-polish AR-04：任务行全部用 DOM API 构建（标题 / 错误来自远端数据），不再拼 HTML 字符串赋给 innerHTML
-const DOWNLOAD_ICON_SPEC = [
-  'svg',
-  { 'aria-hidden': 'true', viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none', stroke: 'currentColor', 'stroke-width': '2' },
-  [['path', { d: 'M12 3v12m0 0 4-4m-4 4-4-4M5 21h14' }]],
-];
-
-/**
- * Round 3 C-2：popup v2 的紧凑行（徽标 · 标题 · 时间 · 操作）
- */
-export function createTaskRow(task, doc = globalThis.document) {
-  const t = translations[currentLang];
+/** @param {{ retry: Function, remove: Function }} on */
+export function createTaskRow(task, lang, on) {
+  const t = translations[lang];
   const { id, status, progress, paperInfo = {}, createdAt, zipUrl } = task;
-  // R4-03：失败原因按错误码 / reason 显示当前语言的白话（见 task-error-text.js），原文只放 title
-  const error = status === TASK_STATUS.FAILED ? taskErrorText(task, t, providerLabel) : task.error;
   const title = paperInfo.title || paperInfo.arxivId || '';
-  // 设计验收 R3 建议 1：行内用短格式（11 min. ago），给标题留宽度
-  const timeAgo = formatTimeAgo(createdAt, currentLang, t.popup_time_just_now, Date.now(), 'narrow');
-  const map = {
-    [TASK_STATUS.PENDING]: ['run', t.popup_status_pending],
-    [TASK_STATUS.PROCESSING]: ['run', t.popup_status_processing],
-    [TASK_STATUS.COMPLETED]: ['ok', t.popup_status_completed],
-    [TASK_STATUS.FAILED]: ['err', t.popup_status_failed],
-    // 1.2.2 前留下的 awaiting_* 任务：显示「需重试」，点重试直接解析
-    [TASK_STATUS.AWAITING_CONSENT]: ['wait', t.popup_status_needs_retry],
-    [TASK_STATUS.AWAITING_DISCLOSURE]: ['wait', t.popup_status_needs_retry],
+  const state = {
+    [TASK_STATUS.PENDING]: t.popup_status_pending,
+    [TASK_STATUS.PROCESSING]: `${t.popup_status_processing} ${Number(progress) || 0}%`,
+    [TASK_STATUS.COMPLETED]: formatTimeAgo(createdAt, lang, t.popup_time_just_now, Date.now(), 'narrow'),
+    [TASK_STATUS.FAILED]: t.popup_status_failed,
+  }[status] || t.popup_status_needs_retry;
+  const failed = status === TASK_STATUS.FAILED;
+  // 失败原因按错误码说白话；认不出的原文只放 title
+  const why = failed ? taskErrorText(task, t) : status === TASK_STATUS.PENDING && task.dnrReinitWaitSince != null ? t.popup_note_dnr_wait : '';
+  return h('li', { 'data-task-id': id, 'data-status': status },
+    h('span', { class: 'name', title: task.filename ? `${title}\n${t.content_result_saved.replace('{filename}', task.filename)}` : title, text: title }),
+    h('div', { class: 'row' },
+      h('small', { class: failed && 'bad', title: providerLabel(task.provider), text: state }),
+      status === TASK_STATUS.COMPLETED && zipUrl && h('button', { class: 'link', 'data-action': 'download', text: t.popup_action_download, onclick: () => chrome.downloads.download({ url: zipUrl }) }),
+      NEEDS_RETRY.includes(status) && h('button', { class: 'link', 'data-action': 'retry', text: t.popup_action_retry, onclick: () => on.retry(id) })),
+    h('button', { class: 'icon-btn', 'data-action': 'delete', title: t.popup_action_delete, 'aria-label': `${t.popup_action_delete} ${title}`, onclick: () => on.remove(id) }, icon('close', 14)),
+    why && h('small', { class: 'why', title: failed ? taskErrorTitle(task, why) : null, role: failed ? null : 'status', text: why }));
+}
+
+/** @returns {Element} 自己读任务、跟着后台更新；没有任务时隐藏 */
+export function createTaskList({ lang, onResize = () => {} }) {
+  const t = translations[lang];
+  const root = h('section', { id: 'tasks', class: 'list', hidden: true });
+  const said = h('p', { class: 'sr-only', role: 'status' });
+  let tasks = [];
+  let all = false;
+
+  async function call(message, failText, okText = '') {
+    const res = await chrome.runtime.sendMessage(message).catch((error) => { logger.error(`${message.type} failed:`, error); });
+    said.textContent = res?.success ? okText : failText;
+    if (!res?.success) note(failText);
+    await load();
+  }
+  let noteText = '';
+  function note(text) { noteText = text; }
+
+  const on = {
+    retry: (taskId) => call({ type: 'RETRY_TASK', taskId }, t.popup_toast_retry_failed, t.popup_toast_retry_success),
+    async remove(taskId) {
+      if (await ask({ title: t.popup_confirm_delete, yes: t.popup_btn_confirm, no: t.popup_btn_cancel })) await call({ type: 'DELETE_TASK', taskId }, t.popup_toast_delete_failed, t.popup_toast_delete_success);
+    },
+    async clear() {
+      if (await ask({ title: t.popup_confirm_clear, yes: t.popup_btn_confirm, no: t.popup_btn_cancel })) await call({ type: 'CLEAR_COMPLETED_TASKS' }, t.popup_toast_clear_failed, '');
+    },
   };
-  const [cls, label] = map[status] || ['idle', t.popup_status_unknown];
-  const busy = status === TASK_STATUS.PENDING || status === TASK_STATUS.PROCESSING;
-  const eid = String(id ?? '');
-  const act = [];
-  if (status === TASK_STATUS.COMPLETED && zipUrl) {
-    act.push(h(doc, 'button', { class: 'btn btn-ghost btn-dl', 'data-action': 'download', 'data-url': zipUrl, title: t.popup_action_download, 'aria-label': t.popup_action_download },
-      [svg(doc, DOWNLOAD_ICON_SPEC), h(doc, 'span', { class: 'lbl' }, [` ${t.popup_action_download}`])]));
-  } else if (status === TASK_STATUS.FAILED || status === TASK_STATUS.AWAITING_CONSENT || status === TASK_STATUS.AWAITING_DISCLOSURE) {
-    act.push(h(doc, 'button', { class: 'btn btn-ghost', 'data-action': 'retry', 'data-task-id': eid }, [t.popup_action_retry]));
-  }
-  act.push(h(doc, 'button', { class: 'btn btn-ghost', 'data-action': 'delete', 'data-task-id': eid, title: t.popup_action_delete, 'aria-label': t.popup_action_delete }, ['×']));
-  const side = busy ? h(doc, 'small', { class: 'pct' }, [`${Number(progress) || 0}%`]) : h(doc, 'small', { class: 't' }, [String(timeAgo)]);
-  const row = h(doc, 'div', { class: 'row', 'data-task-id': eid, 'data-status': status ?? '' }, [
-    h(doc, 'span', { class: `badge ${cls}` }, [String(label ?? '')]),
-    h(doc, 'span', { class: 'n', title: task.filename ? `${title}\n${t.content_result_saved.replace('{filename}', task.filename)}` : title }, [title]),
-    h(doc, 'span', { class: 'prov' }, [providerLabel(task.provider)]),
-    side,
-    h(doc, 'span', { class: 'row-act' }, act),
-  ]);
-  // 设计 NTF4：失败原因最多两行（CSS line-clamp），完整原文放在 title 里
-  if (status === TASK_STATUS.FAILED && error) row.append(h(doc, 'span', { class: 'row-err', title: taskErrorTitle(task, String(error)) }, [
-    // rp2c（设计终验 ①）：窄宽可见的后端名前缀；aria-hidden，读屏只读 .prov 那一次；title 仍只放原因
-    h(doc, 'span', { class: 'row-err-prov', 'aria-hidden': 'true' }, [`${providerLabel(task.provider)} · `]),
-    ...errNodes(doc, String(error)),
-  ]));
-  // QA P2-DNR + 审查 P3(a)：等扩展页关闭后自重载的任务，明确说明在等什么、要用户做什么
-  if (status === TASK_STATUS.PENDING && task.dnrReinitWaitSince != null) row.append(h(doc, 'span', { class: 'row-note', role: 'status' }, nwNodes(doc, 'popup_note_dnr_wait', t.popup_note_dnr_wait, currentLang))); // 设计复验 6a49976 裁定 3：zh 用 .nw 分段
-  return row;
-}
 
-/**
- * 把任务行渲染进列表（replaceChildren，不经 innerHTML）。
- * A2-02：单条任务数据损坏只跳过这一条，不让整个列表变空。
- */
-export function renderTaskRows(listEl, tasks, doc = listEl.ownerDocument) {
-  const rows = [];
-  for (const task of tasks || []) {
-    try {
-      rows.push(createTaskRow(task, doc));
-    } catch (err) {
-      console.warn('Skip broken task:', task && task.id, err);
+  function draw() {
+    root.hidden = !tasks.length;
+    const focused = root.contains(document.activeElement) ? { id: document.activeElement.closest('li')?.dataset.taskId, action: document.activeElement.dataset.action } : null;
+    const rows = [];
+    for (const task of recentTasks(tasks, all ? Infinity : SHOWN)) {
+      try { rows.push(createTaskRow(task, lang, on)); } catch (error) { logger.warn('Skip broken task:', task?.id, error); } // 坏一条不影响其余
     }
+    const over = tasks.length > SHOWN;
+    const finished = all && tasks.some((x) => !WORKING.includes(x.status));
+    root.replaceChildren(
+      h('div', { class: 'list-top' }, h('h2', { text: t.popup_recent }), h('span', { class: 'row' },
+        finished && h('button', { id: 'tasks-clear', class: 'link link-quiet', text: t.popup_btn_clear_completed, onclick: on.clear }),
+        over && h('button', { id: 'tasks-all', class: 'link link-quiet', 'aria-expanded': String(all), text: all ? t.popup_recent_less : t.popup_recent_all.replace('{n}', tasks.length), onclick: () => { all = !all; draw(); root.querySelector('#tasks-all')?.focus(); } }))),
+      noteText && h('p', { class: 'bad', text: noteText }),
+      h('ul', { class: all && over ? 'is-open' : null, tabindex: all && over ? '0' : null, 'aria-label': t.popup_recent }, rows),
+      said,
+    );
+    noteText = '';
+    // 重画会换掉行里的按钮，焦点按任务找回来
+    if (focused) (root.querySelector(`[data-task-id="${CSS.escape(focused.id || '')}"] [data-action]`) || root.querySelector('button'))?.focus();
+    onResize();
   }
-  listEl.replaceChildren(...rows);
-  return rows;
-}
 
-/**
- * 设计裁定 R-2（原话「左边与标题文字对齐」）：.row-note 的左缘对齐 .n 的文字左缘。
- * 360/375 时标题在徽标之后，≤340 时标题换到整行，所以缩进量随宽度和徽标文案变化，只能量出来：
- * 写到行上的 --note-indent，CSS 用它做 margin-left，并从 flex-basis 里扣掉，不会溢出。
- */
-export function alignRowNotes(listEl) {
-  if (!listEl) return;
-  for (const row of listEl.querySelectorAll('.row')) {
-    const note = row.querySelector('.row-note');
-    const n = row.querySelector('.n');
-    if (!note || !n) continue;
-    row.style.removeProperty('--note-indent');
-    const indent = n.getBoundingClientRect().left - note.getBoundingClientRect().left;
-    if (indent > 0.01) row.style.setProperty('--note-indent', `${Math.round(indent * 100) / 100}px`);
+  async function load() {
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'GET_TASKS' });
+      if (!res?.success) throw new Error(res?.error);
+      tasks = res.tasks || [];
+      draw();
+    } catch (error) { logger.error('Failed to load tasks:', error); }
   }
+
+  let timer;
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.mineruTasks) return;
+    clearTimeout(timer);
+    timer = setTimeout(load, 120);
+  });
+  load();
+  return root;
 }

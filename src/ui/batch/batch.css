@@ -1,54 +1,74 @@
-/* 批量导出页；颜色和按钮来自 ui-v3.css */
-body { min-height: 100vh; margin: 0; background: var(--canvas); color: var(--text); font: 14px/1.6 var(--font-sans); }
-.page { max-width: 720px; margin: 0 auto; padding: clamp(20px, 4vw, 40px) 20px 56px; display: grid; gap: 24px; }
-header { display: flex; gap: 12px; align-items: flex-start; }
-h1 { margin: 0; font-size: 20px; line-height: 34px; letter-spacing: -0.02em; }
-h2 { margin: 0; font-size: 14px; font-weight: 600; flex: 1 1 auto; font-variant-numeric: tabular-nums; }
-p { margin: 0; color: var(--text-2); }
-.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 16px; }
+/* 批量导出页：左边加论文，右边看进度。颜色、按钮和勾选框来自 ui.css */
+body { font-size: 14px; }
+main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 36px 72px; max-width: 1120px; margin: 0 auto; padding: 56px 24px 96px; }
+main:has(#queue.is-empty) { grid-template-columns: minmax(0, 1fr); max-width: 728px; } /* 还没有进度可看：只有一栏 */
+header { grid-column: 1 / -1; }
+header img { display: block; margin-bottom: 14px; }
+h1 { font: 600 38px/1.2 var(--title-font); letter-spacing: -0.01em; }
+:lang(zh) h1 { font-size: 34px; line-height: 1.35; letter-spacing: 0; }
+h2 { font-size: var(--t-l); font-weight: 600; line-height: 1.5; }
+header p { margin-top: 6px; max-width: 72ch; text-wrap: balance; color: var(--ink-2); }
+#target { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 2px; }
+#targetText { color: var(--ink); font-weight: 500; }
+
+.add { display: grid; gap: 40px; align-content: start; min-width: 0; }
 form { display: grid; gap: 10px; }
-form label { font-weight: 600; }
-form p { font-size: 12.5px; }
-#found:empty { display: none; }
-textarea.field { width: 100%; height: auto; min-height: 132px; padding: 10px 12px; font: 13px/1.6 var(--font-mono); resize: vertical; }
-.row { display: flex; flex-wrap: wrap; gap: 8px; }
-.row .btn { min-height: 38px; padding: 0 16px; }
-.link-btn { padding: 0; border: 0; background: none; color: var(--brand-text); font: inherit; cursor: pointer; text-underline-offset: 3px; }
-.link-btn:hover { text-decoration: underline; }
-#queue { display: grid; gap: 10px; }
-.queue-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#list { list-style: none; margin: 0; padding: 0; }
-#list li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; }
-#list li + li { border-top: 1px solid var(--border); }
-#list .badge { flex: none; min-width: 72px; justify-content: center; margin-top: 1px; }
-#list .what { flex: 1 1 auto; min-width: 0; }
-#list a { color: var(--text); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
-#list a:hover { text-decoration: underline; text-underline-offset: 3px; }
-#list .note { display: block; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
-#list .remove { flex: none; width: 28px; height: 28px; padding: 0; color: var(--text-2); }
-.pick-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-#pickStatus:empty { display: none; }
+form > label { font-size: var(--t-l); font-weight: 600; }
+form p { color: var(--ink-2); font-size: var(--t-m); text-wrap: pretty; }
+form p:empty { display: none; }
+textarea.field { min-height: 128px; padding: 12px 14px; font: 13.5px/1.7 var(--mono); }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn { min-height: 40px; padding-inline: 18px; font-variant-numeric: tabular-nums; }
+
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.head .check { font-variant-numeric: tabular-nums; }
 #pickRetry { justify-self: start; }
-#pickList { list-style: none; margin: 0 -16px; padding: 0; border-top: 1px solid var(--border); max-height: min(56vh, 520px); overflow-y: auto; overscroll-behavior: contain; }
-#pickList li + li { border-top: 1px solid var(--border); }
-#pickList label { display: grid; grid-template-columns: 18px 1fr; gap: 0 12px; padding: 10px 16px; font-weight: 400; cursor: pointer; }
-#pickList label:hover { background: var(--surface-2); }
+#pickList { max-height: min(62vh, 640px); overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--line); scrollbar-width: thin; }
+#pickList li + li { border-top: 1px solid var(--line); }
+#pickList label { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 14px; padding: 12px; cursor: pointer; }
 #pickList label:has(:checked) { background: var(--brand-soft); }
-#pickList label:has(:disabled) { cursor: default; background: none; }
-#pickList label:has(:disabled) .name { color: var(--text-2); }
-#pick input { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--brand); }
-#pick input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-#pickList .name { font-weight: 500; overflow-wrap: anywhere; }
-#pickList .by { grid-column: 2; font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pick-all { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; font-weight: 500; cursor: pointer; }
-.pick-all input { margin: 0 !important; }
-.pick-foot { margin: -10px -16px 0; padding: 12px 16px 0; border-top: 1px solid var(--border); }
-.pick-foot .btn { min-height: 38px; padding: 0 16px; font-variant-numeric: tabular-nums; }
-.hidden { display: none !important; }
-@media (max-width: 480px) {
-  .pick-foot .btn { width: 100%; }
-  #pickList { max-height: 60vh; }
-  #list li { flex-wrap: wrap; gap: 6px 10px; }
-  #list .what { order: 3; flex-basis: 100%; }
-  #list .remove { margin-left: auto; }
+#pickList label:hover .name { color: var(--brand-ink); }
+#pickList label:has(:disabled) { cursor: default; }
+#pickList label:has(:disabled) .name { color: var(--ink-2); }
+#pickList input { margin-top: 3px; }
+.name { font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.by { grid-column: 2; overflow: hidden; color: var(--ink-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
+
+#queue { position: sticky; top: 40px; align-self: start; min-width: 0; }
+#queue h2 { font: 600 var(--t-2xl)/1.3 var(--title-font); font-variant-numeric: tabular-nums; }
+#queue.is-empty h2 { padding-top: 16px; border-top: 1px solid var(--line); color: var(--ink-2); font: 400 13px/1.65 var(--font); }
+#queue.is-empty > :not(h2) { display: none; }
+.bar { height: 4px; margin: 14px 0 16px; overflow: hidden; border-radius: 2px; background: var(--fill-hover); }
+.bar i { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--brand); }
+#paused { margin-bottom: 14px; padding: 10px 14px; border-radius: var(--r); background: var(--warn-soft); }
+#paused b { display: block; color: var(--warn); font-weight: 600; }
+#clear { margin-left: 6px; }
+#controls:not(:has(> :not(.hidden))) { display: none; }
+#list { max-height: calc(100vh - 220px); margin-top: 18px; overflow-y: auto; border-top: 1px solid var(--line); scrollbar-width: thin; }
+#list li { display: grid; grid-template-columns: 18px minmax(0, 1fr) 28px; gap: 0 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.mark { margin-top: 2px; color: var(--ink-2); }
+[data-state="done"] .mark { color: var(--good); }
+[data-state="done"].is-partial .mark { color: var(--warn); }
+[data-state="failed"] .mark { color: var(--bad); }
+[data-state="running"] .mark { color: var(--brand-ink); }
+#list a { display: inline-block; margin-block: -4px; padding-block: 4px; color: var(--ink); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+#list a:hover { text-decoration: underline; }
+[data-state="waiting"] a { font-weight: 400; }
+.note { display: block; color: var(--ink-2); font-size: var(--t-s); line-height: 1.55; overflow-wrap: anywhere; }
+[data-state="failed"] .note { color: var(--bad); }
+.remove { width: 28px; height: 28px; margin-top: -3px; }
+
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width var(--move) var(--ease); } }
+@media (forced-colors: active) { .bar { border: 1px solid CanvasText; } .bar i { background: Highlight; } }
+@media (max-width: 860px) {
+  main, main:has(#queue.is-empty) { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 28px 20px 64px; }
+  h1 { font-size: 30px; }
+  :lang(zh) h1 { font-size: 28px; }
+  #queue { position: static; }
+  #queue:not(.is-empty) { order: -1; }
+  header { order: -2; }
+  #list, #pickList { max-height: none; }
+  .foot { position: sticky; bottom: 0; padding: 10px 0; background: var(--paper); }
+  .foot .btn, #add, #tabs { width: 100%; }
+  .btn { min-height: 44px; }
 }

@@ -4,6 +4,7 @@ import { translations } from '@config/locales';
 import { defaultTimers } from './action-badge';
 import { providerLabel } from '@config/pdf-providers';
 import { browserDefaultLanguage } from '@utils/browser-language';
+import { shortcutOf, withShortcut } from '@utils/toolbar';
 
 export const PAGE_PATTERNS = [
   'https://arxiv.org/abs/*',
@@ -36,11 +37,8 @@ export function arxivIdFromLink(url, isValid) {
 /** 生成菜单项（纯函数） */
 export function buildMenuItems(lang, { shortcut = '', hasToken = false, provider = 'mineru' } = {}) {
   const t = translations[lang] || translations.en;
-  const pageTitle = shortcut
-    ? t.menu_with_shortcut.replace('{label}', t.menu_page_download).replace('{shortcut}', shortcut)
-    : t.menu_page_download;
   // R4-15：id 保持 page-mineru（兼容）；只在当前后端已配 Key 时显示
-  const items = [{ id: MENU.PAGE, title: pageTitle, contexts: ['page'], documentUrlPatterns: PAGE_PATTERNS }];
+  const items = [{ id: MENU.PAGE, title: withShortcut(t.menu_page_download, shortcut), contexts: ['page'], documentUrlPatterns: PAGE_PATTERNS }];
   if (hasToken) {
     items.push({
       id: MENU.MINERU, contexts: ['page'], documentUrlPatterns: PAGE_PATTERNS,
@@ -66,11 +64,7 @@ export function createContextMenus({ menus, tabs, runtime, commands, storage, is
     const active = await storage.getPdfParseReadiness().catch(() => ({ ready: false, provider: 'paddleocr' }));
     const hasToken = active.ready;
     const provider = active.provider;
-    let shortcut = '';
-    try {
-      const all = commands && commands.getAll ? await commands.getAll() : [];
-      shortcut = (all.find((c) => c.name === 'convert-current-paper') || {}).shortcut || '';
-    } catch { /* 无快捷键 */ }
+    const shortcut = await shortcutOf(commands, 'convert-current-paper');
     await new Promise((r) => menus.removeAll(() => r()));
     buildMenuItems(lang, { shortcut, hasToken, provider }).forEach((item) => {
       menus.create(item, () => { if (runtime.lastError) log(`menu ${item.id}: ${runtime.lastError.message}`); });

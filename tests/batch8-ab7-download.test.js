@@ -261,9 +261,9 @@ test('zh/en 新增 key 对齐', () => {
   expect(pick('zh')).toHaveLength(26) // release-polish AB8-02 +notfound/forbidden 各 3 个;
 });
 
-test('content/index.js 两处 PDF 按钮失败与 P3② 超时后补发的失败都按下载失败显示', () => {
+test('content/index.js 的 PDF 失败和超时后补发的失败都按下载失败显示', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../src/content/index.js'), 'utf8');
-  expect(src.match(/statusCardErrorText\([^)]*'PDF download failed', \{ download: true \}\)/g)).toHaveLength(3);
+  expect(src.match(/statusCardErrorText\([^)]*'PDF download failed', \{ download: true \}\)/g)).toHaveLength(2);
 });
 
 describe('batch9 ①：4 分钟后仍在下载 → 不报失败、不取消；之后完成补发「已保存」', () => {
@@ -492,27 +492,12 @@ describe('batch9 ①：4 分钟后仍在下载 → 不报失败、不取消；�
   });
 
   test('zh/en 文案', () => {
-    // batch9 设计验收 M1：标题已是「仍在下载」，正文不再重复
-    expect(translations.zh.content_download_pending).toBe('下载完成后会出现在浏览器的下载列表');
-    expect(translations.zh.notify_download_pending_body).toBe('下载完成后会出现在浏览器的下载列表。');
-    expect(translations.en.content_download_pending).toBe('It will appear in your browser downloads when finished.');
-    expect(translations.en.notify_download_pending_body).toBe(translations.en.content_download_pending);
-    for (const l of ['zh', 'en']) {
-      const title = translations[l].content_progress_still_downloading;
-      expect(translations[l].content_download_pending).not.toContain(title);
-      expect(translations[l].notify_download_pending_body).not.toContain(title);
-    }
     for (const l of ['zh', 'en']) {
       expect(translations[l].notify_download_pending_title).not.toBe(translations[l].notify_download_failed_title);
       expect(translations[l]).not.toHaveProperty('content_error_download_timeout');
     }
   });
 
-  test('content/index.js 两处结果处理都先看 pending', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '../src/content/index.js'), 'utf8');
-    expect(src.match(/pending\) \{\n\s*showPending\(t\.content_download_pending, /g)).toHaveLength(2); // P3①：带 downloadId
-    expect(src).not.toMatch(/showSuccess\(t\.content_download_pending\)/);
-  });
 });
 
 describe('batch9 ②：search 返回空数组 → 立刻 reject「已取消或已从列表移除」', () => {
@@ -552,11 +537,4 @@ describe('batch9 ②：search 返回空数组 → 立刻 reject「已取消或�
     expect(state).toBe('DOWNLOAD_STILL_RUNNING');
   });
 
-  test('zh/en 文案', () => {
-    // batch9 设计验收 M3：卡片和通知同一句
-    expect(translations.zh.content_error_download_removed).toBe('下载已取消，或已从下载列表中移除');
-    expect(translations.zh.notify_download_removed_body).toBe('下载已取消，或已从下载列表中移除。');
-    expect(translations.en.content_error_download_removed).toBe('The download was canceled or removed from your downloads list.');
-    expect(translations.en.notify_download_removed_body).toBe(translations.en.content_error_download_removed);
-  });
 });

@@ -36,10 +36,10 @@
 
 ## Highlights
 
-- **Official HTML First, Graceful Fallback** — Injects `Markdown`, `PDF`, and `BibTeX` buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and when neither exists tells you so and lets you download the PDF (named after the paper title) or parse it.
+- **Official HTML First, Graceful Fallback** — Adds **Save Markdown**, **Download PDF**, and **Copy BibTeX** buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and when neither exists tells you so and lets you download the PDF (named after the paper title) or parse it.
 - **Look Before You Save** — "Preview & pick" in the popup opens the rendered paper in a new tab. Untick the sections you don't need, watch the token count, then copy or save just that selection.
 - **Math & Academic Structure Intact** — Keeps LaTeX as `$...$` / `$$...$$`, converts tables to GFM (merged-cell tables without math stay HTML), and turns in-text citations into `[^n]` footnotes that show the reference on hover. Supports optional YAML frontmatter (`title`, `arxiv_id`, `source`, `authors`, `year`) and one-click BibTeX copy.
-- **Copy Directly to AI or Notes** — "Copy Markdown" in both the toolbar popup and the post-export result card writes straight to your clipboard without downloading a file—ready for Obsidian, Logseq, Zotero, or an LLM prompt. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused on hover or focus).
+- **Copy Directly to AI or Notes** — "Copy Markdown" in both the toolbar popup and the post-export result card writes straight to your clipboard without downloading a file—ready for Obsidian, Logseq, Zotero, or an LLM prompt. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused on hover or focus). In the bottom right corner, where the card covers the text, a successful save always hides after 10 seconds.
 - **Save straight into your notes** — Pick your notes folder once in Settings; after that, **Save to …** writes the `.md` file and its images (in `images/`) there. If the browser withdraws access, one click in the popup restores it. Browsers that can't write to a folder, such as Firefox, can use **Save to Obsidian** instead (enter your vault name), with a ZIP download for images.
 - **Batch export** — Open **Batch export** at the bottom of the popup, paste IDs, links or a reference list, or add your open paper tabs. Papers are converted one by one in the background with 3 seconds between requests; pause, continue and retry at any time, even after closing the page.
 - **Agent / MCP Local Bridge (Optional, Zero Extra Permissions)** — Disabled by default; connects to loopback `ws://127.0.0.1:17390` with a Pairing Token. Use the unified [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp) router (`npx -y to-md-mcp`, manages arXiv + Zhihu + Journal in one MCP config).
@@ -69,12 +69,12 @@ Open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and 
 ### Usage
 
 1. Open any arXiv paper, e.g. <https://arxiv.org/abs/1706.03762>.
-2. Click `Markdown` on the page to download a `.md` file, or use `PDF` / `BibTeX` for title-named PDFs and citations.
+2. Click **Save Markdown** on the page, or use **Download PDF** / **Copy BibTeX** for title-named PDFs and citations.
 3. Or click the toolbar icon to choose **Export Markdown**, **Copy Markdown**, **PDF parsing**, or **Download PDF**.
 
 | Entry point | What it does |
 | --- | --- |
-| **Page buttons** | Under `Submission history`: `Markdown`, `PDF`, `BibTeX` |
+| **Page buttons** | Under `Submission history`: Save Markdown, Download PDF, Copy BibTeX |
 | **Toolbar popup** | Export buttons, Copy Markdown, and the PDF parsing task list |
 | **Shortcut** | `Alt+Shift+M` (`Option+Shift+M` on macOS) exports the current paper from its abstract, PDF, or HTML page. If the popup shows "No shortcut set", click Set or open `chrome://extensions/shortcuts` |
 | **Context menu** | On a paper page: "Export paper as Markdown" and (once keyed) "Export with PDF parsing"; on an arXiv link: "Export linked arXiv paper as Markdown" |

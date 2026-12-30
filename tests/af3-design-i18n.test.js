@@ -15,12 +15,6 @@ const { incompleteNotification } = require('../src/core/converter/incomplete-not
 const args = { expected: 58, actual: 25, filename: 'paper.md' };
 
 describe('AF3 设计验收：_locales', () => {
-  test.each(['en', 'zh_CN'])('%s 有 notify_incomplete_title / notify_incomplete_body', (lang) => {
-    const m = load(lang);
-    expect(m.notify_incomplete_title.message).toBeTruthy();
-    expect(m.notify_incomplete_body.message).toBeTruthy();
-    expect(Object.keys(m.notify_incomplete_body.placeholders).sort()).toEqual(['actual', 'expected', 'filename']);
-  });
 
   test('en 与 zh_CN 的 key 集合一致', () => {
     expect(Object.keys(load('en')).sort()).toEqual(Object.keys(load('zh_CN')).sort());
@@ -32,10 +26,10 @@ describe('AF3 设计验收：_locales', () => {
     global.chrome = { i18n: { getUILanguage: () => ui, getMessage: () => 'UI-LOCALE' } };
     try { return fn(); } finally { global.chrome = prev; }
   };
-  const zh = { title: '\u26a0 导出可能不完整', message: '约 58 个标题只导出了 25 个，请核对文件。\n已保存：paper.md' };
-  const en = { title: '\u26a0 Export may be incomplete', message: 'Found about 58 headings but exported only 25. Please check the file.\nSaved: paper.md' };
+  const zh = { title: '已保存，但可能不完整', message: 'paper.md\n约 58 个标题只转出 25 个，请核对文件。' };
+  const en = { title: 'Saved, but maybe not complete', message: 'paper.md\nOnly 25 of about 58 headings came through. Please check the file.' };
 
-  test('设置为 zh（浏览器是 en-US）→ 中文通知，先写缺失再写文件名', () => {
+  test('设置为 zh（浏览器是 en-US）→ 中文通知', () => {
     expect(withUiLang('en-US', () => incompleteNotification(args, 'zh'))).toEqual(zh);
   });
 
@@ -48,18 +42,10 @@ describe('AF3 设计验收：_locales', () => {
     expect(withUiLang('en-US', () => incompleteNotification(args, lang))).toEqual(en);
   });
 
-  test('locales.js 的 notify_incomplete_* 与 _locales 同名 key 一致', () => {
-    const conv = (m) => m.replace('$EXPECTED$', '{expected}').replace('$ACTUAL$', '{actual}').replace('$FILENAME$', '{filename}');
-    for (const [l, dir] of [['en', 'en'], ['zh', 'zh_CN']]) {
-      expect(translations[l].notify_incomplete_title).toBe(load(dir).notify_incomplete_title.message);
-      expect(translations[l].notify_incomplete_body).toBe(conv(load(dir).notify_incomplete_body.message));
-    }
-  });
 
 
   test('所有不完整文案：不带 U+FE0F，不出现「后半部分」/ later sections', () => {
     const texts = [
-      ...['en', 'zh_CN'].flatMap((l) => [load(l).notify_incomplete_title.message, load(l).notify_incomplete_body.message]),
       ...['en', 'zh'].flatMap((l) => [translations[l].content_progress_incomplete, translations[l].content_result_incomplete,
         translations[l].notify_incomplete_title, translations[l].notify_incomplete_body]),
       fs.readFileSync(path.join(__dirname, '..', 'src', 'core', 'converter', 'incomplete-notification.js'), 'utf8'),

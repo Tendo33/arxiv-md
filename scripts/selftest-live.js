@@ -65,11 +65,11 @@ async function shot(page, name) {
 
     const p = await ctx.newPage();
     await p.goto('https://arxiv.org/abs/1706.03762', { waitUntil: 'domcontentloaded' });
-    await p.waitForSelector('.arxiv-md-convert-btn', { timeout: 20000 });
-    await p.click('.arxiv-md-convert-btn');
-    await p.waitForSelector('.arxiv-md-copy-btn', { timeout: 90000 });
+    await p.waitForSelector('#arxiv-md-strip #markdown', { timeout: 20000 });
+    await p.click('#arxiv-md-strip #markdown');
+    await p.waitForSelector('#arxiv-md-strip .card .does button', { timeout: 90000 });
     await shot(p, '01-result-card.png');
-    await p.click('.arxiv-md-copy-btn');
+    await p.click('#arxiv-md-strip .card .does button');
     await p.waitForTimeout(800);
     const clip = await p.evaluate(() => navigator.clipboard.readText());
     check('abs 页转换并复制', clip.length > 5000, `len=${clip.length}`);
@@ -78,11 +78,11 @@ async function shot(page, name) {
 
     const p2 = await ctx.newPage();
     await p2.goto('https://arxiv.org/abs/2106.09685', { waitUntil: 'domcontentloaded' });
-    await p2.waitForSelector('.arxiv-md-convert-btn', { timeout: 20000 });
+    await p2.waitForSelector('#arxiv-md-strip #markdown', { timeout: 20000 });
     await ctx.setOffline(true);
-    await p2.click('.arxiv-md-convert-btn');
+    await p2.click('#arxiv-md-strip #markdown');
     await p2.waitForTimeout(4000);
-    const offline = ((await p2.textContent('.arxiv-md-progress').catch(() => '')) || '').trim();
+    const offline = ((await p2.textContent('#arxiv-md-strip .card').catch(() => '')) || '').trim();
     await shot(p2, '03-offline.png');
     await ctx.setOffline(false);
     check('断网时卡片有提示文字', offline.length > 0, offline.slice(0, 80));

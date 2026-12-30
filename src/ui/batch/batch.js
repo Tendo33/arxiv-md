@@ -3,15 +3,14 @@ import { translations } from '@config/locales';
 import { applyThemePreference } from '@core/export-options';
 import { findArxivIds } from '@core/arxiv-ids';
 import { BATCH_KEY, MAX_BATCH } from '@config/constants';
-import { svg } from '@utils/dom';
 import { unlockFolder } from '@utils/folder-store';
 import { saveErrorText, saveTarget, saveText } from '@utils/save-panel';
 import storage from '@utils/storage';
+import { h, icon, setText } from '@utils/ui-dom';
 import { paperListUrl, readPaperList } from '@core/paper-list';
 import { pageContext } from '../popup/page-context';
 
 const $ = (id) => document.getElementById(id);
-const CLOSE_ICON = ['svg', { viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'aria-hidden': 'true' }, [['path', { d: 'M6 6l12 12M18 6 6 18' }]]];
 const PAGE_ERROR = { NO_HTML: 'batch_err_no_html', EMPTY_HTML: 'batch_err_no_html', SOURCE_BUSY: 'batch_err_busy' };
 const PAUSE_TEXT = { NETWORK_OFFLINE: 'batch_paused_offline', SOURCE_BUSY: 'batch_paused_busy' };
 
@@ -55,45 +54,23 @@ function itemNote(item) {
 }
 
 function itemRow(item) {
-  const li = document.createElement('li');
-  const badge = document.createElement('span');
-  badge.className = `badge ${{ waiting: 'idle', running: 'run', failed: 'err', done: item.incomplete ? 'warn' : 'ok' }[item.state]}`;
-  badge.textContent = t(`batch_${item.state}`);
-  const what = document.createElement('div');
-  what.className = 'what';
-  const link = document.createElement('a');
-  link.href = `https://arxiv.org/abs/${item.id}`;
-  link.target = '_blank';
-  link.rel = 'noreferrer';
-  link.textContent = item.title || `arXiv:${item.id}`;
-  what.append(link);
+  const { id, state } = item;
+  const partial = Boolean(item.incomplete);
+  const mark = { waiting: () => icon('clock', 18), running: () => h('span', { class: 'spinner', 'aria-hidden': 'true' }), failed: () => icon('alert', 18), done: () => icon(partial ? 'alert' : 'check', 18) }[state]();
+  mark.classList.add('mark');
   const note = itemNote(item);
-  if (note) {
-    const small = document.createElement('span');
-    small.className = 'note';
-    small.textContent = note;
-    what.append(small);
-  }
-  li.append(badge, what);
-  if (item.state !== 'running') {
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = 'btn btn-ghost remove';
-    remove.title = t('batch_remove', { id: item.id });
-    remove.setAttribute('aria-label', remove.title);
-    remove.append(svg(document, CLOSE_ICON));
-    remove.addEventListener('click', () => send('remove', { id: item.id }));
-    li.append(remove);
-  }
-  return li;
+  const remove = t('batch_remove', { id });
+  return h('li', { 'data-state': state, class: partial && 'is-partial' }, mark,
+    h('div', {}, h('a', { href: `https://arxiv.org/abs/${id}`, target: '_blank', rel: 'noreferrer', text: item.title || `arXiv:${id}` }), h('span', { class: note ? 'note' : 'note sr-only', text: note || t(`batch_${state}`) })),
+    state !== 'running' && h('button', { class: 'icon-btn remove', title: remove, 'aria-label': remove, onclick: () => send('remove', { id }) }, icon('close', 15)));
 }
 
 function renderQueue() {
   const { items, status, reason, folder } = batch;
-  $('queue').classList.toggle('hidden', !items.length);
+  $('queue').classList.toggle('is-empty', !items.length);
   const count = (state) => items.filter((x) => x.state === state).length;
   const [done, failed, waiting, running] = ['done', 'failed', 'waiting', 'running'].map(count);
-  $('summary').textContent = t(failed ? 'batch_summary_failed' : 'batch_summary', { done, total: items.length, failed });
+  setText($('summary'), t(!items.length ? 'batch_empty' : failed ? 'batch_summary_failed' : 'batch_summary', { done, total: items.length, failed }));
   $('bar').style.width = `${items.length ? Math.round(((done + failed) / items.length) * 100) : 0}%`;
   $('bar').parentElement.setAttribute('aria-valuemax', items.length);
   $('bar').parentElement.setAttribute('aria-valuenow', done + failed);
@@ -176,16 +153,8 @@ function renderPickCount() {
 }
 
 function pickRow(paper) {
-  const li = document.createElement('li');
-  const label = document.createElement('label');
-  const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: paper.id });
-  const name = Object.assign(document.createElement('span'), { className: 'name', textContent: paper.title });
-  const by = Object.assign(document.createElement('span'), { className: 'by' });
-  box.dataset.by = [paper.noHtml && t('batch_pick_no_html'), paper.id, paper.authors].filter(Boolean).join(' · ');
-  if (paper.noHtml) box.dataset.noHtml = '';
-  label.append(box, name, by);
-  li.append(label);
-  return li;
+  const by = [paper.noHtml && t('batch_pick_no_html'), paper.id, paper.authors].filter(Boolean).join(' · ');
+  return h('li', {}, h('label', {}, h('input', { type: 'checkbox', value: paper.id, 'data-by': by, 'data-no-html': Boolean(paper.noHtml) }), h('span', { class: 'name', text: paper.title }), h('span', { class: 'by' })));
 }
 
 /** 弹窗在列表页、搜索页点「挑选论文」打开本页：把那一页重新取一次，列出来勾选 */

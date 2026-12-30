@@ -6,11 +6,9 @@ import fs from 'fs';
 import path from 'path';
 import { parseHTML } from 'linkedom';
 import manifest from '../src/manifest.json';
-import { translations } from '../src/config/locales';
-import { mountPdfFab } from '../src/content/pdf-fab';
 import { preprocessAr5ivElements } from '../src/core/markdown/ar5iv-elements';
 import { preprocessAuthorsAndMetadata, preprocessTables } from '../src/core/markdown/ar5iv-structure';
-import { h, svg, setChildren, copyChildren } from '../src/utils/dom';
+import { copyChildren } from '../src/utils/dom';
 
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
@@ -42,17 +40,6 @@ describe('AR-04 不再给 innerHTML / outerHTML 赋值', () => {
 });
 
 describe('AR-04 DOM 构建行为', () => {
-  test('h / svg / setChildren：文本不会被当成标记', () => {
-    const { document } = parseHTML('<html><body></body></html>');
-    const el = h(document, 'div', { class: 'x' }, ['<b>t</b>', h(document, 'span', null, 'y')]);
-    expect(el.querySelector('b')).toBeNull();
-    expect(el.textContent).toBe('<b>t</b>y');
-    const icon = svg(document, ['svg', { viewBox: '0 0 1 1' }, [['path', { d: 'M0 0' }]]]);
-    expect(icon.namespaceURI).toBe('http://www.w3.org/2000/svg');
-    expect(icon.querySelector('path').getAttribute('d')).toBe('M0 0');
-    setChildren(el, 'z');
-    expect(el.textContent).toBe('z');
-  });
 
   test('copyChildren 等价于复制 innerHTML', () => {
     const { document } = parseHTML('<div id="a">x <em>y</em> &lt;z&gt;</div>');
@@ -85,47 +72,5 @@ describe('AR-04 DOM 构建行为', () => {
     if (ths.length) expect(ths[0].innerHTML).toBe('Name <b>x</b>');
   });
 
-  test('PDF 悬浮按钮：圆环 + 图标，状态切换后只剩一套', () => {
-    const { document } = parseHTML('<html><body></body></html>');
-    const t = translations.en;
-    const fab = mountPdfFab(document, { labels: { idle: t.content_fab_idle, run: t.content_fab_run, ok: t.content_fab_ok, err: t.content_fab_err }, onClick: () => {} });
-    expect(fab.button.textContent).toBe('M↓');
-    fab.setState('ok');
-    expect(fab.button.querySelectorAll('.ring')).toHaveLength(1);
-    expect(fab.button.querySelector('svg path').getAttribute('d')).toBe('M5 12l5 5L20 7');
-    fab.setState('idle');
-    expect(fab.button.querySelector('svg')).toBeNull();
-  });
 });
 
-describe('AR-04 摘要页按钮', () => {
-  afterAll(() => { delete global.window; delete global.document; delete global.chrome; delete global.getComputedStyle; });
-  test.each(['zh', 'en'])('%s：按钮文字、进度条、自动提示都由 DOM 构建', async (lang) => {
-    jest.resetModules();
-    const { window, document } = parseHTML('<html><head></head><body><div class="submission-history">h</div></body></html>');
-    Object.defineProperty(window, 'location', { value: { href: 'https://arxiv.org/abs/1810.04805' }, configurable: true });
-    global.window = window; global.document = document;
-    global.getComputedStyle = () => ({ backgroundColor: 'rgb(255,255,255)', color: 'rgb(0,0,0)' });
-    window.getComputedStyle = global.getComputedStyle;
-    window.matchMedia = () => ({ matches: false });
-    global.chrome = { storage: { sync: { get: async () => ({}) }, local: { get: async () => ({}) } }, runtime: { sendMessage: jest.fn() } };
-    const t = translations[lang];
-    const mod = require('../src/content/page-buttons');
-    mod.setPageButtonText(t);
-    await mod.injectConvertButton();
-    const md = document.querySelector('.arxiv-md-convert-btn');
-    expect(md.querySelector('svg')).toBeTruthy();
-    expect(md.textContent.startsWith(`${t.content_btn_markdown} `)).toBe(true);
-    expect(md.textContent).not.toContain("(");
-    const pdf = document.querySelector('.arxiv-pdf-download-btn');
-    expect(pdf.textContent).toBe(`${t.content_btn_pdf} ${t.content_btn_sub_title}`); // abs-buttons v2：副标题不加括号
-    expect(pdf.querySelector(".arxiv-md-btn-sub").textContent).toBe(t.content_btn_sub_title);
-    const prog = document.querySelector('.arxiv-md-progress');
-    expect(prog.querySelector('.progress-text').textContent).toBe(t.content_progress_processing);
-    expect(prog.querySelector('.progress-percent').textContent).toBe(""); // M-1：开始时不写死 0%
-    expect(prog.querySelector('.progress-detail')).toBeTruthy();
-    const auto = document.querySelector('.arxiv-md-auto');
-    expect(auto.querySelector('[data-action="auto-confirm"]').textContent).toBe(t.content_auto_prompt_confirm);
-    expect(auto.querySelector('[data-action="auto-cancel"]').textContent).toBe(t.content_auto_prompt_cancel);
-  });
-});

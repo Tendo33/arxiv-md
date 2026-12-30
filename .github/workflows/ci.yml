@@ -50,14 +50,8 @@ jobs:
       PLAYWRIGHT_VERSION: 1.65.0
       E2E_SCRIPTS: |
         scripts/e2e-shortcut.js
-        scripts/e2e-popup-a11y.js
-        scripts/e2e-popup-tasklist.js
-        scripts/e2e-popup-width.js
-        scripts/e2e-popup-dnr-note.js
-        scripts/e2e-settings-provider-pick.js
+        scripts/e2e-look.js
         scripts/e2e-abs-buttons.js
-        scripts/e2e-popup-addendum.js
-        scripts/e2e-focus-red.js
         scripts/e2e-keepalive.js
         scripts/e2e-pick.js
     steps:

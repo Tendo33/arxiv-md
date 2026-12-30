@@ -1,667 +1,142 @@
-// Popup v2（Round 3 C-2）：当前页上下文 + 三个导出动作 + 最近 MinerU 任务
-
-import { keyHereMessage, renderKeyHint, setHintText } from './key-hint';
-import { ctxBadgeState } from './ctx-badge';
+// 弹窗：arXiv 这边的事——认页面、向页面要正文、PDF 解析。界面和保存流程在共用的 popup-app.js
 import logger from '@utils/logger';
 import storage from '@utils/storage';
+import { writeClipboard } from '@utils/clipboard';
+import { startPopup } from '@utils/popup-app';
+import { saveText } from '@utils/save-panel';
 import { translations } from '@config/locales';
-import { showConfirm } from './confirm-dialog';
-import { refocusTask } from './task-focus';
-import { renderTaskRows, setTaskListLanguage, alignRowNotes } from './task-list';
-import { bindListScroll, fitListToHalfRow, refitOnResize } from './list-scroll';
-import { pageContext, recentTasks } from './page-context';
-import { paperListUrl } from '@core/paper-list';
-import { renderShortcutGuide } from './shortcut-guide';
 import { providerLabel } from '@config/pdf-providers';
-import { svg } from '@utils/dom';
-import { applyThemePreference } from '@core/export-options';
-import { STATUS_ICONS, splitStatusEmoji } from '../shared/status-icons';
-import { statusCardErrorText, isNoMarkdown } from '@core/status-error';
-import { mcpStatusText } from '@utils/mcp-panel';
-import { unlockFolder } from '@utils/folder-store';
-import { watchJob } from '@utils/export-jobs';
-import { bindDiagnostics } from '@utils/diagnostics';
-import { createRecentList } from '@utils/recent-exports';
-import { isSavePending, needsSettings, saveButtonText, saveErrorText, saveTarget, saveText, wantsImages } from '@utils/save-panel';
-import { openPreview, previewText } from '@utils/preview-page';
-import { createPopupCopyActions } from './copy-actions';
+import { buildArxivBibtex, chooseBibtex } from '@core/bibtex';
+import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@core/export-options';
+import { paperListUrl } from '@core/paper-list';
+import { isCanceledDownload, isNoMarkdown, statusCardErrorText } from '@core/status-error';
+import { h, sentence } from '@utils/ui-dom';
+import { pageContext } from './page-context';
+import { createTaskList } from './task-list';
 
-let currentTasks = [];
-let currentLang = 'en';
-let reloadTimer = null;
-let ctx = { supported: false };
-let tabId = null;
-let tabUrl = '';
-let activeTab = null;
-let showAll = false;
-let busy = false;
-let lastMode = 'markdown';
-let active = { id: 'paddleocr', hasKey: false };
-// 保存按钮的去处：folder 笔记文件夹 / mcp 本地服务 / obsidian 链接；kind 为空时不显示
-let target = { kind: '', name: '' };
-let savedChoice; // 用户自己设过「图片存到本地」没有
-let ownRequest = false; // 正在等本弹窗发起的导出：结果由它自己显示，不看后台任务
-const JOB_SHOWN_MS = 10 * 60 * 1000;
-let obsidianTarget = { vault: '', folder: '' };
-// 上一次失败的动作：主按钮变成「重试」并重跑它；开始任何新动作时清掉
-let retryAction = null;
+const BIBTEX_TIMEOUT_MS = 4000;
 
-// 正在显示的失败，供「复制诊断信息」用；startedAt 是最近一次动作的开始时间
-let failure = {};
-let startedAt = 0;
+async function main() {
+  const [lang, { themePreference }] = await Promise.all([storage.getLanguage(), chrome.storage.sync.get({ themePreference: 'auto' })]);
+  const tr = translations[lang];
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  applyThemePreference(themePreference);
+  const s = saveText(lang);
+  let provider = await storage.getActivePdfProvider().catch((error) => { logger.warn('provider lookup failed:', error); return { id: 'paddleocr', hasKey: false }; });
 
-const $ = (id) => document.getElementById(id);
-const t = () => translations[currentLang];
-
-// 弹窗最高 600px：有失败提示或解析任务时少列几条
-const recentList = createRecentList({ root: $('recentExports'), lang: () => currentLang, rows: () => (ctx.state === 'err' ? 1 : currentTasks.length ? 2 : 3) });
-const relabelDiagnostics = ['errDiag', 'noHtmlDiag'].map((id) => bindDiagnostics($(id), () => currentLang, () => ({ app: 'arxiv-md', page: ctx.kind, ...failure })));
-
-
-document.addEventListener('DOMContentLoaded', init);
-
-async function init() {
-  await initLanguage();
-  $('settingsBtn').addEventListener('click', () => openSettings());
-  $('mcpPill')?.addEventListener('click', () => openSettings('advanced'));
-  $('obsidianPill')?.addEventListener('click', () => {
-    const btn = $('obsidianPill');
-    if (!btn) return;
-    const next = btn.getAttribute('aria-pressed') !== 'true';
-    btn.setAttribute('aria-pressed', next ? 'true' : 'false');
-    if (chrome.storage?.sync?.set) {
-      chrome.storage.sync.set({ frontMatterStyle: next ? 'obsidian' : 'standard' });
+  /** 让论文页里的脚本干活并等它的结果；弹窗中途关掉不影响保存 */
+  async function ask(app, message) {
+    try {
+      return await chrome.tabs.sendMessage(app.tab.id, { type: 'TRIGGER_CONVERSION', reply: true, ...message });
+    } catch (error) {
+      logger.warn('TRIGGER_CONVERSION failed:', error);
+      return { ok: false, errorCode: 'unreachable' };
     }
-  });
-  $('imagesPill')?.addEventListener('click', () => {
-    savedChoice = !wantsImages(savedChoice, target);
-    renderImagesPill();
-    chrome.storage.sync.set({ saveImages: savedChoice });
-  });
-  if (chrome.storage?.sync?.get) {
-    chrome.storage.sync.get({ themePreference: 'auto', frontMatterStyle: 'standard', saveImages: null }, (s) => {
-      savedChoice = s?.saveImages;
-      renderImagesPill();
-      applyThemePreference(s?.themePreference);
-      const btn = $('obsidianPill');
-      if (btn) btn.setAttribute('aria-pressed', s?.frontMatterStyle === 'obsidian' ? 'true' : 'false');
-    });
   }
-  $('keySettingsBtn').addEventListener('click', () => openSettings('pdf'));
-  $('clearCompletedBtn').addEventListener('click', clearCompleted);
-  $('recentAll').addEventListener('click', () => { showAll = !showAll; renderRecent(); });
-  $('refreshBtn').addEventListener('click', () => {
-    if (tabId != null) Promise.resolve(chrome.tabs.reload(tabId)).catch(() => {});
-    window.close();
+
+  const saved = (res) => ({
+    ok: true,
+    filename: res.filename || res.message,
+    downloadId: res.downloadId,
+    tone: res.imagesFailed ? 'warn' : 'good',
+    notes: res.imagesFailed ? [s('imagesFailed', { failed: res.imagesFailed })] : [],
   });
-  $('exportBtn').addEventListener('click', () => runPrimary('exportBtn', () => runExport('markdown')));
-  $('copyBtn').addEventListener('click', runCopy);
-  $('previewBtn').addEventListener('click', async () => { await openPreview('preview.html', activeTab); window.close(); });
-  $('quickBibtex')?.addEventListener('click', runCopyBibtex);
-  $('mineruBtn').addEventListener('click', () => runExport('mineru'));
-  $('pdfBtn').addEventListener('click', () => runExport('pdf'));
-  $('vaultBtn')?.addEventListener('click', () => runPrimary('vaultBtn', runSave));
-  $('saveSettingsBtn').addEventListener('click', () => openSettings('save'));
-  $('batchBtn').addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL('batch.html') }); window.close(); });
-  $('pickBtn').addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL(`batch.html?from=${encodeURIComponent(paperListUrl(tabUrl))}`) }); window.close(); });
-  $('footerVersion').textContent = `v${chrome.runtime.getManifest().version}`;
-  bindTaskActions();
-  loadShortcut();
-  const targetReady = loadMcpStatus();
 
-  try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    tabId = tab?.id ?? null;
-    tabUrl = tab?.url || '';
-    activeTab = tab;
-    ctx = pageContext(tab);
-  } catch (error) {
-    logger.warn('tabs.query failed:', error);
-  }
-  await loadActiveProvider();
-  renderContext();
-  await targetReady; // 先知道主按钮是哪个，再显示正在跑的导出
-  if (ctx.supported) watchJob(tabUrl, renderJob);
-  await loadTasks();
-
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.mineruTasks) scheduleLoadTasks();
-    if (area === 'local' && (changes.mcpEnabled || changes.mcpPort || changes.mcpToken)) loadMcpStatus();
-    if (area === 'sync' && changes.language) initLanguage();
-    if (area === 'sync' && changes.themePreference) applyThemePreference(changes.themePreference.newValue);
-    if (area === 'sync' && changes.frontMatterStyle && $('obsidianPill')) {
-      $('obsidianPill').setAttribute('aria-pressed', changes.frontMatterStyle.newValue === 'obsidian' ? 'true' : 'false');
+  /** @param {string} [said] 说给用户听的话；页面回的 error 已经是写好的文案，后台记下的要先换成文案 */
+  function failed(res, app, said = res?.error || statusCardErrorText(res || {}, tr)) {
+    const code = res?.errorCode;
+    if (code === 'unreachable') return { ok: false, code, title: tr.popup_unreachable, hint: tr.popup_unreachable_hint, retry: false, refresh: true };
+    if (isNoMarkdown(res)) {
+      // 没有 HTML 版：这篇论文没有 Markdown 可存，主按钮换成从 PDF 里取
+      return {
+        ok: false, code, tone: 'info', diagnose: true, title: tr.content_progress_no_markdown, hint: statusCardErrorText(res, tr),
+        replace: { label: tr.popup_btn_mineru, run: () => parsePdf(app) },
+        actions: [{ id: 'pdf-instead', label: tr.popup_btn_pdf, run: () => savePdf(app) }],
+      };
     }
-    if ((area === 'sync' && changes.pdfProvider) || (area === 'local' && changes.providerKeys)) loadActiveProvider();
-    if (area === 'sync' && (changes.obsidianVault || changes.obsidianFolder)) loadMcpStatus();
-  });
-}
-
-// 快捷键没注册上（被浏览器/其他扩展占用）时显示「去设置」引导
-let shortcutCmds = null;
-async function loadShortcut() {
-  if (!chrome.commands?.getAll) return;
-  try {
-    shortcutCmds = await chrome.commands.getAll();
-    renderShortcut();
-  } catch (error) {
-    logger.warn('commands.getAll failed:', error);
+    if (code === 'duplicate') return { ok: false, code, tone: 'info', retry: false, title: said, hint: tr.popup_duplicate_hint };
+    if (code === 'download_canceled' || isCanceledDownload(res)) return { ok: false, code: 'download_canceled', tone: 'info' }; // 自己取消的，不算失败
+    const shared = code && s(`err_${code}`, { name: res.folder });
+    return shared ? { ok: false, code, folder: res.folder } : { ok: false, code, title: sentence(said).title, hint: sentence(said).hint || undefined };
   }
-}
+  const jobFailed = (error, app) => failed(error, app, statusCardErrorText(error, tr));
+  const outcome = (res, app) => (res?.ok ? saved(res) : failed(res, app));
 
-function renderShortcut() {
-  if (!shortcutCmds) return;
-  renderShortcutGuide(document, shortcutCmds, navigator.userAgent, t(), (url) => {
-    Promise.resolve(chrome.tabs.create({ url })).catch(() => {});
-  });
-}
-
-/** R4-15：按钮旁小字显示当前后端 */
-async function loadActiveProvider() {
-  try { active = await storage.getActivePdfProvider(); } catch (error) { logger.warn('provider lookup failed:', error); }
-  renderBackend();
-}
-
-function renderBackend() {
-  const el = $('backendLabel');
-  const suffix = (t().popup_backend || '({provider})').replace('{provider}', providerLabel(active.id));
-  if (el) el.textContent = suffix;
-  const btn = $('mineruBtn');
-  if (btn) btn.title = `${t().popup_btn_mineru || 'PDF parsing'} ${suffix}`;
-  // 复审 P2-A：后端随 sync 过来了，但 Key 不同步 → 打开弹窗就提示在本设备重新填写
-  renderKeyHint(document, active, t(), providerLabel(active.id), currentLang); // R09
-}
-
-function scheduleLoadTasks() {
-  if (reloadTimer) clearTimeout(reloadTimer);
-  reloadTimer = setTimeout(() => { reloadTimer = null; loadTasks(); }, 120);
-}
-
-async function initLanguage() {
-  updateLanguage(await storage.getLanguage());
-}
-
-function updateLanguage(lang) {
-  currentLang = translations[lang] ? lang : 'en';
-  setTaskListLanguage(currentLang);
-  const tr = t();
-  document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
-  document.querySelectorAll('[data-i18n]').forEach((el) => {
-    const key = el.getAttribute('data-i18n');
-    if (tr[key]) el.textContent = tr[key];
-  });
-  $('previewBtn').querySelector('.label').textContent = previewText(currentLang)('open');
-  $('previewBtn').title = previewText(currentLang)('openTitle');
-  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
-    const key = el.getAttribute('data-i18n-title');
-    if (tr[key]) el.title = tr[key];
-  });
-  document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
-    const key = el.getAttribute('data-i18n-aria');
-    if (tr[key]) el.setAttribute('aria-label', tr[key]);
-  });
-  renderBackend();
-  renderContext();
-  renderRecent();
-  renderShortcut();
-  renderVaultBtn();
-  renderImagesPill();
-  relabelDiagnostics.forEach((relabel) => relabel());
-}
-
-function primaryId() {
-  return target.kind ? 'vaultBtn' : 'exportBtn';
-}
-
-function runPrimary(id, action) {
-  const retry = id === primaryId() ? retryAction : null;
-  return (retry || action)();
-}
-
-/** 失败后主按钮显示「重试」；没有可重试的动作时恢复原来的名字 */
-function renderPrimary() {
-  const tr = t();
-  const exportLabel = $('exportBtn')?.querySelector('.label');
-  if (exportLabel) exportLabel.textContent = tr.popup_btn_export;
-  renderVaultLabel();
-  const label = $(primaryId())?.querySelector('.label');
-  if (retryAction && label) label.textContent = tr.err_action_retry;
-}
-
-function setBadge(cls, text) {
-  const b = $('ctxBadge');
-  b.className = `badge ${cls}`;
-  b.textContent = text;
-}
-
-function renderContext() {
-  recentList.render().catch(() => {});
-  const tr = t();
-  const supported = ctx.supported;
-  $('ctxCard').classList.toggle('hidden', !supported);
-  // 列表页和搜索页上没有「当前论文」，导出按钮用不上，换成从这一页里挑
-  const listPage = !supported && Boolean(paperListUrl(tabUrl));
-  $('listPage').classList.toggle('hidden', !listPage);
-  $('acts').classList.toggle('hidden', listPage);
-  $('unsupported').classList.toggle('hidden', supported || listPage);
-  $('quickBar')?.classList.toggle('hidden', !supported);
-  const disabled = !supported || ctx.loading || busy;
-  ['exportBtn', 'copyBtn', 'previewBtn', 'mineruBtn', 'pdfBtn', 'vaultBtn'].forEach((id) => {
-    const el = $(id);
-    if (el) el.disabled = disabled;
-  });
-  $('alertInfo').classList.toggle('hidden', !(supported && ctx.loading));
-  if (!supported) return;
-  $('ctxTitle').textContent = ctx.title;
-  $('ctxTitle').title = ctx.title;
-  $('ctxMeta').textContent = `arXiv:${ctx.arxivId}`;
-  const [cls, text] = ctxBadgeState({ busy, loading: ctx.loading, state: ctx.state, kind: ctx.kind }, tr);
-  setBadge(cls, text);
-}
-
-function setBusy(on) {
-  busy = on;
-  const btn = $({ markdown: 'exportBtn', mineru: 'mineruBtn', pdf: 'pdfBtn', save: 'vaultBtn' }[lastMode]);
-  const spinning = on && Boolean(btn.querySelector('.spinner'));
-  for (const id of ['exportBtn', 'vaultBtn']) {
-    const on = spinning && btn.id === id;
-    $(id)?.querySelector('.spinner').classList.toggle('hidden', !on);
-    $(id)?.querySelector('.btn-icon').classList.toggle('hidden', on);
-  }
-  btn.setAttribute('aria-busy', on ? 'true' : 'false');
-  $('ctxProg').classList.toggle('hidden', !on);
-  renderContext();
-  if (on) showProgress(null);
-}
-
-/** 图片有总数，徽标里写「正在下载图片 3/9」；其余阶段没有真实进度，只走不确定动画 */
-function showProgress(progress) {
-  const counted = progress?.stage === 'images' && progress.total;
-  if (counted || progress?.stage === 'saving') setBadge('run', saveText(currentLang)(`${progress.stage}_progress`, progress));
-  $('ctxProgText').textContent = t().popup_converting;
-  $('ctxProgBar').style.width = counted ? `${Math.round((progress.done / progress.total) * 100)}%` : '';
-  $('ctxProgBar').parentElement.classList.toggle('indeterminate', !counted);
-}
-
-/** 后台登记的导出：本弹窗打开之前发起的，也能看到进度和结果 */
-function renderJob(job) {
-  if (job.state === 'running') {
-    if (!ownRequest && !busy) {
-      hideAlerts();
-      lastMode = job.action === 'pdf' ? 'pdf' : target.kind === 'folder' || target.kind === 'mcp' ? 'save' : 'markdown';
-      setBusy(true);
-    }
-    if (busy) showProgress(job.progress);
-    return;
-  }
-  if (ownRequest) return;
-  if (busy) setBusy(false);
-  if (Date.now() - job.finishedAt > JOB_SHOWN_MS) return;
-  if (job.state === 'done') showSaved(job.result);
-  else {
-    const res = { errorCode: job.error.code, folder: job.error.folder, downloadFailure: job.error.downloadFailure, error: job.error.message };
-    showFailure({ ...res, error: statusCardErrorText(res, t()) }, job.action === 'pdf' ? () => runExport('pdf') : runPrimarySave, '', { route: job.action, ms: job.finishedAt - job.startedAt });
-  }
-  renderContext();
-}
-
-function showSaved(result = {}) {
-  const parts = [result.filename || ''];
-  if (result.imagesFailed) parts.push(saveText(currentLang)('imagesFailed', { failed: result.imagesFailed }));
-  showOk(parts.join(' · '));
-}
-
-const runPrimarySave = () => (target.kind ? runSave() : runExport('markdown'));
-
-function hideAlerts() {
-  $('alertOk').classList.add('hidden');
-  $('alertOk').removeAttribute('title');
-  $('alertErr').classList.add('hidden');
-  $('alertNoHtml').classList.add('hidden');
-  setNoHtml(false);
-  retryAction = null;
-  renderPrimary();
-}
-
-function setNoHtml(on) {
-  $('acts').classList.toggle('no-html', on);
-  $('mineruBtn').classList.toggle('btn-primary', on);
-  $('mineruBtn').classList.toggle('btn-secondary', !on);
-}
-
-/** 没有 HTML 版：说明没有 Markdown，按钮区只留「PDF 解析」和「下载 PDF」 */
-function showNoHtml(text) {
-  hideAlerts();
-  ctx.state = 'nohtml';
-  $('noHtmlText').textContent = text;
-  setNoHtml(true);
-  $('alertNoHtml').classList.remove('hidden');
-}
-
-/** 三个导出动作共用：把失败结果变成提示和「重试」 */
-function showFailure(res, retry, fallbackTitle, { route = lastMode, ms = Date.now() - startedAt } = {}) {
-  const tr = t();
-  failure = { code: res?.errorCode || (res?.unreachable ? 'unreachable' : 'failed'), route, ms };
-  const saving = saveErrorText(currentLang, res?.errorCode, res?.folder);
-  if (isSavePending(res?.errorCode)) {
-    showOk(saving[1], saving[0], 'waiting');
-    return;
-  }
-  if (saving) {
-    showErr(saving[0], saving[1], needsSettings(res.errorCode) ? null : retry);
-    // 权限要在能弹询问框的页面里恢复；弹窗弹不出来时，设置页是退路
-    $('saveSettingsBtn').classList.toggle('hidden', !(needsSettings(res.errorCode) || res.errorCode === 'folder_locked'));
-    return;
-  }
-  if (isNoMarkdown(res)) {
-    showNoHtml(res.error);
-  } else if (res?.unreachable) {
-    showErr(res.error, '');
-    showRefresh(true);
-  } else {
-    showErr(res?.error || fallbackTitle, tr.popup_err_generic_hint, retry);
-  }
-}
-
-// 设计验收 B1：PDF 解析只是「已提交」，不能显示「已完成 / 已保存」；title 缺省时是「已保存」
-function showOk(text, title = null, state = 'ok') {
-  hideAlerts();
-  ctx.state = state;
-  $('okTitle').textContent = title || t().popup_saved;
-  $('okFile').textContent = text || '';
-  // 设计建议 S-2：已提交≠已完成，用时钟图标和蓝色信息色，不用绿色 ✓
-  const pending = state === 'submitted' || state === 'waiting';
-  $('alertOk').classList.toggle('pending', pending);
-  $('okIconDone').classList.toggle('hidden', pending);
-  $('okIconPending').classList.toggle('hidden', !pending);
-  $('alertOk').classList.remove('hidden');
-}
-
-function showNeedKey(title, hint) {
-  hideAlerts();
-  $('keyHereTitle').textContent = title;
-  setHintText($('keyHereHint'), hint, currentLang); // R09：zh 按短语 .nw 分段
-  $('alertKey').classList.remove('hidden');
-}
-
-function showErr(title, hint, retry = null) {
-  hideAlerts();
-  retryAction = retry;
-  renderPrimary();
-  ctx.state = 'err';
-  showRefresh(false);
-  $('saveSettingsBtn').classList.add('hidden');
-  $('errTitle').textContent = title;
-  $('errHint').textContent = hint ? ` ${hint}` : '';
-  $('alertErr').classList.remove('hidden');
-}
-
-/** 设计验收 R3：「无法连接页面」补刷新按钮（与 zhihu 一致） */
-function showRefresh(show) {
-  $('refreshBtn').classList.toggle('hidden', !show);
-}
-
-async function runExport(mode) {
-  if (busy || !ctx.supported || tabId == null) return;
-  lastMode = mode;
-  hideAlerts();
-  const tr = t();
-  if (mode === 'mineru') {
-    await loadActiveProvider();
-    if (!active.hasKey) {
-      const here = keyHereMessage(active, tr, providerLabel(active.id));
-      // 设计建议 A：缺 Key 不是失败，用现有的 info 提示框（#alertKey）加「打开设置」，红框只留给真正的错误
-      if (here) showNeedKey(here.title, here.hint);
-      else showNeedKey(tr.popup_err_token_title.replace('{provider}', providerLabel(active.id)), tr.popup_err_token_hint);
-      ctx.state = 'needkey'; // 设计复核 S1：没有任务失败，卡片用中性的「需要 Key」
-      renderContext();
+  async function parsePdf(app) {
+    provider = await storage.getActivePdfProvider().catch(() => provider);
+    const name = providerLabel(provider.id);
+    if (!provider.hasKey) {
+      const [title, hint] = provider.keyMissingHere ? [tr.popup_key_here_title, tr.popup_key_here_hint] : [tr.popup_err_token_title, tr.popup_err_token_hint];
+      app.fail({ code: 'need_key', tone: 'info', retry: false, title: title.replace('{provider}', name), hint, replace: { label: tr.popup_add_key, run: () => app.openPage('settings.html#pdf'), beside: true } });
       return;
     }
+    await app.run(async () => {
+      const res = await ask(app, { mode: 'mineru' });
+      return res?.ok ? { ok: true, tone: 'info', title: tr.content_progress_submitted, filename: tr.popup_saved_bg.replace('{provider}', name) } : failed(res, app);
+    }, { route: 'mineru', again: () => parsePdf(app) });
   }
-  // 点的是「导出 Markdown」：选了文件夹也照样下载一份
-  const res = await requestExport({ mode, ...(mode === 'markdown' ? { target: 'download' } : {}) });
-  if (res && res.ok) {
-    if (mode === 'mineru') showOk(tr.popup_saved_bg.replace('{provider}', providerLabel(active.id)), tr.content_progress_submitted, 'submitted');
-    else if (res.filename) showSaved(res);
-    else showOk(res.message || '');
-  } else {
-    showFailure(res, () => runExport(mode), tr.content_error_generic);
-  }
-  renderContext();
-}
 
-/** 让页面里的脚本开始导出，等它的结果；弹窗中途关掉不影响导出，结果由 renderJob 补上 */
-async function requestExport(message) {
-  setBusy(true);
-  startedAt = Date.now();
-  ownRequest = true;
-  let res;
-  try {
-    res = await chrome.tabs.sendMessage(tabId, { type: 'TRIGGER_CONVERSION', reply: true, ...message });
-  } catch (error) {
-    logger.warn('TRIGGER_CONVERSION failed:', error);
-    res = { ok: false, error: t().popup_err_unreachable, unreachable: true };
-  }
-  ownRequest = false;
-  setBusy(false);
-  return res;
-}
+  const savePdf = (app) => app.run(async () => outcome(await ask(app, { mode: 'pdf' }), app), { label: tr.content_progress_downloading, route: 'pdf', again: () => savePdf(app) });
 
-async function loadTasks() {
-  try {
-    const response = await chrome.runtime.sendMessage({ type: 'GET_TASKS' });
-    if (response && response.success) {
-      currentTasks = response.tasks || [];
-      renderRecent();
-    } else {
-      logger.error('Failed to load tasks:', response?.error);
-    }
-  } catch (error) {
-    logger.error('Failed to load tasks:', error);
+  /** 官方 BibTeX 取不到就用页面上的信息拼一份 */
+  async function copyBibtex(app, button) {
+    const { arxivId, title } = app.page;
+    let official = '';
+    try {
+      const res = await fetch(`https://arxiv.org/bibtex/${encodeURIComponent(arxivId)}`, { credentials: 'omit', signal: AbortSignal.timeout(BIBTEX_TIMEOUT_MS) });
+      if (res.ok) official = await res.text();
+    } catch { /* 用本地拼的 */ }
+    const done = await writeClipboard(chooseBibtex(official, buildArxivBibtex({ arxivId, title })), document);
+    button.textContent = done ? tr.popup_quick_bibtex_copied : tr.popup_copy_failed;
+    setTimeout(() => { button.textContent = tr.popup_quick_bibtex; }, 2500);
   }
-}
 
-function renderRecent() {
-  const wrap = $('recent');
-  if (!wrap) return;
-  const tr = t();
-  const empty = !currentTasks.length;
-  // 无任务时收起整个任务区（对齐 zhihu-md / journal-md），避免空框常驻占高
-  wrap.classList.toggle('hidden', empty);
-  if (empty) {
-    $('recentEmpty').classList.add('hidden');
-    $('taskList').classList.add('hidden');
-    $('recentAll').classList.add('hidden');
-    $('clearCompletedBtn').classList.add('hidden');
-    return;
-  }
-  $('recentEmpty').classList.add('hidden');
-  $('taskList').classList.remove('hidden');
-  const list = showAll ? recentTasks(currentTasks, Infinity) : recentTasks(currentTasks, 3);
-  // 设计验收 M8：重绘会替换掉行内按钮；焦点原本在任务行里就按 taskId 找回来，不让它掉到 body
-  const focused = document.activeElement;
-  const keepId = focused && $('taskList').contains(focused) && focused.dataset ? focused.dataset.taskId : null;
-  renderTaskRows($('taskList'), list, document);
-  if (keepId) refocusTask(document, keepId);
-  alignRowNotes($('taskList')); // 设计裁定 R-2：备注左缘 = 标题文字左缘
-  fitListToHalfRow($('taskList')); // 设计 D6（AX-10）
-  const more = currentTasks.length > 3;
-  const all = $('recentAll');
-  all.classList.toggle('hidden', !more);
-  all.textContent = showAll ? tr.popup_recent_less : tr.popup_recent_all.replace('{n}', currentTasks.length);
-  all.setAttribute('aria-expanded', String(showAll));
-  const hasDone = currentTasks.some((x) => x.status === 'completed' || x.status === 'failed');
-  $('clearCompletedBtn').classList.toggle('hidden', !(showAll && hasDone));
-}
-
-function bindTaskActions() {
-  bindListScroll($('taskList'), window);
-  refitOnResize($('statusZone'), $('taskList'), window); // 必须改 6：showNeedKey/hideAlerts 后重算
-  $('taskList').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-action]');
-    if (!btn) return;
-    const { action, taskId, url } = btn.dataset;
-    if (action === 'download') handleDownload(url);
-    else if (action === 'retry') await handleRetry(taskId);
-    else if (action === 'delete') await handleDelete(taskId);
+  await startPopup({
+    app: 'arxiv-md',
+    name: 'arXiv to Markdown',
+    icon: 'assets/icon-48.png',
+    lang,
+    command: 'convert-current-paper',
+    pages: { settings: 'settings.html', save: 'settings.html#save', mcp: 'settings.html#advanced', preview: 'preview.html' },
+    mcpMessage: { type: 'mcpGetStatus' },
+    obsidian: () => storage.getObsidianTarget(),
+    size: (markdown) => formatTokenCount(estimateMarkdownStats(markdown).estimatedTokens),
+    images: {
+      get: async () => (await chrome.storage.sync.get({ saveImages: null })).saveImages,
+      set: (on) => chrome.storage.sync.set({ saveImages: on }),
+    },
+    toggles: [{
+      id: 'obsidian', label: s('properties'), title: s('propertiesTitle'),
+      get: async () => (await storage.getFrontMatterStyle()) === 'obsidian',
+      set: (on) => chrome.storage.sync.set({ frontMatterStyle: on ? 'obsidian' : 'standard' }),
+    }],
+    async detect(tab, { openPage }) {
+      const ctx = pageContext(tab);
+      if (ctx.supported) {
+        if (ctx.loading) return { kind: 'none', type: ctx.kind, title: tr.popup_dis_loading, wait: true };
+        return { ...ctx, kind: 'note', type: ctx.kind, facts: [[{ code: `arXiv:${ctx.arxivId}` }, tr[`popup_badge_${ctx.kind}`]]] };
+      }
+      const list = paperListUrl(tab?.url);
+      // 列表页和搜索页上没有「当前论文」，换成从这一页里挑
+      if (list) return { kind: 'none', title: tr.popup_list_title, text: tr.popup_list_desc, actions: [{ id: 'pick', label: tr.popup_list_pick, run: () => openPage(`batch.html?from=${encodeURIComponent(list)}`) }] };
+      return { kind: 'none', title: tr.popup_unsupported_title, text: tr.popup_unsupported_desc, actions: [{ id: 'batch-paste', label: tr.popup_batch_paste, run: () => openPage('batch.html') }] };
+    },
+    save: async (target, _options, app) => outcome(await ask(app, { mode: 'markdown', target }), app),
+    async read(app) {
+      const res = await ask(app, { mode: 'copy' });
+      if (!res?.ok || !res.markdown) return failed(res, app);
+      return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: res.incomplete ? [tr.popup_copied_incomplete] : [] };
+    },
+    fromJob: (job, app) => (job.state === 'done' ? saved(job.result || {})
+      : { ...jobFailed({ errorCode: job.error.code, folder: job.error.folder, downloadFailure: job.error.downloadFailure, error: job.error.message }, app), ...(job.action === 'pdf' ? { retry: () => savePdf(app) } : {}) }),
+    quiet: (app) => [
+      { id: 'bibtex', label: tr.popup_quick_bibtex, title: tr.popup_quick_bibtex_title, always: true, run: (button) => copyBibtex(app, button) },
+      { id: 'pdf', label: tr.popup_btn_pdf, run: () => savePdf(app) },
+      { id: 'parse', label: provider.keyMissingHere ? tr.popup_btn_mineru_no_key : tr.popup_btn_mineru, title: tr.popup_parse_title.replace('{provider}', providerLabel(provider.id)), run: () => parsePdf(app) },
+    ],
+    tasks: (app) => createTaskList({ lang, onResize: () => app.show() }),
+    foot: ({ openPage }) => [h('button', { id: 'batch', class: 'link', text: tr.batch_open, onclick: () => openPage('batch.html') })],
   });
 }
 
-function handleDownload(url) {
-  chrome.downloads.download({ url }, () => {
-    if (chrome.runtime.lastError) logger.error('Download failed:', chrome.runtime.lastError);
-  });
-}
-
-async function taskCall(message, okKey, failKey, extra) {
-  try {
-    const response = await chrome.runtime.sendMessage(message);
-    if (response && response.success) {
-      showToast(extra ? t()[okKey].replace('{n}', response.cleared) : t()[okKey]);
-      await loadTasks();
-    } else showToast(t()[failKey]);
-  } catch (error) {
-    logger.error(`${message.type} failed:`, error);
-    showToast(t()[failKey]);
-  }
-}
-
-async function handleRetry(taskId) {
-  await taskCall({ type: 'RETRY_TASK', taskId }, 'popup_toast_retry_success', 'popup_toast_retry_failed');
-}
-
-async function handleDelete(taskId) {
-  if (!(await showConfirm(t().popup_confirm_delete))) return;
-  await taskCall({ type: 'DELETE_TASK', taskId }, 'popup_toast_delete_success', 'popup_toast_delete_failed');
-}
-
-async function clearCompleted() {
-  if (!(await showConfirm(t().popup_confirm_clear))) return;
-  await taskCall({ type: 'CLEAR_COMPLETED_TASKS' }, 'popup_toast_clear_success', 'popup_toast_clear_failed', true);
-}
-
-const { runCopy, runCopyBibtex, runObsidianSave } = createPopupCopyActions({
-  $,
-  t,
-  getState: () => ({ busy, ctx, tabId, obsidianTarget, currentLang, startedAt }),
-  setBusyFlag: (on) => { busy = on; },
-  setStartedAt: (ts) => { startedAt = ts; },
-  setFailure: (next) => { failure = next; },
-  hideAlerts,
-  renderContext,
-  showOk,
-  showErr,
-  showFailure,
-});
-
-/** 主按钮：存进笔记文件夹、本地知识库或 Obsidian */
-async function runSave() {
-  if (target.kind === 'obsidian') return runObsidianSave();
-  if (busy || !ctx.supported || tabId == null) return;
-  lastMode = 'save';
-  hideAlerts();
-  // 恢复文件夹权限必须在点击里直接发起
-  if (target.locked && !(await unlockFolder().catch(() => false))) {
-    showFailure({ errorCode: 'folder_locked', folder: target.name }, runSave);
-    renderContext();
-    return;
-  }
-  target.locked = false;
-  const res = await requestExport({ mode: 'markdown', target: target.kind });
-  if (res?.ok) showSaved(res);
-  else showFailure(res, runSave, t().content_error_generic);
-  renderContext();
-}
-
-function renderVaultBtn() {
-  const btn = $('vaultBtn');
-  if (!btn) return;
-  btn.classList.toggle('hidden', !target.kind);
-  btn.title = saveButtonText(currentLang, target).title;
-  setVaultFirst(Boolean(target.kind));
-  renderPrimary();
-}
-
-function renderVaultLabel() {
-  const label = $('vaultBtn')?.querySelector('.label');
-  if (label) label.textContent = saveButtonText(currentLang, target).label;
-}
-
-function renderImagesPill() {
-  const pill = $('imagesPill');
-  if (!pill) return;
-  const text = saveText(currentLang);
-  $('imagesPillLabel').textContent = text('withImages');
-  pill.title = text('withImagesTitle');
-  pill.setAttribute('aria-pressed', String(wantsImages(savedChoice, target)));
-}
-
-/** 设了保存去处，它就是主操作，「导出 Markdown」退到第二 */
-// 真移动 DOM 而不是 CSS order，让 Tab 与读屏顺序跟视觉一致；位置已对就不动，避免打断焦点
-function moveVaultBtn(acts, vaultBtn, first) {
-  if (!acts || !vaultBtn) return;
-  if (first && acts.firstElementChild !== vaultBtn) acts.prepend(vaultBtn);
-  else if (!first && acts.lastElementChild !== vaultBtn) acts.append(vaultBtn);
-}
-
-function setVaultFirst(on) {
-  const exportBtn = $('exportBtn');
-  const vaultBtn = $('vaultBtn');
-  const acts = exportBtn?.closest('.acts');
-  acts?.classList.toggle('vault-first', on);
-  moveVaultBtn(acts, vaultBtn, on);
-  exportBtn?.classList.toggle('btn-primary', !on);
-  exportBtn?.classList.toggle('btn-secondary', on);
-  vaultBtn?.classList.toggle('btn-primary', on);
-  vaultBtn?.classList.toggle('btn-secondary', !on);
-}
-
-async function loadMcpStatus() {
-  const pill = $('mcpPill');
-  if (!pill || !chrome.runtime?.sendMessage) return;
-  try { obsidianTarget = await storage.getObsidianTarget(); } catch { /* keep previous target */ }
-  let mcpStatus = null;
-  try {
-    const res = await chrome.runtime.sendMessage({ type: 'mcpGetStatus' });
-    const st = res?.status?.state || 'disabled';
-    pill.dataset.state = st;
-    pill.classList.toggle('hidden', st === 'disabled'); // 没开 MCP 的人不需要看到它
-    const tip = `MCP · ${mcpStatusText(res?.status, currentLang).title}`;
-    pill.title = tip;
-    pill.setAttribute('aria-label', tip);
-    mcpStatus = res?.status;
-  } catch { /* background not ready */ }
-  target = await saveTarget({ mcpStatus, obsidianVault: obsidianTarget.vault });
-  renderVaultBtn();
-  renderImagesPill();
-}
-
-function openSettings(tab = '') {
-  if (tab && chrome.runtime?.getURL && chrome.tabs?.create) {
-    chrome.tabs.create({ url: chrome.runtime.getURL(`settings.html#${tab}`) });
-  } else {
-    chrome.runtime.openOptionsPage();
-  }
-  window.close();
-}
-
-function showToast(message) {
-  // 文案里的 ✅ / ❌ 换成单色 SVG（与设置页保存状态同一套画法）
-  const { kind, text } = splitStatusEmoji(message);
-  const toast = document.createElement('div');
-  toast.className = 'toast';
-  if (kind) toast.append(svg(document, STATUS_ICONS[kind]));
-  const label = document.createElement('span');
-  label.textContent = text;
-  toast.append(label);
-  toast.setAttribute('role', 'status');
-  toast.setAttribute('aria-live', 'polite');
-  toast.setAttribute('aria-atomic', 'true');
-  document.body.appendChild(toast);
-  void toast.offsetWidth;
-  requestAnimationFrame(() => toast.classList.add('show'));
-  setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 180); }, 2000);
-}
-
-// 设计裁定 R-2：宽度变化后标题位置会变（≤340 换行），重新对齐备注
-window.addEventListener('resize', () => alignRowNotes(document.getElementById('taskList')));
+main();

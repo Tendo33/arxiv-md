@@ -69,18 +69,21 @@ const PAGES = {
     const errors = [];
     preview.on('pageerror', (e) => errors.push(e.message));
     await preview.goto(`${base}/preview.html?tab=${tab}&url=${encodeURIComponent(PAPER)}`);
-    await preview.waitForSelector('.pv-item', { timeout: 30000 });
-    const total = await preview.locator('.pv-item').count();
+    const checks = preview.locator('nav li input');
+    await checks.first().waitFor({ timeout: 30000 });
+    const total = await checks.count();
     assert.ok(total >= 5, `只有 ${total} 节`);
-    await preview.waitForFunction((n) => [...document.querySelectorAll('.pv-note > .pv-part:not(.pv-head)')].filter((s) => s.childElementCount).length === n, total, { timeout: 20000 });
+    await preview.waitForFunction((n) => [...document.querySelectorAll('article > section')].slice(1).filter((s) => s.childElementCount > 1).length === n, total, { timeout: 20000 });
     assert.equal(await preview.locator('.katex-error').count(), 0);
-    assert.ok(await preview.locator('.pv-note math').count() > 5);
-    await preview.locator('.pv-outline .pv-row .btn').last().click(); // None
-    assert.match(await preview.textContent('.pv-sum'), new RegExp(`0 of ${total}`));
-    await preview.locator('.pv-item input').last().check();
-    assert.match(await preview.textContent('.pv-sum'), new RegExp(`[1-3] of ${total} parts`));
+    assert.ok(await preview.locator('article math').count() > 5);
+    const everything = preview.locator('nav .tools button').last();
+    await everything.click(); // None
+    assert.match(await preview.textContent('#summary'), new RegExp(`0 of ${total}|0/${total}`));
+    assert.ok(await preview.isDisabled('#copy') && await preview.isDisabled('#download'));
+    await checks.last().check();
+    assert.match(await preview.textContent('#summary'), new RegExp(`[1-3](?: of |/)${total}`));
+    await everything.click(); // All：全部展开后再量宽度
     await preview.setViewportSize({ width: 390, height: 844 });
-    await preview.locator('.pv-outline .pv-row .btn').last().evaluate((b) => b.click()); // All：全部展开后再量宽度
     await preview.waitForTimeout(500);
     const width = await preview.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.ok(width[0] <= width[1], `390px 宽时横向滚动：${width}`);

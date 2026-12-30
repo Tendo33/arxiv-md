@@ -19,7 +19,7 @@ test('SHORTCUT_RESULT 只接受本扩展 content 的消息，并把「…」换�
   expect(handleShortcutResult(badge, { ok: false }, { id: 'other', tab: { id: 3 } }, 'me')).toBe(false);
   expect(handleShortcutResult(badge, { ok: false }, { id: 'me' }, 'me')).toBe(false);
   expect(handleShortcutResult(badge, { ok: false }, { id: 'me', tab: { id: 3 } }, 'me')).toBe(true);
-  expect(a.state[3].text).toBe('!');
+  expect(a.state[3].text).toBe('×');
   // 非快捷键发起的转换不显示徽标
   expect(handleShortcutResult(badge, { ok: false }, { id: 'me', tab: { id: 9 } }, 'me')).toBe(false);
 });
@@ -78,7 +78,7 @@ describe('background/index.js 接线', () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(action.state[11] && action.state[11].text).toBe('…');
     listeners.message({ type: 'SHORTCUT_RESULT', ok: false }, { id: 'me', tab: { id: 11 } }, () => {});
-    expect(action.state[11].text).toBe('!');
+    expect(action.state[11].text).toBe('×');
     listeners.tabUpdated(11, { status: 'loading' });
     expect(action.state[11].text).toBe('');
   });

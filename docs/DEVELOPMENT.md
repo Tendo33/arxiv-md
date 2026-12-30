@@ -79,20 +79,20 @@ E2E_PLAYWRIGHT_DIR=/path/to/tools CHROME_PATH=/path/to/chrome xvfb-run -a npm ru
 #### 标准模式成功路径
 
 1. 选择一篇已有官方 HTML 的论文。新论文通常当天就有 `https://arxiv.org/html/{id}`
-2. 点击 `Markdown`
+2. 点击「保存 Markdown」
 3. 确认下载的是 `.md`，frontmatter 的 `source` 为 `arxiv-html`
 4. 打开文件检查标题是一行、公式、表格，以及图片地址在 `arxiv.org`
 
 #### 标准模式无 HTML 提示路径
 
 1. 选择一篇官方 HTML 和 ar5iv 都没有的旧论文
-2. 点击 `Markdown`
+2. 点击「保存 Markdown」
 3. 确认页面明确提示「没有 Markdown 版本」，并提供「下载 PDF」与「PDF 解析」两个操作，而不是静默下载 PDF
 
 #### MinerU 路径
 
 1. 在设置页填入有效 Token 并切换到 `PDF parsing mode`
-2. 回到论文页点击 `Markdown`
+2. 回到论文页点击「保存 Markdown」
 3. 打开 Popup，看任务是否进入 `Pending/Processing`
 4. 等待完成后验证 ZIP 下载、重试、删除、复制链接
 

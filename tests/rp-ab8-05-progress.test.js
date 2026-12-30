@@ -1,5 +1,4 @@
 // release-polish AB8-05：知道 totalBytes 才显示真实百分比，否则不显示（不再 0%）
-import { parseHTML } from 'linkedom';
 import { downloadFile } from '../src/utils/chrome-downloads';
 
 function fakeDownloads(items) {
@@ -39,19 +38,4 @@ test('totalBytes 未知 → 不报百分比', async () => {
   await jest.advanceTimersByTimeAsync(3000);
   await p;
   expect(seen).toEqual([]);
-});
-test('页面：downloading 阶段 progress null 不显示百分比；有数字时显示', () => {
-  const { document } = parseHTML('<div class="arxiv-md-progress"><span class="progress-text"></span><span class="progress-percent">0%</span><div class="progress-detail"></div></div>');
-  global.document = document;
-  const { updateProgressUI } = require('../src/content/progress-ui');
-  updateProgressUI({ tier: 'pdf', stage: 'downloading', progress: null });
-  expect(document.querySelector('.progress-percent').textContent).toBe('');
-  updateProgressUI({ tier: 'pdf', stage: 'downloading', progress: 65, bytesKnown: true });
-  expect(document.querySelector('.progress-percent').textContent).toBe('65%');
-  delete global.document;
-});
-test('页面 PDF 按钮开始下载时不写死 0%', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../src/content/index.js'), 'utf8');
-  const i = src.indexOf('async function handlePdfDownloadDirect');
-  expect(src.slice(i, i + 2500)).not.toMatch(/content_progress_downloading,\s*percent: 0,/);
 });

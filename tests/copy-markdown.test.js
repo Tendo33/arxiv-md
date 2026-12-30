@@ -15,13 +15,10 @@ jest.mock('@utils/chrome-downloads', () => ({
   __esModule: true, downloadFile: jest.fn(async () => {}), showNotification: jest.fn(),
 }));
 import { deliverNote } from '@background/deliver';
-import fs from 'fs';
-import path from 'path';
 import storage from '@utils/storage';
 import ar5iv from '@core/converter/ar5iv-converter';
 import { downloadFile } from '@utils/chrome-downloads';
 import converter from '@core/converter';
-import { translations } from '../src/config/locales';
 
 const paper = (extra = {}) => ({ arxivId: '2401.00001', title: 'T', ...extra });
 
@@ -63,22 +60,5 @@ describe('copyOnly：只复制，不下载', () => {
     expect(r.success).toBe(true);
     expect(r.incomplete).toBe(true);
     expect(r.integrity).toEqual({ expectedSections: 10, exportedSections: 4 });
-  });
-});
-
-describe('popup 入口', () => {
-  const html = fs.readFileSync(path.join(__dirname, '../src/ui/popup/popup.html'), 'utf8');
-
-  test('弹窗里有「复制 Markdown」按钮，和导出、PDF 解析并列', () => {
-    expect(html).toMatch(/id="copyBtn"/);
-    expect(html).toMatch(/id="copyBtn"[^>]*data-i18n="popup_btn_copy"|data-i18n="popup_btn_copy"/);
-  });
-
-  test('中英文案齐全，英文里没有中文', () => {
-    for (const k of ['popup_btn_copy', 'popup_copying', 'popup_copied', 'popup_copy_failed', 'popup_copy_failed_hint']) {
-      expect(translations.zh[k]).toBeTruthy();
-      expect(translations.en[k]).toBeTruthy();
-      expect(translations.en[k]).not.toMatch(/[一-鿿]/);
-    }
   });
 });

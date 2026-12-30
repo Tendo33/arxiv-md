@@ -38,7 +38,7 @@ test('worker 启动时清掉所有标签页残留的徽标；onStartup 也清', 
   await flush();
   expect(action.state[1].text).toBe('');
   expect(action.state[2].text).toBe('');
-  action.state[3] = { text: '!' };
+  action.state[3] = { text: '×' };
   chrome.tabs.query.mockImplementation(async () => [{ id: 3 }]);
   await listeners.startup();
   expect(action.state[3].text).toBe('');
@@ -57,7 +57,7 @@ test('快捷键 → CONVERT_PAPER → 转换（含 PDF 回退）最终失败 →
   listeners.message({ type: 'CONVERT_PAPER', data: { arxivId: '2301.00001' } }, { id: 'me', tab: { id: 21, url: 'https://arxiv.org/abs/2301.00001' } }, sendResponse);
   await flush();
   expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
-  expect(action.state[21].text).toBe('!');
+  expect(action.state[21].text).toBe('×');
 });
 
 test('快捷键 → 转换成功 → 徽标「✓」', async () => {

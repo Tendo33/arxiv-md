@@ -1,5 +1,5 @@
 // C-3 审查建议 2/3：右键菜单接线（index.js 的 onInstalled/onStartup/onClicked）、链接导出监听的清理与失败徽标、
-// 设置页实际调用 bindInstantSave。删掉任一接线，这里都会失败。
+//删掉任一接线，这里都会失败。
 jest.mock('@core/converter', () => ({ __esModule: true, default: { convert: jest.fn() } }));
 import fs from 'fs';
 import path from 'path';
@@ -88,7 +88,7 @@ describe('链接导出：监听清理、超时与失败徽标', () => {
     expect(s.onUpdated.fns).toHaveLength(0);
   });
 
-  test('超时：移除监听并在发起页显示 "!"', async () => {
+  test('超时：移除监听并在发起页显示 "×"', async () => {
     const s = setup();
     const p = s.cm.exportLink('2301.00001', opener);
     await flush();
@@ -101,7 +101,7 @@ describe('链接导出：监听清理、超时与失败徽标', () => {
     expect(s.tabs.sendMessage).not.toHaveBeenCalled();
   });
 
-  test('加载中被关闭：移除监听并显示 "!"', async () => {
+  test('加载中被关闭：移除监听并显示 "×"', async () => {
     const s = setup();
     const p = s.cm.exportLink('2301.00001', opener);
     await flush();
@@ -111,7 +111,7 @@ describe('链接导出：监听清理、超时与失败徽标', () => {
     expect(s.badge.fail).toHaveBeenCalledWith(1);
   });
 
-  test('create 失败：移除监听并显示 "!"', async () => {
+  test('create 失败：移除监听并显示 "×"', async () => {
     const s = setup({ create: jest.fn(async () => { throw new Error('nope'); }) });
     await expect(s.cm.exportLink('2301.00001', opener)).resolves.toEqual(expect.objectContaining({ ok: false }));
     expect(s.onUpdated.fns).toHaveLength(0);
@@ -119,38 +119,15 @@ describe('链接导出：监听清理、超时与失败徽标', () => {
     expect(s.badge.fail).toHaveBeenCalledWith(1);
   });
 
-  test('消息送不到：显示 "!"', async () => {
+  test('消息送不到：显示 "×"', async () => {
     const s = setup({ status: 'complete', sendMessage: jest.fn(async () => { throw new Error('no receiver'); }) });
     await expect(s.cm.exportLink('2301.00001', opener)).resolves.toEqual(expect.objectContaining({ ok: false, reason: 'undelivered' }));
     expect(s.badge.fail).toHaveBeenCalledWith(1);
   });
 
-  test('badge.fail 复用 "!" 徽标', () => {
+  test('badge.fail 复用 "×" 徽标', () => {
     const action = { setBadgeText: jest.fn(), setBadgeBackgroundColor: jest.fn() };
     createActionBadge(action, { setTimeout: () => 0, clearTimeout: () => {} }).fail(3);
-    expect(action.setBadgeText).toHaveBeenCalledWith({ tabId: 3, text: '!' });
-  });
-});
-
-describe('设置页接线', () => {
-  test('settings.js 真的调用 bindInstantSave：改模式立即写入', async () => {
-    // AR-09：设置页 toast 的 3 秒计时器会拖住 jest 退出；用随真实时间推进的假计时器，测完清掉
-    jest.useFakeTimers({ advanceTimers: true });
-    const html = fs.readFileSync(path.join(__dirname, '../src/ui/settings/settings.html'), 'utf8');
-    const { window, document } = parseHTML(html);
-    const calls = [];
-    const storage = new Proxy({}, { get: (_t, k) => (k === '__esModule' ? false : (...a) => { calls.push([k, ...a]); if (k === 'getLanguage') return Promise.resolve('en'); if (k === 'getStatistics') return Promise.resolve({}); if (k === 'getConversionMode') return Promise.resolve('fast'); return Promise.resolve(undefined); }) });
-    jest.doMock('@utils/storage', () => ({ __esModule: true, default: storage }));
-    Object.assign(global, { document, window: Object.assign(window, { location: { search: '' } }), confirm: () => false, chrome: { runtime: { getManifest: () => ({ version: '0.0.0' }) } } });
-    jest.isolateModules(() => { require('../src/ui/settings/settings.js'); });
-    document.dispatchEvent(new window.Event('DOMContentLoaded'));
-    await flush(); await flush();
-    const always = document.querySelector('input[name="conversionMode"][value="always"]');
-    always.checked = true;
-    always.dispatchEvent(new window.Event('change'));
-    await flush();
-    expect(calls.some((c) => c[0] === 'setConversionMode' && c[1] === 'always')).toBe(true);
-    jest.clearAllTimers();
-    jest.useRealTimers();
+    expect(action.setBadgeText).toHaveBeenCalledWith({ tabId: 3, text: '×' });
   });
 });

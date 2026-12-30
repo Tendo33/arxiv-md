@@ -30,7 +30,7 @@ describe('C-3 右键菜单', () => {
     const page = items.find((i) => i.id === MENU.PAGE);
     expect(page.contexts).toEqual(['page']);
     expect(page.documentUrlPatterns).toEqual(PAGE_PATTERNS);
-    expect(page.title).toBe('导出论文为 Markdown（Alt+Shift+M）');
+    expect(page.title).toBe('导出本页为 Markdown（Alt+Shift+M）');
     const link = items.find((i) => i.id === MENU.LINK);
     expect(link.contexts).toEqual(['link']);
     expect(link.targetUrlPatterns).toEqual(LINK_PATTERNS);
@@ -42,8 +42,8 @@ describe('C-3 右键菜单', () => {
   test('R4-15：当前后端没配 Key 时不显示 PDF 解析项；配好后显示后端名，id 仍是 page-mineru', () => {
     expect(buildMenuItems('en', { hasToken: false }).find((i) => i.id === MENU.MINERU)).toBeUndefined();
     expect(MENU.MINERU).toBe('page-mineru');
-    expect(buildMenuItems('en', { hasToken: true, provider: 'paddleocr' }).find((i) => i.id === MENU.MINERU).title).toBe('Export with PDF parsing (PaddleOCR)');
-    expect(buildMenuItems('zh', { hasToken: true, provider: 'mineru' }).find((i) => i.id === MENU.MINERU).title).toBe('用 PDF 解析导出（MinerU）');
+    expect(buildMenuItems('en', { hasToken: true, provider: 'paddleocr' }).find((i) => i.id === MENU.MINERU).title).toBe('Parse the PDF into Markdown (PaddleOCR)');
+    expect(buildMenuItems('zh', { hasToken: true, provider: 'mineru' }).find((i) => i.id === MENU.MINERU).title).toBe('解析 PDF 为 Markdown（MinerU）');
   });
 
   test('R4-15：rebuild 按当前后端的 Key 决定是否显示', async () => {
@@ -56,20 +56,20 @@ describe('C-3 右键菜单', () => {
     expect(c.created.map((i) => i.id)).toEqual([MENU.PAGE, MENU.LINK]);
     active = { id: 'paddleocr', hasKey: true };
     await m.refresh();
-    expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Export with PDF parsing (PaddleOCR)');
+    expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Parse the PDF into Markdown (PaddleOCR)');
   });
 
   test('切换语言 / 填 Token 后重建，文案跟着变', async () => {
     const c = fakeChrome({ lang: 'zh' });
     const m = make(c);
     await m.refresh();
-    expect(c.created.map((i) => i.title)).toContain('导出链接指向的论文为 Markdown');
+    expect(c.created.map((i) => i.title)).toContain('导出链接中的论文为 Markdown');
     expect(c.created).toHaveLength(2);
     c.store.language = 'en'; c.store.mineruToken = 'tok';
     await m.refresh();
     expect(c.created).toHaveLength(3);
     expect(c.created.map((i) => i.title)).toContain('Export linked arXiv paper as Markdown');
-    expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Export with PDF parsing (MinerU)');
+    expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Parse the PDF into Markdown (MinerU)');
   });
 
   test('点击页面项向该标签页发 TRIGGER_CONVERSION 并亮徽标', () => {
@@ -106,13 +106,11 @@ describe('C-3 右键菜单', () => {
     expect(arxivIdFromLink('https://example.com/abs/2310.06825', isValidArxivId)).toBeNull();
   });
 
-  test('manifest 只新增 contextMenus，popup 页脚提示右键入口', () => {
+  test('manifest 只新增 contextMenus', () => {
     const mf = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/manifest.json'), 'utf8'));
     // 1.2.2：原可选的 DNR 和 PaddleOCR 两个域名移入必需权限，没有其它新增
     expect(mf.permissions).toEqual(['storage', 'downloads', 'offscreen', 'activeTab', 'clipboardWrite', 'notifications', 'alarms', 'contextMenus', 'declarativeNetRequestWithHostAccess']);
     expect(mf.host_permissions).toHaveLength(8);
-    const html = fs.readFileSync(path.join(__dirname, '../src/ui/popup/popup.html'), 'utf8');
-    expect(html).toContain('data-i18n="popup_footer_menu"');
   });
 });
 
