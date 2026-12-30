@@ -12,7 +12,7 @@ function open(lang = 'zh') {
   const { createCard } = require('../src/utils/page-ui');
   card = createCard({ lang });
   page.document.body.append(card.root, card.live);
-  card.root.matches = () => false; // linkedom 不认识 :focus-within
+  card.root.matches = () => false;
   ui.setProgressText(lang);
   ui.setCardFinder(() => card);
 }
@@ -69,6 +69,15 @@ describe('结果', () => {
     press(button(zh.content_btn_copy_md));
     await Promise.resolve();
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('# Body');
+  });
+  test('右下角的卡片盖着正文，10 秒后收起，带按钮也一样；不完整的提醒仍然留着', () => {
+    card.root.classList.add('floats');
+    ui.showResult({ filename: 'Paper.md', markdown: '# Body' });
+    jest.advanceTimersByTime(10100);
+    expect(shown()).toBe(false);
+    ui.showResult({ filename: 'Paper.md', markdown: '# Body', integrity: { expectedSections: 9, exportedSections: 4 } });
+    jest.advanceTimersByTime(60000);
+    expect(shown()).toBe(true);
   });
   test('不完整：提醒语气，写出差多少，不自己收起', () => {
     ui.showResult({ filename: 'Paper.md', integrity: { expectedSections: 9, exportedSections: 4 } });

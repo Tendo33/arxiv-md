@@ -62,7 +62,7 @@ export function isDeterminate(progress) {
 
 const copyAction = (markdown) => ({ label: t.content_btn_copy_md, run: async () => ((await writeClipboard(markdown)) ? t.content_copy_done : t.content_copy_failed) });
 
-/** 存好了；内容明显少于页面时改成提醒。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起 */
+/** 存好了；内容明显少于页面时改成提醒。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起；右下角的卡片挡着正文，带按钮也 10 秒后收起 */
 export function showResult({ filename = '', markdown = '', integrity = null, imagesFailed = 0 } = {}) {
   notifyOutcome({ ok: true, filename, markdown, incomplete: !!integrity, imagesFailed });
   const images = imagesFailed ? saveText(lang)('imagesFailed', { failed: imagesFailed }) : '';
@@ -70,7 +70,7 @@ export function showResult({ filename = '', markdown = '', integrity = null, ima
   if (integrity) {
     const text = t.content_result_incomplete.replace('{expected}', integrity.expectedSections).replace('{actual}', integrity.exportedSections);
     say({ tone: 'warn', title: t.content_progress_incomplete, text, more: [filename, images].filter(Boolean).join(' · '), actions, stay: true });
-  } else say({ tone: 'good', title: t.content_progress_completed, text: filename, more: images, actions, stay: actions.length > 0 });
+  } else say({ tone: 'good', title: t.content_progress_completed, text: filename, more: images, actions, stay: actions.length > 0 && !findCard()?.root.classList.contains('floats') });
 }
 
 export function showSuccess(filename = '') {

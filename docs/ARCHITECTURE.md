@@ -27,7 +27,7 @@
 
 - `src/content/index.js` 负责初始化、语言和消息
 - `src/content/page-buttons.js` 注入「保存 Markdown」「下载 PDF」「BibTeX」，放在 Shadow DOM 里，样式来自共用的 `@utils/page-ui`
-- `src/content/progress-ui.js` 显示进度和结果卡片：带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（`page-ui.js` 的 `STAY_MS`，悬停/焦点暂停）
+- `src/content/progress-ui.js` 显示进度和结果卡片：带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（`page-ui.js` 的 `STAY_MS`，悬停/焦点暂停）；右下角的成功卡片盖着正文，一律 10 秒后收起
 
 职责：
 
