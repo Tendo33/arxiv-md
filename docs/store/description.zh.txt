@@ -27,7 +27,7 @@
 
 同系列
 • Zhihu to Markdown：知乎文章、回答、问题和热榜存为 Markdown。
-• Journal to Markdown：PMC、Nature、Frontiers 等期刊全文存为 Markdown。
+• Journal to Markdown：期刊论文全文存为 Markdown。
 
 需要 Chrome 121 或更高版本。
 

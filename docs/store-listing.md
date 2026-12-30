@@ -58,7 +58,7 @@
 
 同系列
 • Zhihu to Markdown：知乎文章、回答、问题和热榜存为 Markdown。
-• Journal to Markdown：PMC、Nature、Frontiers 等期刊全文存为 Markdown。
+• Journal to Markdown：期刊论文全文存为 Markdown。
 
 需要 Chrome 121 或更高版本。
 
@@ -97,7 +97,7 @@ Privacy
 
 Also in the series
 • Zhihu to Markdown — save Zhihu articles, answers, questions and the hot list as Markdown.
-• Journal to Markdown — save full-text articles from PMC, Nature, Frontiers and more as Markdown.
+• Journal to Markdown — save full-text journal articles as Markdown.
 
 Requires Chrome 121 or later.
 
@@ -105,6 +105,8 @@ Open source (MIT): github.com/Tendo33/arxiv-md
 ```
 
 ## 图片素材（中文，可直接上传）
+
+英文版在 `docs/store/en/`，文件名相同。商店默认语言是英文：英文截图放英语的本地截图位，中文截图放简体中文的本地截图位，全球截图位留空；宣传图不分语言，用英文版。
 
 全部由真实扩展界面截取后合成，三款插件同一版式。生成方式：在浏览器里加载发布版界面，填入演示数据后截取弹窗、网页按钮、预览页等界面；导出的 Markdown 来自真实导出结果。
 
