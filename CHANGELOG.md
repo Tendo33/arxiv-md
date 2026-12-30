@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-30
+
 ### Changed
 - Every screen is new: popup, abstract page buttons and result card, corner button, settings, preview, batch export, welcome page, notifications and toolbar badge. Your settings, export records and tasks carry over, and exported Markdown is unchanged.
 - The popup has one large button. It turns into the progress, and then into the result, in the same place. Copy, preview, images and BibTeX sit right below it, no deeper than before.
