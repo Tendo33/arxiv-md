@@ -106,15 +106,15 @@ Open source (MIT): github.com/Tendo33/arxiv-md
 
 ## 图片素材（中文，可直接上传）
 
-全部由真实扩展界面截取后合成，三款插件同一版式。生成方式：在浏览器里加载发布版界面，填入演示数据后截取弹窗和设置页；导出的 Markdown 来自真实导出结果。
+全部由真实扩展界面截取后合成，三款插件同一版式。生成方式：在浏览器里加载发布版界面，填入演示数据后截取弹窗、网页按钮、预览页等界面；导出的 Markdown 来自真实导出结果。
 
 | 文件 | 尺寸 | 内容 |
 | --- | --- | --- |
-| `docs/store/screenshot-1.png` | 1280×800 | 一键把 arXiv 论文存进笔记库（论文页按钮 + 弹窗） |
-| `docs/store/screenshot-2.png` | 1280×800 | 公式、表格、参考文献原样保留（导出的 Markdown） |
-| `docs/store/screenshot-3.png` | 1280×800 | 没有 HTML 版？用 PDF 解析（设置页） |
-| `docs/store/screenshot-4.png` | 1280×800 | 浅色、深色都顺眼（深色模式） |
-| `docs/store/screenshot-5.png` | 1280×800 | 一组论文排队导出（批量导出页） |
+| `docs/store/screenshot-1.png` | 1280×800 | 点一下，论文进笔记（弹窗） |
+| `docs/store/screenshot-2.png` | 1280×800 | 公式、引用原样保留（网页和导出的 Markdown 对照） |
+| `docs/store/screenshot-3.png` | 1280×800 | 摘要页上直接存（页面按钮和保存结果） |
+| `docs/store/screenshot-4.png` | 1280×800 | 一组论文排队导出（批量导出页） |
+| `docs/store/screenshot-5.png` | 1280×800 | 先看内容，只存要的章节（预览页，深色） |
 | `docs/store/promo-small-440x280.png` | 440×280 | 小型宣传图块（必填） |
 | `docs/store/promo-marquee-1400x560.png` | 1400×560 | 顶部宣传图块（可选） |
 | `docs/store/description.zh.txt` | — | 中文详细说明，粘贴到「说明」 |
