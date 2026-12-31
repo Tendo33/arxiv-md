@@ -80,7 +80,7 @@ export function showResult({ filename = '', markdown = '', integrity = null, ima
   const images = imagesFailed ? saveText(lang)('imagesFailed', { failed: imagesFailed }) : '';
   const actions = markdown ? [copyAction(markdown)] : [];
   if (fromPdf) {
-    say({ tone: 'good', title: t.pdf_text_saved, text: filename, more: lackingText({ fromPdf }, t)[0], actions: [{ label: t.pdf_text_parse, run: () => { onParse(); } }, ...actions], stay: !findCard()?.root.classList.contains('floats') });
+    say({ tone: 'good', title: t.pdf_text_saved, text: filename, more: lackingText({ fromPdf }, t)[0], actions: [{ label: t.pdf_text_parse.replace('{provider}', provider), run: () => { onParse(); } }, ...actions], stay: !findCard()?.root.classList.contains('floats') });
   } else if (integrity) {
     const text = t.content_result_incomplete.replace('{expected}', integrity.expectedSections).replace('{actual}', integrity.exportedSections);
     say({ tone: 'warn', title: t.content_progress_incomplete, text, more: [filename, images].filter(Boolean).join(' · '), actions: [{ label: t.open_pdf, main: true, run: () => { window.open(pdfAddress(window.location.href), '_blank', 'noopener'); } }, ...actions], stay: true });
@@ -113,7 +113,7 @@ export function showNoMarkdown(message, { errorCode = 'NO_HTML', pdfError, title
   notifyOutcome({ ok: false, error: message, errorCode, ...(pdfError ? { pdfError, title } : {}) });
   const again = isTransient(pdfError); // 断线、超时：PDF 这会儿也下不了
   const said = pdfError ? sentence(message) : { title: t.content_progress_no_markdown, hint: message };
-  say({ tone: 'warn', title: said.title, text: pdfError ? pdfParseText(pdfError, t) : said.hint, stay: true, actions: [again && { label: t.err_action_retry, run: () => { onRetry(); }, main: true }, { label: t.popup_btn_pdf, run: () => { onPdf(); }, main: !again }, { label: t.popup_btn_mineru, run: () => { onParse(); } }].filter(Boolean) });
+  say({ tone: 'warn', title: said.title, text: pdfError ? pdfParseText(pdfError, t) : said.hint, stay: true, actions: [again && { label: t.err_action_retry, run: () => { onRetry(); }, main: true }, { label: t.popup_btn_pdf, run: () => { onPdf(); }, main: !again }, { label: t.popup_btn_mineru.replace('{provider}', provider), run: () => { onParse(); } }].filter(Boolean) });
   reportShortcutFailure();
 }
 

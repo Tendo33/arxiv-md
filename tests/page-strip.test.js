@@ -115,7 +115,7 @@ describe('在页面上问 AI', () => {
       const card = ui.strip.querySelector('.card');
       expect(card.dataset.tone).toBe('good');
       expect(card.textContent).toMatch(/已保存 PDF 里的文字.*T\.md.*共 12 页/);
-      expect(card.querySelector('.does').textContent).toContain(zh.pdf_text_parse);
+      expect(card.querySelector('.does').textContent).toContain(zh.pdf_text_parse.replace('{provider}', 'PaddleOCR'));
     });
     test.each([['pdf_no_text', zh.pdf_scan_parse, 1], ['pdf_network', '没连上 arXiv', 2]])('保存时 PDF 没读出来（%s）：说原因', async (code, why, times) => {
       const ui = await open({ reply: failed(code) });

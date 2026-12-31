@@ -110,7 +110,7 @@ describe('结果', () => {
     press(button(zh.popup_btn_pdf));
     expect(onPdf).toHaveBeenCalled();
     ui.showNoMarkdown('没有 HTML 版', { onPdf, onParse });
-    press(button(zh.popup_btn_mineru));
+    press(button('用 MinerU 转换 PDF'));
     expect(onParse).toHaveBeenCalled();
   });
   test('自己取消的下载：平常语气，不是失败', () => {

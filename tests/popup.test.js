@@ -86,7 +86,7 @@ describe('没有 HTML 版，读 PDF 里的文字', () => {
     const ui = await open({ reply: () => ({ ok: true, filename: 'a.md', fromPdf: { pages: 900, read: 300 } }) });
     await ui.click('save');
     expect(ui.text('problem') + ui.text('outcome')).toMatch(/已保存 PDF 里的文字.*a\.md.*前 300 页（共 900 页）/);
-    expect(ui.$('parse-instead').textContent).toBe(zh.pdf_text_parse);
+    expect(ui.$('parse-instead').textContent).toBe(zh.pdf_text_parse.replace('{provider}', 'PaddleOCR'));
   });
   test('保存时断线：主按钮是重试，再点就再读一次', async () => {
     const ui = await open({ reply: () => ({ ok: false, errorCode: 'NO_HTML', error: 'x', pdfError: 'pdf_network', title: 'T' }) });
@@ -110,7 +110,7 @@ describe('没有 HTML 版，读 PDF 里的文字', () => {
   test('只复制时没读出来：还是给解析和下载', async () => {
     const ui = await open({ reply: () => ({ ok: false, errorCode: 'NO_HTML', error: 'x', pdfError: 'pdf_no_text', title: 'T' }) });
     await ui.click('copy');
-    expect(label(ui)).toBe(zh.popup_btn_mineru);
+    expect(label(ui)).toBe('用 PaddleOCR 转换 PDF');
     expect(ui.$('pdf-instead')).toBeTruthy();
     expect(ui.text('problem')).toContain(zh.pdf_scan_parse);
   });
@@ -200,10 +200,17 @@ describe('失败', () => {
     expect(ui.asked().map((m) => m.mode)).toEqual(['markdown', 'markdown']);
   });
 
+  test('转换 PDF 旁边写明什么时候用；没填 Key 时先说要填', async () => {
+    const beside = (ui) => ui.$('parse').nextSibling.textContent;
+    expect(beside(await open())).toBe(zh.popup_parse_when_key);
+    const ui = await open({ sync: { pdfProvider: 'mineru' }, local: { providerKeys: { mineru: 'fixture' } } });
+    expect([ui.$('parse').textContent, beside(ui)]).toEqual(['用 MinerU 转换 PDF', zh.popup_parse_when]);
+  });
+
   test('没有 HTML 版：不说失败，主按钮换成解析 PDF，旁边能下载 PDF', async () => {
     const ui = await open({ reply: () => ({ ok: false, error: '没有 HTML', errorCode: 'NO_HTML' }) });
     await ui.click('save');
-    expect(label(ui)).toBe(zh.popup_btn_mineru);
+    expect(label(ui)).toBe('用 PaddleOCR 转换 PDF');
     expect(ui.$('problem').className).not.toContain('is-bad');
     await ui.click('pdf-instead');
     expect(ui.asked().at(-1).mode).toBe('pdf');

@@ -40,6 +40,7 @@ async function main() {
     }
   }
 
+  const named = (text) => text.replace('{provider}', providerLabel(provider.id));
   const saved = (res, app) => ({
     ok: true,
     filename: res.filename || res.message,
@@ -47,7 +48,7 @@ async function main() {
     title: res.fromPdf ? tr.pdf_text_saved : undefined,
     tone: res.imagesFailed || res.incomplete ? 'warn' : 'good',
     notes: [...lackingText(res, tr), res.imagesFailed && s('imagesFailed', { failed: res.imagesFailed })].filter(Boolean),
-    actions: res.fromPdf ? [{ id: 'parse-instead', label: tr.pdf_text_parse, run: () => parsePdf(app) }] : res.incomplete ? [{ id: 'open-pdf', label: tr.open_pdf, href: pdfAddress(app.tab.url) }] : [],
+    actions: res.fromPdf ? [{ id: 'parse-instead', label: named(tr.pdf_text_parse), run: () => parsePdf(app) }] : res.incomplete ? [{ id: 'open-pdf', label: tr.open_pdf, href: pdfAddress(app.tab.url) }] : [],
   });
 
   /** @param {string} [said] 说给用户听的话；页面回的 error 已经是写好的文案，后台记下的要先换成文案 */
@@ -59,13 +60,13 @@ async function main() {
       const { steps, actions: [hand] } = app.asking && again ? remedies({ what: 'pdf', urls: [pdfAddress(app.tab.url)] }, { lang, text: '', site: app.asking.site, open: (files) => again({ files, title: res.title }) }) : { actions: [] };
       const retry = isTransient(res.pdfError) && again && { label: s('retry'), run: () => again() };
       if (hand) return { ...why, steps, replace: retry || hand, actions: retry ? [{ ...hand, id: 'pdf-hand', main: false }] : [] }; // 断线时打开 PDF 也没用，先重试
-      return { ...why, hint: pdfParseText(res.pdfError, tr), ...(isTransient(res.pdfError) ? {} : { replace: { label: tr.popup_btn_mineru, run: () => parsePdf(app) } }), actions: [{ id: 'pdf-instead', label: tr.popup_btn_pdf, run: () => savePdf(app) }] };
+      return { ...why, hint: pdfParseText(res.pdfError, tr), ...(isTransient(res.pdfError) ? {} : { replace: { label: named(tr.popup_btn_mineru), run: () => parsePdf(app) } }), actions: [{ id: 'pdf-instead', label: tr.popup_btn_pdf, run: () => savePdf(app) }] };
     }
     if (isNoMarkdown(res)) {
       // 没有 HTML 版：这篇论文没有 Markdown 可存，主按钮换成从 PDF 里取
       return {
         ok: false, code, tone: 'info', diagnose: true, title: tr.content_progress_no_markdown, hint: statusCardErrorText(res, tr),
-        replace: { label: tr.popup_btn_mineru, run: () => parsePdf(app) },
+        replace: { label: named(tr.popup_btn_mineru), run: () => parsePdf(app) },
         actions: [{ id: 'pdf-instead', label: tr.popup_btn_pdf, run: () => savePdf(app) }],
       };
     }
@@ -176,7 +177,7 @@ async function main() {
     quiet: (app) => [
       { id: 'bibtex', label: tr.popup_quick_bibtex, title: tr.popup_quick_bibtex_title, always: true, run: (button) => copyBibtex(app, button) },
       { id: 'pdf', label: tr.popup_btn_pdf, run: () => savePdf(app) },
-      { id: 'parse', label: provider.keyMissingHere ? tr.popup_btn_mineru_no_key : tr.popup_btn_mineru, title: tr.popup_parse_title.replace('{provider}', providerLabel(provider.id)), run: () => parsePdf(app) },
+      { id: 'parse', label: named(tr.popup_parse_small), title: named(tr.popup_parse_title), when: provider.hasKey ? tr.popup_parse_when : tr.popup_parse_when_key, run: () => parsePdf(app) },
     ],
     tasks: (app) => createTaskList({ lang, onResize: () => app.show() }),
     foot: ({ openPage }) => [h('button', { id: 'batch', class: 'link', text: tr.batch_open, onclick: () => openPage('batch.html') })],
