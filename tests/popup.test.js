@@ -369,14 +369,16 @@ describe('论文正在下载', () => {
     expect(ui.text('copy')).toBe('复制中 0.5/2.0 MB');
     expect(ui.$('copy').getAttribute('aria-busy')).toBe('true');
     expect(ui.$('preview').hasAttribute('aria-busy')).toBe(false);
-    expect(ui.text('where')).toBe('复制好之前先别关弹窗');
+    expect(ui.text('where')).toBe('关掉弹窗会停下');
     ui = await open(pending());
     await ui.click(ui.document.querySelector('[data-ask="core"]'));
     await ui.changed('session', 'paperLoads', load(5e5));
-    expect(ui.document.querySelector('.ask-hint').textContent).toBe('下载 0.5/2.0 MB，先别关弹窗');
+    expect(ui.document.querySelector('.ask-hint').textContent).toBe('下载 0.5/2.0 MB。关掉弹窗会停下，问题会留着');
+    expect(ui.document.querySelector('.ask-after').hidden).toBe(false);
+    expect(ui.$('where').inert).toBe(true); // 说的是导出，现在不能点
     const rows = [...ui.document.querySelectorAll('[data-ask]')];
     expect(rows.map((x) => x.classList.contains('is-asked'))).toEqual([true, false, false]);
-    expect(rows[0].textContent).toBe('讲清思路下载 0.5/2.0 MB，先别关弹窗');
+    expect(rows[0].textContent).toBe('讲清思路下载 0.5/2.0 MB');
     expect(rows[1].textContent).toBe('站得住吗逐条看证据、弱点和局限');
     expect(rows.map((x) => x.querySelector('.spinner').hidden)).toEqual([false, true, true]);
     ui = await open(pending());

@@ -87,10 +87,10 @@ async function main() {
     await app.run(async () => {
       const res = await ask(app, { mode: 'mineru' });
       return res?.ok ? { ok: true, tone: 'info', title: tr.content_progress_submitted, filename: tr.popup_saved_bg.replace('{provider}', name) } : failed(res, app);
-    }, { route: 'mineru', again: () => parsePdf(app) });
+    }, { route: 'mineru', stays: true, again: () => parsePdf(app) });
   }
 
-  const savePdf = (app) => app.run(async () => outcome(await ask(app, { mode: 'pdf' }), app), { label: tr.content_progress_downloading, route: 'pdf', again: () => savePdf(app) });
+  const savePdf = (app) => app.run(async () => outcome(await ask(app, { mode: 'pdf' }), app), { label: tr.content_progress_downloading, route: 'pdf', stays: true, again: () => savePdf(app) });
 
   const pagesText = ({ done, total }) => tr.pdf_page.replace('{done}', done).replace('{total}', total);
 
