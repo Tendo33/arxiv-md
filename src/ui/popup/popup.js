@@ -110,6 +110,7 @@ async function main() {
       get: async () => (await storage.getFrontMatterStyle()) === 'obsidian',
       set: (on) => chrome.storage.sync.set({ frontMatterStyle: on ? 'obsidian' : 'standard' }),
     }],
+    askKind: () => 'paper',
     async detect(tab, { openPage }) {
       const ctx = pageContext(tab);
       if (ctx.supported) {

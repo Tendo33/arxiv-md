@@ -77,17 +77,19 @@ const PAGES = {
     assert.equal(await preview.locator('.katex-error').count(), 0);
     assert.ok(await preview.locator('article math').count() > 5);
     // 按问题挑：勾好要带的部分，复制出去的是「问题 + 节选 + 没带上什么」
-    const redo = preview.getByRole('button', { name: 'Help me reproduce it' });
+    const redo = preview.locator('[data-ask="redo"]');
     await redo.click();
     assert.equal(await redo.getAttribute('aria-pressed'), 'true');
     const asked = await preview.locator('nav li input:checked').count();
     assert.ok(asked > 1 && asked < total, `按问题勾了 ${asked}/${total}`);
     assert.equal(await preview.textContent('#copy'), 'Copy for AI');
-    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base }).catch(() => {});
+    // 读剪贴板会弹授权框，没人点就一直等：改成记下写进去的内容
+    await preview.evaluate(() => { const write = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (text) => { window.copiedText = text; return write(text); }; });
+    await preview.selectOption('#ask-site', 'none'); // 只复制，不打开网站
     await preview.click('#copy');
     await preview.waitForSelector('#status.is-good', { timeout: 10000 });
-    const pasted = await preview.evaluate(() => navigator.clipboard.readText());
-    assert.match(pasted, /^Help me reproduce it\n\n---\n/);
+    const pasted = await preview.evaluate(() => window.copiedText);
+    assert.match(pasted, /^I want to reproduce this\..*\n\n---\n/);
     assert.match(pasted, /This is an excerpt\. Left out: .*References/);
     await redo.click(); // 再点一次就取消，全部勾回来
     assert.equal(await preview.locator('nav li input:checked').count(), total);

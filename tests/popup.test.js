@@ -38,6 +38,20 @@ test('图片没下全：说清楚，不当成完全成功', async () => {
   expect(ui.text('outcome')).toContain('2');
 });
 
+test('问 AI：点一个问题就复制好并打开网站；没有 HTML 版时不给这个入口', async () => {
+  const create = jest.fn(async () => {});
+  const tabs = { create };
+  let ui = await open({ reply: () => ({ ok: true, markdown: '# 论文正文' }), chrome: { tabs } });
+  const ask = () => ui.click(ui.document.querySelector('[data-ask="core"]'));
+  await ask();
+  expect(navigator.clipboard.writeText.mock.calls.at(-1)[0]).toMatch(/^用我能听懂的话.*\n\n---\n\n# 论文正文/);
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://chat.deepseek.com/' }));
+  ui = await open({ reply: () => ({ ok: false, errorCode: 'no_markdown', error: '没有' }), chrome: { tabs } });
+  await ask();
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(ui.text('problem')).toBeTruthy();
+});
+
 test('复制：写进剪贴板，按钮上告诉多少 token；BibTeX 断网时用页面信息拼', async () => {
   const ui = await open({ reply: () => ({ ok: true, markdown: '# 论文正文' }) });
   await ui.click('copy');
