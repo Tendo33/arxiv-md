@@ -85,7 +85,8 @@ const PAGES = {
     assert.equal(await preview.textContent('#copy'), 'Copy for AI');
     // 读剪贴板会弹授权框，没人点就一直等：改成记下写进去的内容
     await preview.evaluate(() => { const write = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (text) => { window.copiedText = text; return write(text); }; });
-    await preview.selectOption('#ask-site', 'none'); // 只复制，不打开网站
+    await preview.click('#ask-site');
+    await preview.click('[data-site="none"]'); // 只复制，不打开网站
     await preview.click('#copy');
     await preview.waitForSelector('#status.is-good', { timeout: 10000 });
     const pasted = await preview.evaluate(() => window.copiedText);
