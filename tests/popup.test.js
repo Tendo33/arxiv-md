@@ -52,6 +52,18 @@ test('问 AI：点一个问题就复制好并打开网站；没有 HTML 版时�
   expect(ui.text('problem')).toBeTruthy();
 });
 
+test('连同打开的论文一起问：摘要页、PDF 和不同版本算同一篇，合成一份', async () => {
+  const all = [['abs/2401.00001', 1], ['pdf/2401.00001v2', 2], ['html/1706.03762v7', 3], ['abs/1706.03762', 4], ['list/cs.AI/new', 5]].map(([p, id]) => ({ id, url: `https://arxiv.org/${p}`, title: `[x] Paper ${id}`, status: 'complete' }));
+  const sendMessage = jest.fn(async (id) => ({ ok: true, markdown: `# Paper ${id}` }));
+  const ui = await open({ chrome: { tabs: { sendMessage, query: async ({ active }) => (active ? all.slice(0, 1) : all), get: async (id) => all.find((x) => x.id === id), create: jest.fn(async () => {}) } } });
+  expect(ui.text('ask')).toContain('连同打开的另外 1 篇一起问');
+  ui.$('together').checked = true;
+  ui.$('together').dispatchEvent(new ui.window.Event('change'));
+  await ui.click(ui.document.querySelector('[data-ask="compare"]'));
+  await flush();
+  expect(navigator.clipboard.writeText.mock.calls.at(-1)[0].match(/^=====.*$/gm)).toEqual(['===== 第 1 篇，共 2 篇：Paper 1 =====', '===== 第 2 篇，共 2 篇：Paper 3 =====']);
+});
+
 test('复制：写进剪贴板，按钮上告诉多少 token；BibTeX 断网时用页面信息拼', async () => {
   const ui = await open({ reply: () => ({ ok: true, markdown: '# 论文正文' }) });
   await ui.click('copy');

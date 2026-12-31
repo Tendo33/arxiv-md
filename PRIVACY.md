@@ -61,7 +61,7 @@ This data is local to the browser profile that created it.
 
 **Save to Obsidian** (shown only after you enter a vault name) writes the paper's Markdown to your device clipboard and opens an `obsidian://` link that contains the vault name, folder and note name. The link is handled by the Obsidian app on your device; the extension sends nothing to a server for this.
 
-**Ask an AI.** When you choose a question under “Ask an AI”, the question and the text go to your device clipboard and the AI site you selected opens in a new tab. The extension sends nothing to that site and puts none of the text in its address; pasting and sending are up to you. Your choice of site is stored on this device.
+**Ask an AI.** When you choose a question under “Ask an AI”, the question and the text go to your device clipboard and the AI site you selected opens in a new tab. The extension sends nothing to that site and puts none of the text in its address; pasting and sending are up to you. To offer asking about several papers at once, the popup reads the addresses and titles of the papers open in the same window; it reads their text only after you tick that box and choose a question. Your choice of site is stored on this device.
 
 Copying BibTeX writes that citation to your device clipboard. The extension requests it from arXiv and does not send it to a project server.
 

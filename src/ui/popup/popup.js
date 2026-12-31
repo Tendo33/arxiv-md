@@ -111,6 +111,10 @@ async function main() {
       set: (on) => chrome.storage.sync.set({ frontMatterStyle: on ? 'obsidian' : 'standard' }),
     }],
     askKind: () => 'paper',
+    sibling(tab) {
+      const { supported, arxivId, title } = pageContext(tab);
+      return supported ? { key: arxivId.replace(/v\d+$/, ''), title } : null; // 摘要页、HTML、PDF 和各个版本算同一篇
+    },
     async detect(tab, { openPage }) {
       const ctx = pageContext(tab);
       if (ctx.supported) {

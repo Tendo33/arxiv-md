@@ -12,11 +12,13 @@ const root = path.resolve(__dirname, '..');
 const dist = process.env.E2E_DIST || path.join(root, 'dist');
 const { chromium } = createRequire(path.join(process.env.E2E_PLAYWRIGHT_DIR || root, 'package.json'))('playwright');
 const PAPER = 'https://arxiv.org/html/2305.18290';
+const SECOND = 'https://arxiv.org/html/2401.00002';
 const AUTHOR = 'https://arxiv.org/a/doe_j_1';
 const LIST = 'https://arxiv.org/list/cs.CL/new';
 const entry = (n) => `<dt><a href="/abs/2612.${n}">arXiv:2612.${n}</a> [<a href="/pdf/2612.${n}">pdf</a>, <a href="https://arxiv.org/html/2612.${n}v1">html</a>]</dt><dd><div class="list-title mathjax">Title: Paper ${n}</div><div class="list-authors">Jane Doe</div></dd>`;
 const PAGES = {
   [PAPER]: fs.readFileSync(path.join(root, 'tests/fixtures/papers/2305.18290.html'), 'utf8'),
+  [SECOND]: fs.readFileSync(path.join(root, 'tests/fixtures/papers/2305.18290.html'), 'utf8'),
   [AUTHOR]: `<dl><div class="mathjax">${entry(10001)}</div><div class="mathjax">${entry(10002)}</div></dl>`,
   [LIST]: `<dl>${Array.from({ length: 130 }, (_, i) => entry(20001 + i)).join('')}</dl>`,
 };
@@ -108,6 +110,29 @@ const PAGES = {
     const width = await preview.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.ok(width[0] <= width[1], `390px 宽时横向滚动：${width}`);
     assert.deepEqual(errors, []);
+
+    // 弹窗：连同另一个标签页里的论文一起问，合成一份、编好号
+    const second = await ctx.newPage();
+    await second.goto(SECOND);
+    await second.waitForTimeout(1500);
+    const popup = await ctx.newPage();
+    await popup.addInitScript((active) => {
+      const query = chrome.tabs.query.bind(chrome.tabs); // 弹窗在这里是普通标签页，当前页要指给它
+      chrome.tabs.query = async (q) => (q.active ? [active] : query(q));
+      window.close = () => {};
+      for (const name of ['write', 'writeText']) {
+        const write = navigator.clipboard[name].bind(navigator.clipboard);
+        navigator.clipboard[name] = async (what) => { window.copiedText = typeof what === 'string' ? what : await (await what[0].getType('text/plain')).text(); return write(what); };
+      }
+    }, { id: tab, index: 0, url: PAPER, title: 'DPO', status: 'complete' });
+    await popup.goto(`${base}/popup.html`);
+    await popup.check('#together', { timeout: 10000 });
+    assert.match(await popup.textContent('.ask-many'), /1 other open/);
+    await popup.click('[data-ask="compare"]');
+    await popup.waitForFunction(() => window.copiedText, null, { timeout: 60000 });
+    const together = await popup.evaluate(() => window.copiedText);
+    assert.deepEqual(together.match(/^===== Text \d of \d/gm), ['===== Text 1 of 2', '===== Text 2 of 2']);
+    assert.match(together, /^Compare these papers/);
     console.log('e2e pick: PASS');
     code = 0;
   } catch (e) {
