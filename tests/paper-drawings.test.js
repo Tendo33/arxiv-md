@@ -75,3 +75,16 @@ test('连图片一起存：图存成能单独打开的 SVG，里面的照片一�
   expect(file).toContain('a &amp; b<br></br>');
   expect(file).not.toContain('annotation');
 });
+
+test('存下来的图：标注该分行的分行，有文字的换成正文字体，粗细和颜色带上', () => {
+  const lines = '<span class="ltx_inline-block ltx_minipage" style="width:9em;"><span class="ltx_p"><span class="ltx_text ltx_font_bold" style="--ltx-fg-color:#2563EB;">one point roams,</span></span><span class="ltx_p">the others are parked</span></span>';
+  const [{ svg: file }] = drawingsOf(`<p>${svg('S1.F1.pic1', label(lines) + label('<math><mi>z</mi></math>'))}</p>`, 'S1.F1.pic1');
+  const { document } = parseHTML(file);
+  const [words, sign] = document.querySelectorAll('foreignObject');
+  expect(words.getAttribute('class')).toBe('words');
+  expect(sign.hasAttribute('class')).toBe(false);
+  expect(words.querySelectorAll('.ltx_p')).toHaveLength(2);
+  const css = file.match(/<style>(.*?)<\/style>/)[1];
+  for (const rule of ['.ltx_p,.ltx_para{display:block}', '.ltx_font_bold{font-weight:700}', 'color:var(--ltx-fg-color)']) expect(css).toContain(rule);
+  expect(file).toContain('--ltx-fg-color:#2563EB');
+});

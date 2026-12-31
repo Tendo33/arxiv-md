@@ -8,8 +8,15 @@ const MATHML = 'http://www.w3.org/1998/Math/MathML';
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const MATH_TAG = /^(math|m(?!ain$|ark$|enu|eta$|eter$)[a-z]+|semantics)$/i;
 const STYLE = 'foreignObject{overflow:visible;font-family:"Latin Modern Math","STIX Two Math","Times New Roman",serif;line-height:1.2}'
+  + 'foreignObject.words{font-family:"Times New Roman",Times,serif;line-height:1.05}.words math{font-family:"Latin Modern Math","STIX Two Math","Cambria Math",math}'
   + 'foreignObject>*{display:block;white-space:nowrap}foreignObject p{margin:0}'
-  + 'foreignObject .ltx_minipage,foreignObject .ltx_inline-block{white-space:normal}foreignObject img{max-width:100%}';
+  + 'foreignObject .ltx_minipage,foreignObject .ltx_inline-block{white-space:normal}foreignObject img{max-width:100%}'
+  // 网页样式表里管标注的几条：分行、限宽、对齐、粗细和颜色。少了它们，几行字会连成一行压到旁边
+  + '.ltx_p,.ltx_para{display:block}.ltx_inline-block,.ltx_minipage{display:inline-block}.ltx_minipage{max-width:100%}.ltx_transformed_outer{width:auto!important;height:auto!important}'
+  + '.ltx_align_center{text-align:center}.ltx_align_right{text-align:right}.ltx_align_top{vertical-align:top}.ltx_align_middle{vertical-align:middle}'
+  + '.ltx_font_bold{font-weight:700}.ltx_font_medium{font-weight:400}.ltx_font_italic{font-style:italic}.ltx_font_upright{font-style:normal}.ltx_font_smallcaps{font-variant:small-caps}'
+  + '.ltx_font_sansserif{font-family:sans-serif}.ltx_font_typewriter{font-family:monospace}'
+  + '[style*="--ltx-fg-color:"]{color:var(--ltx-fg-color)}[style*="--ltx-bg-color:"]{background-color:var(--ltx-bg-color)}a{color:inherit;text-decoration:none}';
 const KEEP = /^(id|class|style|href|src|alt|width|height|viewBox|version|transform|d|x|y|x1|x2|y1|y2|cx|cy|r|rx|ry|points|offset|overflow|gradientUnits|gradientTransform|spreadMethod|patternUnits|patternTransform|clipPathUnits|marker\w*|orient|refX|refY|(?:fill|stroke|stop|font|text|clip|dominant|color|opacity|vector)[\w-]*|colspan|rowspan|math\w+|display\w*|lspace|rspace|stretchy|accent|accentunder|largeop|movablelimits|symmetric|fence|separator|form|minsize|maxsize|linethickness|column\w+|row\w+|scriptlevel|depth|voffset)$/;
 
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -31,6 +38,9 @@ function toXml(node, space) {
   if (own === space) return xml('');
   return own === MATHML && tag !== 'math' ? `<math xmlns="${MATHML}">${xml('')}</math>` : xml(` xmlns="${own}"`);
 }
+
+/** 标注里有公式以外的字：数学字体没有粗体，也比正文字体宽，换成正文字体。只有符号的不换，换了会往下掉 */
+const hasWords = (node) => Array.from(node.childNodes).some((child) => (child.nodeType === 3 ? child.nodeValue.trim() : child.nodeType === 1 && !MATH_TAG.test(child.localName) && hasWords(child)));
 
 /** 从 from 处的开始标签到配对的结束标签 */
 function element(html, from, tag) {
@@ -54,6 +64,7 @@ export function drawingsOf(html, id) {
   return Array.from(document.querySelectorAll('svg')).filter((svg) => !svg.parentElement.closest('svg')).map((svg) => {
     const [width, height] = ['width', 'height'].map((side) => parseFloat(svg.getAttribute(side)) || 0);
     const box = svg.getAttribute('viewBox') || `0 0 ${width} ${height}`;
+    svg.querySelectorAll('foreignObject').forEach((label) => { if (hasWords(label)) label.setAttribute('class', 'words'); });
     const body = Array.from(svg.childNodes).map((child) => toXml(child, SVG)).join('');
     return {
       // 白底：线和字是黑的，深色笔记里透明底看不见
