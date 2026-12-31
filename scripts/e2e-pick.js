@@ -123,7 +123,7 @@ const PAGES = {
     await corner('.card:not([data-tone="working"])').waitFor({ timeout: 60000 });
     assert.match(await corner('.card').textContent(), /Question and text copied/);
     assert.deepEqual(await sw.evaluate(() => globalThis.opened), ['https://claude.ai/new']);
-    await sw.evaluate(() => { chrome.tabs.create = globalThis.realCreate; });
+    await sw.evaluate(async () => { chrome.tabs.create = globalThis.realCreate; await chrome.storage.local.set({ askSite: 'none' }); }); // 后面的弹窗也不要真的打开网站
 
     // 弹窗：连同另一个标签页里的论文一起问，合成一份、编好号
     const second = await ctx.newPage();
