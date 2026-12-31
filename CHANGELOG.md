@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- `pdf-parse-core`: `layoutPdfText()` also returns the title and the author lines it leaves out of the text, for callers that have no other source for them. The Markdown is unchanged.
 - Plainer words in the popup, the page card and notifications. “Parse PDF” is now “PDF to Markdown”, “Is it solid?” is “Is it reliable?”, the images option says it is for exports only, and the page card names the question it is preparing.
 - The popup shows a progress bar while it copies or asks, not only while it saves. When the pace is steady, the popup and the page also say about how long it will still take; when nobody can tell, they say nothing.
 - The popup and the page now say before the AI site opens that pasting is up to you. When a PDF or images go along, the steps are listed in order (paste, save the PDF, drag it in) together with what the file adds.

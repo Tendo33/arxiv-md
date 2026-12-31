@@ -167,7 +167,8 @@ function joinLine(text, next) {
 /**
  * @param {{width:number, height:number, items:object[]}[]} rawPages
  * 第一页上的论文标题不输出（导出时用文章页的题录写标题）
- * @returns {{ markdown:string, pages:number, chars:number, twoColumn:boolean, headings:number, refs:number }}
+ * @returns {{ markdown:string, title:string, byline:string[], pages:number, chars:number, twoColumn:boolean, headings:number, refs:number }}
+ *   title、byline：第一页上没有输出的标题和作者、单位，没有题录可用时由调用方写回去
  */
 export function layoutPdfText(rawPages) {
   const pages = rawPages.map((p, i) => {
@@ -192,8 +193,8 @@ export function layoutPdfText(rawPages) {
   const topMax = top.length ? Math.max(...top.map((s) => s.size)) : 0;
   const titleSize = topMax > body * 1.3 ? topMax : 0;
   const firstKnown = all.findIndex((s) => s.page === 0 && KNOWN_HEADING.test(s.text.replace(/^[\d.\s]+/, '').replace(/[:.]$/, '')));
-  const isTitleLine = (s, i) => s.page === 0 && ((titleSize && s.size >= titleSize - 0.5 && s.y > height0 * 0.5)
-    || (firstKnown > 0 && i < firstKnown && s.y > height0 * 0.5 && Math.abs(round(s.size) - body) >= 0.5 && s.size < titleSize - 0.5));
+  const isTitle = (s) => s.page === 0 && titleSize > 0 && s.size >= titleSize - 0.5 && s.y > height0 * 0.5;
+  const isTitleLine = (s, i) => isTitle(s) || (s.page === 0 && (firstKnown > 0 && i < firstKnown && s.y > height0 * 0.5 && Math.abs(round(s.size) - body) >= 0.5 && s.size < titleSize - 0.5));
   const headingSizes = [...new Set(all.filter((s, i) => s.size >= body * 1.12 && !isTitleLine(s, i)).map((s) => round(s.size)))].sort((a, b) => b - a);
 
   const blocks = [];
@@ -255,6 +256,8 @@ export function layoutPdfText(rawPages) {
   const markdown = md.join('\n\n').replace(/\n\n(?=- )/g, (m, off, str) => (str.slice(0, off).split('\n').pop().startsWith('- ') ? '\n' : m));
   return {
     markdown,
+    title: all.filter(isTitle).map((s) => s.text).join(' '),
+    byline: all.filter((s, i) => isTitleLine(s, i) && !isTitle(s)).map((s) => s.text),
     pages: pages.length,
     chars: all.reduce((n, s) => n + s.chars, 0),
     twoColumn: pages.filter((p) => p.twoCol).length > pages.length / 2,
