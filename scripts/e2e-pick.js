@@ -76,6 +76,22 @@ const PAGES = {
     await preview.waitForFunction((n) => [...document.querySelectorAll('article > section')].slice(1).filter((s) => s.childElementCount > 1).length === n, total, { timeout: 20000 });
     assert.equal(await preview.locator('.katex-error').count(), 0);
     assert.ok(await preview.locator('article math').count() > 5);
+    // 按问题挑：勾好要带的部分，复制出去的是「问题 + 节选 + 没带上什么」
+    const redo = preview.getByRole('button', { name: 'Help me reproduce it' });
+    await redo.click();
+    assert.equal(await redo.getAttribute('aria-pressed'), 'true');
+    const asked = await preview.locator('nav li input:checked').count();
+    assert.ok(asked > 1 && asked < total, `按问题勾了 ${asked}/${total}`);
+    assert.equal(await preview.textContent('#copy'), 'Copy for AI');
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base }).catch(() => {});
+    await preview.click('#copy');
+    await preview.waitForSelector('#status.is-good', { timeout: 10000 });
+    const pasted = await preview.evaluate(() => navigator.clipboard.readText());
+    assert.match(pasted, /^Help me reproduce it\n\n---\n/);
+    assert.match(pasted, /This is an excerpt\. Left out: .*References/);
+    await redo.click(); // 再点一次就取消，全部勾回来
+    assert.equal(await preview.locator('nav li input:checked').count(), total);
+    assert.equal(await preview.textContent('#copy'), 'Copy');
     const everything = preview.locator('nav .tools button').last();
     await everything.click(); // None
     assert.match(await preview.textContent('#summary'), new RegExp(`0 of ${total}|0/${total}`));

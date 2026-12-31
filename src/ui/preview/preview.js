@@ -17,6 +17,7 @@ async function main() {
     root: document.getElementById('preview'),
     lang,
     icon: 'assets/icon-128.png',
+    kind: 'paper',
     render: createNoteRenderer(),
     countTokens: (text) => estimateMarkdownStats(text).estimatedTokens,
     formatTokens: formatTokenCount,
