@@ -246,7 +246,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 async function exportAndRemember(id, target) {
-  const paper = await exportBatchPaper(id, target);
+  const paper = await exportBatchPaper(id, target, converter);
   remember({ title: paper.title || `arXiv:${id}`, ok: true, downloadId: paper.downloadId });
   return paper;
 }
@@ -290,11 +290,11 @@ async function runForPage({ url, id } = {}, info, work) {
   const job = await jobs.run(url, info, async (update, control) => {
     result = await work((progress) => { update({ progress }); }, control).catch((error) => { thrown = error; throw error; });
     if (result.success === false && !result.duplicate) {
-      const { errorCode, error, downloadFailure, folder } = result;
-      throw Object.assign(new Error(error || ''), { code: errorCode, details: { downloadFailure, folder } });
+      const { errorCode, error, downloadFailure, folder, pdfError } = result;
+      throw Object.assign(new Error(error || ''), { code: errorCode, details: { downloadFailure, folder, pdfError } });
     }
-    const { filename, target, images, imagesFailed, incomplete } = result;
-    return { filename, target, images, imagesFailed, incomplete };
+    const { filename, target, images, imagesFailed, incomplete, fromPdf } = result;
+    return { filename, target, images, imagesFailed, incomplete, fromPdf };
   }, id);
   if (job.state === 'done' && job.result?.filename) remember({ title: info.title, ok: true, filename: result?.filename, downloadId: result?.downloadId });
   else if (job.state === 'failed' && !NOT_A_FAILURE.has(job.error.code)) remember({ title: info.title, ok: false });
@@ -338,7 +338,7 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
         converter.convert(paperInfo, (progress) => {
           if (control?.signal.aborted) return;
           toTab(progress);
-          if (progress.stage !== 'downloading') update(progress); // 弹窗自己看论文下到哪了，不用一秒几次写进导出记录
+          if (progress.stage !== 'downloading' && progress.stage !== 'pages') update(progress); // 弹窗自己看论文下到哪、读到第几页，不用一秒几次写进导出记录
         }, tabId, control)
       ));
 

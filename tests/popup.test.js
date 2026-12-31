@@ -82,6 +82,20 @@ describe('没有 HTML 版，读 PDF 里的文字', () => {
     expect(ui.text('problem')).toMatch(/已复制 PDF 里的文字/);
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('# 论文正文');
   });
+  test('保存：成功，说来历，可以改走解析', async () => {
+    const ui = await open({ reply: () => ({ ok: true, filename: 'a.md', fromPdf: { pages: 900, read: 300 } }) });
+    await ui.click('save');
+    expect(ui.text('problem') + ui.text('outcome')).toMatch(/已保存 PDF 里的文字.*a\.md.*前 300 页（共 900 页）/);
+    expect(ui.$('parse-instead').textContent).toBe(zh.pdf_text_parse);
+  });
+  test('保存时断线：主按钮是重试，再点就再读一次', async () => {
+    const ui = await open({ reply: () => ({ ok: false, errorCode: 'NO_HTML', error: 'x', pdfError: 'pdf_network', title: 'T' }) });
+    await ui.click('save');
+    expect(ui.text('problem')).toContain('没连上 arXiv');
+    expect(label(ui)).toBe('重试');
+    await ui.click('save');
+    expect(ui.asked()).toHaveLength(2);
+  });
   test('PDF 也没读出来：交给 AI；断线时先重试', async () => {
     const fail = (pdfError) => () => ({ ok: false, errorCode: 'NO_HTML', error: 'x', pdfError, title: 'T' });
     const { ui, urls } = await asking(fail('pdf_no_text'));
@@ -98,6 +112,7 @@ describe('没有 HTML 版，读 PDF 里的文字', () => {
     await ui.click('copy');
     expect(label(ui)).toBe(zh.popup_btn_mineru);
     expect(ui.$('pdf-instead')).toBeTruthy();
+    expect(ui.text('problem')).toContain(zh.pdf_scan_parse);
   });
 });
 

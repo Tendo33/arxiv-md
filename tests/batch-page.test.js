@@ -8,7 +8,7 @@ const HTML = fs.readFileSync(path.join(__dirname, '../src/ui/batch/batch.html'),
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 60); });
 const entry = (n, html = true) => `<dt><a href="/abs/2612.${n}">arXiv:2612.${n}</a> [<a href="/pdf/2612.${n}">pdf</a>${html ? `, <a href="/html/2612.${n}">html</a>` : ''}]</dt><dd><div class="list-title">Title: Paper ${n}</div></dd>`;
 
-async function open({ items = [], list = '', tabs = [] } = {}) {
+async function open({ items = [], list = '', tabs = [], offscreen } = {}) {
   jest.resetModules();
   const { window, document } = parseHTML(HTML);
   // linkedom 的 :checked 只看属性
@@ -26,6 +26,7 @@ async function open({ items = [], list = '', tabs = [] } = {}) {
       storage: { local: area, sync: area, onChanged: { addListener: (fn) => { onChanged = fn; } } },
       runtime: { sendMessage: async (message) => { sent.push(message); return {}; }, getURL: (x) => x, getManifest: () => ({ version: '0' }) },
       tabs: { query: async () => tabs, create: () => {} },
+      offscreen,
     },
   });
   require('../src/ui/batch/batch.js');
@@ -55,6 +56,19 @@ test('select all takes what the queue still has room for; more is refused with t
   expect(boxes.every((box) => box.disabled && !box.checked)).toBe(true);
   page.queue([]);
   expect(boxes.some((box) => box.disabled)).toBe(false);
+});
+
+test('where PDFs can be read, a paper without HTML is one of the selected, and says where its text comes from', async () => {
+  const page = await open({ offscreen: {}, list: entry(10001) + entry(10002, false), items: [
+    { id: '2612.1', title: 'A', state: 'done', path: 'A.md', fromPdf: true },
+    { id: '2612.2', title: 'B', state: 'failed', code: 'pdf_no_text' },
+  ] });
+  page.$('pickAll').checked = true;
+  page.fire(page.$('pickAll'), 'change');
+  expect([...page.$('pickList').querySelectorAll('input')].map((box) => box.checked)).toEqual([true, true]);
+  expect(page.$('pickList').textContent).toContain('the text of its PDF is used');
+  expect(document.body.textContent).toMatch(/A\.md · From the PDF; formulas and tables/);
+  expect(document.body.textContent).toMatch(/could not be read\. The PDF has no text in it.*that can read scans/);
 });
 
 test('a paper listed without HTML can be ticked, but select all leaves it out', async () => {

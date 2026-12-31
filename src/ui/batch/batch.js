@@ -1,5 +1,6 @@
 // 批量导出页：收集论文、显示后台队列。转换和保存都在后台，关掉页面不影响
 import { translations } from '@config/locales';
+import { pdfFailText } from '@core/pdf-text';
 import { applyThemePreference } from '@core/export-options';
 import { findArxivIds } from '@core/arxiv-ids';
 import { BATCH_KEY, MAX_BATCH } from '@config/constants';
@@ -12,6 +13,7 @@ import { pageContext } from '../popup/page-context';
 
 const $ = (id) => document.getElementById(id);
 const PAGE_ERROR = { NO_HTML: 'batch_err_no_html', EMPTY_HTML: 'batch_err_no_html', SOURCE_BUSY: 'batch_err_busy' };
+const readsPdf = Boolean(chrome.offscreen); // 没有 HTML 版的，后台能改读 PDF 里的文字；Firefox 不能
 const PAUSE_TEXT = { NETWORK_OFFLINE: 'batch_paused_offline', SOURCE_BUSY: 'batch_paused_busy' };
 
 let lang = 'en';
@@ -48,9 +50,10 @@ function renderForm() {
 }
 
 function itemNote(item) {
+  if (item.state === 'failed' && item.code?.startsWith('pdf_')) return `${t('pdf_failed')}${lang === 'zh' ? '。' : '. '}${pdfFailText(item.code, translations[lang])}${item.code === 'pdf_no_text' ? t('batch_err_scan') : ''}`;
   if (item.state === 'failed') return t(PAGE_ERROR[item.code] || 'batch_err_other');
   if (item.state !== 'done') return '';
-  return [item.path, item.incomplete && t('batch_incomplete'), item.imagesFailed && saveText(lang)('imagesFailed', { failed: item.imagesFailed })].filter(Boolean).join(' · ');
+  return [item.path, item.fromPdf && t('batch_from_pdf'), item.incomplete && t('batch_incomplete'), item.imagesFailed && saveText(lang)('imagesFailed', { failed: item.imagesFailed })].filter(Boolean).join(' · ');
 }
 
 function itemRow(item) {
@@ -122,7 +125,7 @@ function splitByRoom(papers) {
   return { fit, rest };
 }
 
-/** 全选只勾列表上标了 HTML 版、还没进队列也没导出过的 */
+/** 全选只勾导得出的（有 HTML 版，或能读 PDF）、还没进队列也没导出过的 */
 const selectable = () => [...$('pickList').querySelectorAll('input:not(:disabled):not([data-no-html]):not([data-done])')];
 
 /** 已经在队列里的不用再勾 */
@@ -153,8 +156,8 @@ function renderPickCount() {
 }
 
 function pickRow(paper) {
-  const by = [paper.noHtml && t('batch_pick_no_html'), paper.id, paper.authors].filter(Boolean).join(' · ');
-  return h('li', {}, h('label', {}, h('input', { type: 'checkbox', value: paper.id, 'data-by': by, 'data-no-html': Boolean(paper.noHtml) }), h('span', { class: 'name', text: paper.title }), h('span', { class: 'by' })));
+  const by = [paper.noHtml && t(readsPdf ? 'batch_pick_pdf' : 'batch_pick_no_html'), paper.id, paper.authors].filter(Boolean).join(' · ');
+  return h('li', {}, h('label', {}, h('input', { type: 'checkbox', value: paper.id, 'data-by': by, 'data-no-html': Boolean(paper.noHtml) && !readsPdf }), h('span', { class: 'name', text: paper.title }), h('span', { class: 'by' })));
 }
 
 /** 弹窗在列表页、搜索页点「挑选论文」打开本页：把那一页重新取一次，列出来勾选 */

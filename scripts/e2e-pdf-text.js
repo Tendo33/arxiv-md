@@ -1,5 +1,5 @@
 /* eslint-env node */
-// 没有 HTML 版的论文，提问时读 PDF 里的文字：真浏览器里走一遍 后台 → 隐藏页 → pdf.js → 页面卡片。
+// 没有 HTML 版的论文，提问和保存时读 PDF 里的文字：真浏览器里走一遍 后台 → 隐藏页 → pdf.js → 页面卡片。
 // 下载故意慢 1.5 秒，好在中途点「取消」。
 // 隐藏页的请求不一定拦得到，所以在 dist 的副本里给它换一个只会给本地 PDF 的 fetch；别的代码都是原样。
 // 运行：E2E_PLAYWRIGHT_DIR=… CHROME_PATH=… xvfb-run -a node scripts/e2e-pdf-text.js
@@ -99,9 +99,18 @@ async function run(lang, pdf, check) {
       await strip.locator('.card[data-tone="good"]').waitFor({ timeout: 5000 });
       assert.deepEqual((await opened()).map((url) => new URL(url).hostname), ['claude.ai']);
       assert.equal(await files(), 0, `${lang}：提问时存了文件`);
+      // 保存：同一份文字存成一个 Markdown 文件，卡片写明来自 PDF
+      await strip.locator('#markdown').click();
+      await strip.locator('.card[data-tone="good"]', { hasText: lang === 'zh' ? '已保存 PDF 里的文字' : 'Saved the text of the PDF' }).waitFor({ timeout: 60000 });
+      assert.match(await strip.locator('.card').textContent(), /\.md.*40/);
+      assert.equal(await files(), 1, `${lang}：没有存下 Markdown`);
     });
   }
-  await run('zh', makePdf(0), async ({ strip, opened }) => {
+  await run('zh', makePdf(0), async ({ strip, opened, files }) => {
+    // 扫描版：保存时说清原因，不留空文件
+    await strip.locator('#markdown').click();
+    await strip.locator('.card', { hasText: '扫描版' }).waitFor({ timeout: 60000 });
+    assert.equal(await files(), 0, '扫描版也存了文件');
     await strip.locator('[data-ask="core"]').click();
     await strip.locator('.card[data-tone="warn"]').waitFor({ timeout: 60000 });
     assert.match(await strip.locator('.card').textContent(), /扫描版/);

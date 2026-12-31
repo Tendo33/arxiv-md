@@ -107,6 +107,22 @@ describe('在页面上问 AI', () => {
       await ui.click(card.querySelector('.does .main'));
       expect(ui.last('openAiSite').files).toBeUndefined();
     });
+    test('保存：Markdown 还是主按钮；存好后说来历，下一步是解析 PDF', async () => {
+      const ui = await open({ reply: (m) => check(m, m.type === 'CONVERT_PAPER' ? { success: true, data: { success: true, filename: 'T.md', fromPdf: { pages: 12, read: 12 } } } : {}) });
+      expect(ui.strip.querySelector('.act.main').id).toBe('markdown');
+      await ui.click(ui.strip.getElementById('markdown'));
+      const card = ui.strip.querySelector('.card');
+      expect(card.dataset.tone).toBe('good');
+      expect(card.textContent).toMatch(/已保存 PDF 里的文字.*T\.md.*共 12 页/);
+      expect(card.querySelector('.does').textContent).toContain(zh.pdf_text_parse);
+    });
+    test.each([['pdf_no_text', zh.pdf_scan_parse, 1], ['pdf_network', '没连上 arXiv', 2]])('保存时 PDF 没读出来（%s）：说原因', async (code, why, times) => {
+      const ui = await open({ reply: failed(code) });
+      await ui.click(ui.strip.getElementById('markdown'));
+      expect(ui.strip.querySelector('.card').textContent).toContain(why);
+      await ui.click(ui.strip.querySelector('.does .main'));
+      expect(ui.types().filter((x) => x === 'CONVERT_PAPER')).toHaveLength(times);
+    });
     test('只读了前几页，照实说', async () => {
       const ui = await open({ reply: (m) => check(m, paper({ fromPdf: { pages: 900, read: 300 } })(m)) });
       await ask(ui);

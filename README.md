@@ -36,7 +36,7 @@
 
 ## 核心亮点
 
-- **官方 HTML 优先回退** — 在 arXiv 摘要页 `Submission history` 下方注入「保存 Markdown」「下载 PDF」「复制 BibTeX」按钮。标准模式优先转换官方 HTML，缺失时回退至 ar5iv；两者均没有 HTML 版时明确提示，由你选择按论文标题下载 PDF（如 `Attention Is All You Need (2017).pdf`）或使用 PDF 解析。
+- **官方 HTML 优先回退** — 在 arXiv 摘要页 `Submission history` 下方注入「保存 Markdown」「下载 PDF」「复制 BibTeX」按钮。标准模式优先转换官方 HTML，缺失时回退至 ar5iv；两者均没有 HTML 版时，在本机读出 PDF 里的文字存成 Markdown，并写明公式、表格可能不全（Chrome）；要完整公式再用 PDF 解析。PDF 按论文标题下载（如 `Attention Is All You Need (2017).pdf`）。
 - **公式、表格与学术结构保留** — LaTeX 公式保留为 `$...$` / `$$...$$`，表格转为 GFM（不含公式的合并单元格表格保留 HTML）；正文引用转为脚注 `[^n]`，悬停即可看到参考文献。支持自定义文件名模板（`{title}`、`{id}`、`{author}`、`{date}`）、可选 YAML frontmatter（**标准** / **Obsidian** 预设，支持自定义标签）与 BibTeX 一键复制。
 - **直接复制给 AI 或笔记工具** — 工具栏弹窗与导出后的页面结果卡片均提供「复制 Markdown」，无需落盘即可粘贴进 Obsidian、Logseq、Zotero 或大模型对话。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（悬停或聚焦时暂停计时）；右下角弹出的成功卡片会挡住正文，一律 10 秒后收起。
 - **先看再存，只留需要的部分** — 弹窗里点「先看内容，挑章节」，在新标签页看完整内容（公式、表格、图片都渲染好），取消勾选不要的章节，或一键去掉参考文献和附录，再复制或保存；token 数实时更新。
@@ -187,7 +187,7 @@ npm run package   # build/arxiv-md-v<version>-chrome.zip 与 -firefox.zip，外�
 
 | 设置项 | 说明 |
 | --- | --- |
-| 导出方式 | `标准`（推荐）：官方 HTML → ar5iv，都没有时由你选择下载 PDF 或解析 PDF；`PDF 解析`：总是用选定的服务解析 PDF（需要对应的 Key） |
+| 导出方式 | `标准`（推荐）：官方 HTML → ar5iv → PDF 里的文字（Chrome，公式、表格可能不全）；`PDF 解析`：总是用选定的服务解析 PDF（需要对应的 Key） |
 | 笔记文件夹 / Obsidian 库 | 选一次后直接写入 `.md` 和图片；浏览器不支持选文件夹时用 Obsidian 库名新建笔记 |
 | 图片存到本地 | 存文件夹时一起保存图片（默认开启），下载时打成 ZIP（默认关闭）；复制保留在线链接 |
 | 文件名模板 | 默认 `{title} ({year})` |
@@ -227,7 +227,7 @@ npm run package   # build/arxiv-md-v<version>-chrome.zip 与 -firefox.zip，外�
 <summary><strong>常见问题（FAQ）</strong></summary>
 
 **为什么有的论文导出的是 PDF？**
-arXiv 和 ar5iv 都没有这篇论文的 HTML 版，无法直接转成 Markdown。弹窗会说明这一点，由你选「下载 PDF」或「解析 PDF」（需要自己的 Key），不会把 PDF 当成导出成功。
+arXiv 和 ar5iv 都没有这篇论文的 HTML 版。Chrome 里会在本机读出 PDF 中的文字存成 Markdown，笔记和弹窗都会写明来自 PDF、公式和表格可能不全；要完整公式，点「从 PDF 解析」（需要自己的 Key）。扫描版 PDF 里没有文字，读不出来，Firefox 也不支持这一步：这时会说明原因，由你选「下载 PDF」或「从 PDF 解析」，不会把 PDF 当成导出成功。
 
 **图片会下载到本地吗？**
 选了笔记文件夹时会，图片放在笔记旁的 `images/`。直接下载时打开「图片存到本地」，会得到含图片的 ZIP。复制的 Markdown 始终用 arXiv / ar5iv 的在线链接。

@@ -1,4 +1,5 @@
 // 一次导出在页面上怎么说：进行中、存好了、没存成。看得见摘要页那排按钮时写在它们下面，否则写在右下角按钮旁的卡片里。
+import { isTransient, lackingText, pdfParseText } from '@core/pdf-text';
 import { sizeText } from '@core/paper-loads';
 import { pdfAddress } from '@core/pdf-address';
 import { translations } from '@config/locales';
@@ -74,11 +75,13 @@ export function isDeterminate(progress) {
 const copyAction = (markdown) => ({ label: t.content_btn_copy_md, run: async () => ((await writeClipboard(markdown)) ? t.content_copy_done : t.content_copy_failed) });
 
 /** 存好了；内容明显少于页面时改成提醒。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起；右下角的卡片挡着正文，带按钮也 10 秒后收起 */
-export function showResult({ filename = '', markdown = '', integrity = null, imagesFailed = 0 } = {}) {
-  notifyOutcome({ ok: true, filename, markdown, incomplete: !!integrity, imagesFailed });
+export function showResult({ filename = '', markdown = '', integrity = null, imagesFailed = 0, fromPdf = null, onParse } = {}) {
+  notifyOutcome({ ok: true, filename, markdown, incomplete: !!integrity, imagesFailed, fromPdf });
   const images = imagesFailed ? saveText(lang)('imagesFailed', { failed: imagesFailed }) : '';
   const actions = markdown ? [copyAction(markdown)] : [];
-  if (integrity) {
+  if (fromPdf) {
+    say({ tone: 'good', title: t.pdf_text_saved, text: filename, more: lackingText({ fromPdf }, t)[0], actions: [{ label: t.pdf_text_parse, run: () => { onParse(); } }, ...actions], stay: !findCard()?.root.classList.contains('floats') });
+  } else if (integrity) {
     const text = t.content_result_incomplete.replace('{expected}', integrity.expectedSections).replace('{actual}', integrity.exportedSections);
     say({ tone: 'warn', title: t.content_progress_incomplete, text, more: [filename, images].filter(Boolean).join(' · '), actions: [{ label: t.open_pdf, main: true, run: () => { window.open(pdfAddress(window.location.href), '_blank', 'noopener'); } }, ...actions], stay: true });
   } else say({ tone: 'good', title: t.content_progress_completed, text: filename, more: images, actions, stay: actions.length > 0 && !findCard()?.root.classList.contains('floats') });
@@ -106,9 +109,11 @@ export function showError(message = t.content_error_generic, { onRetry = null, e
 }
 
 /** 没有 HTML 版，或它没有正文：让用户选下载 PDF 还是解析 PDF */
-export function showNoMarkdown(message, { errorCode = 'NO_HTML', onPdf, onParse } = {}) {
-  notifyOutcome({ ok: false, error: message, errorCode });
-  say({ tone: 'warn', title: t.content_progress_no_markdown, text: message, stay: true, actions: [{ label: t.popup_btn_pdf, run: () => { onPdf(); }, main: true }, { label: t.popup_btn_mineru, run: () => { onParse(); } }] });
+export function showNoMarkdown(message, { errorCode = 'NO_HTML', pdfError, title, onPdf, onParse, onRetry } = {}) {
+  notifyOutcome({ ok: false, error: message, errorCode, ...(pdfError ? { pdfError, title } : {}) });
+  const again = isTransient(pdfError); // 断线、超时：PDF 这会儿也下不了
+  const said = pdfError ? sentence(message) : { title: t.content_progress_no_markdown, hint: message };
+  say({ tone: 'warn', title: said.title, text: pdfError ? pdfParseText(pdfError, t) : said.hint, stay: true, actions: [again && { label: t.err_action_retry, run: () => { onRetry(); }, main: true }, { label: t.popup_btn_pdf, run: () => { onPdf(); }, main: !again }, { label: t.popup_btn_mineru, run: () => { onParse(); } }].filter(Boolean) });
   reportShortcutFailure();
 }
 

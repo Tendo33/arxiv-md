@@ -13,7 +13,8 @@ jest.mock('@utils/chrome-downloads', () => ({
 }));
 import storage from '@utils/storage';
 import ar5iv from '@core/converter/ar5iv-converter';
-import { downloadFile } from '@utils/chrome-downloads';
+import { downloadFile, showNotification } from '@utils/chrome-downloads';
+import { deliverNote } from '@background/deliver';
 import converter from '@core/converter';
 
 const paper = (extra = {}) => ({ arxivId: '2401.00001', title: 'T', ...extra });
@@ -23,7 +24,7 @@ beforeEach(() => {
   converter._convertWithMinerU = jest.fn(async () => ({ success: true, tier: 'mineru' }));
 });
 
-describe('没有网页版时提问或复制：读 PDF 里的文字', () => {
+describe('没有网页版时保存、提问或复制：读 PDF 里的文字', () => {
   const text = { markdown: '## 1 Introduction\n\nBody', pages: 3, read: 3 };
   const reader = { available: jest.fn(() => true), read: jest.fn(async () => text) };
   const copy = (extra) => converter.convert(paper({ copyOnly: true, authors: ['A. Author'], abstract: 'We show a thing.', ...extra }));
@@ -42,7 +43,23 @@ describe('没有网页版时提问或复制：读 PDF 里的文字', () => {
     expect(markdown).not.toContain('## Abstract');
     expect(markdown).toContain('first 300 of 900 pages');
   });
-  test('保存时、限流时、读不了 PDF 的浏览器里都不读', async () => {
+  test('保存：同一份文字存成 Markdown 文件，结果里写明来自 PDF', async () => {
+    const r = await converter.convert(paper());
+    expect(r).toMatchObject({ success: true, fromPdf: { pages: 3, read: 3 } });
+    expect(deliverNote).toHaveBeenCalledTimes(1);
+    expect(deliverNote.mock.calls[0][0]).toMatchObject({ filename: expect.stringMatching(/\.md$/), markdown: expect.stringContaining('PDF text layer') });
+    expect(downloadFile).not.toHaveBeenCalled();
+    expect(showNotification.mock.calls.flat().join(' ')).toMatch(/PDF 里的文字|text of the PDF/);
+  });
+  test('保存时没读出来或中途取消：一个文件也不存', async () => {
+    reader.read.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'pdf_no_text' }));
+    expect(await converter.convert(paper())).toMatchObject({ success: false, errorCode: 'NO_HTML', pdfError: 'pdf_no_text' });
+    reader.read.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'canceled' }));
+    await expect(converter.convert(paper())).rejects.toMatchObject({ code: 'canceled' });
+    expect(deliverNote).not.toHaveBeenCalled();
+  });
+  test('限流时、读不了 PDF 的浏览器里都不读', async () => {
+    reader.available.mockReturnValueOnce(false);
     expect(await converter.convert(paper())).toMatchObject({ success: false, errorCode: 'NO_HTML' });
     reader.available.mockReturnValueOnce(false);
     expect(await copy()).toMatchObject({ success: false, errorCode: 'NO_HTML' });

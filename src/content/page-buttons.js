@@ -72,14 +72,15 @@ export async function mountStrip({ lang, onConvert, ask: asker }) {
   return strip;
 }
 
-/** 两处都没有 HTML 版：先说一声，再把 PDF 换成主按钮 */
+/** 两处都没有 HTML 版：先说一声。能读 PDF 时照样能保存，否则把 PDF 换成主按钮 */
 async function checkHtml(strip, t) {
   const arxivId = metadataExtractor._extractIdFromUrl(window.location.href);
   if (!arxivId) return;
   const response = await chrome.runtime.sendMessage({ type: 'CHECK_AR5IV', data: arxivId }).catch(() => null);
   if (!strip.untouched || !response?.success || response.available !== false) return;
   strip.setAbout(response.readable ? t.content_pdf_readable : t.content_ar5iv_unavailable);
-  strip.ask.hidden = !response.readable; // 没有正文可以带去问
+  if (response.readable) return;
+  strip.ask.hidden = true; // 没有正文可以带去问
   strip.md.classList.remove('main');
   strip.pdf.classList.add('main');
 }

@@ -13,7 +13,7 @@ import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@
 import { paperListUrl } from '@core/paper-list';
 import { sizeText, watchPaperLoad } from '@core/paper-loads';
 import { pdfAddress } from '@core/pdf-address';
-import { bareNote, fixFor, isTransient, lackingText, pdfFailText } from '@core/pdf-text';
+import { bareNote, fixFor, isTransient, lackingText, pdfFailText, pdfParseText } from '@core/pdf-text';
 import { isCanceledDownload, isNoMarkdown, statusCardErrorText } from '@core/status-error';
 import { h, sentence } from '@utils/ui-dom';
 import { pageContext } from './page-context';
@@ -44,21 +44,22 @@ async function main() {
     ok: true,
     filename: res.filename || res.message,
     downloadId: res.downloadId,
+    title: res.fromPdf ? tr.pdf_text_saved : undefined,
     tone: res.imagesFailed || res.incomplete ? 'warn' : 'good',
-    notes: [res.incomplete && tr.popup_copied_incomplete, res.imagesFailed && s('imagesFailed', { failed: res.imagesFailed })].filter(Boolean),
-    actions: res.incomplete ? [{ id: 'open-pdf', label: tr.open_pdf, href: pdfAddress(app.tab.url) }] : [],
+    notes: [...lackingText(res, tr), res.imagesFailed && s('imagesFailed', { failed: res.imagesFailed })].filter(Boolean),
+    actions: res.fromPdf ? [{ id: 'parse-instead', label: tr.pdf_text_parse, run: () => parsePdf(app) }] : res.incomplete ? [{ id: 'open-pdf', label: tr.open_pdf, href: pdfAddress(app.tab.url) }] : [],
   });
 
   /** @param {string} [said] 说给用户听的话；页面回的 error 已经是写好的文案，后台记下的要先换成文案 */
   function failed(res, app, said = res?.error || statusCardErrorText(res || {}, tr), again) {
     const code = res?.errorCode;
     if (code === 'unreachable') return { ok: false, code, title: tr.popup_unreachable, hint: tr.popup_unreachable_hint, retry: false, refresh: true };
-    if (res?.pdfError) { // 提问或复制，没有 HTML 版，PDF 也没读出来
+    if (res?.pdfError) { // 没有 HTML 版，PDF 也没读出来
       const why = { ok: false, code, tone: 'warn', diagnose: true, title: tr.pdf_failed, hint: pdfFailText(res.pdfError, tr) };
       const [hand] = app.asking && again ? remedies({ what: 'pdf', urls: [pdfAddress(app.tab.url)] }, { lang, text: '', site: app.asking.site, open: (files) => again({ files, title: res.title }) }).actions : [];
       const retry = isTransient(res.pdfError) && again && { label: s('retry'), run: () => again() };
       if (hand) return { ...why, notes: [tr.pdf_hand_over], replace: retry || hand, actions: retry ? [{ ...hand, id: 'pdf-hand', main: false }] : [] }; // 断线时打开 PDF 也没用，先重试
-      return { ...why, ...(retry ? {} : { replace: { label: tr.popup_btn_mineru, run: () => parsePdf(app) } }), actions: [{ id: 'pdf-instead', label: tr.popup_btn_pdf, run: () => savePdf(app) }] };
+      return { ...why, hint: pdfParseText(res.pdfError, tr), ...(isTransient(res.pdfError) ? {} : { replace: { label: tr.popup_btn_mineru, run: () => parsePdf(app) } }), actions: [{ id: 'pdf-instead', label: tr.popup_btn_pdf, run: () => savePdf(app) }] };
     }
     if (isNoMarkdown(res)) {
       // 没有 HTML 版：这篇论文没有 Markdown 可存，主按钮换成从 PDF 里取
@@ -171,7 +172,7 @@ async function main() {
     /** 论文页还没把这一篇交给后台时，由它自己停 */
     cancel: (app) => chrome.tabs.sendMessage(app.tab.id, { type: CANCEL_EXPORT }),
     fromJob: (job, app) => (job.state === 'done' ? saved(job.result || {}, app)
-      : { ...jobFailed({ errorCode: job.error.code, folder: job.error.folder, downloadFailure: job.error.downloadFailure, error: job.error.message }, app), ...(job.action === 'pdf' ? { retry: () => savePdf(app) } : {}) }),
+      : { ...jobFailed({ errorCode: job.error.code, folder: job.error.folder, downloadFailure: job.error.downloadFailure, pdfError: job.error.pdfError, error: job.error.message }, app), ...(job.action === 'pdf' ? { retry: () => savePdf(app) } : {}) }),
     quiet: (app) => [
       { id: 'bibtex', label: tr.popup_quick_bibtex, title: tr.popup_quick_bibtex_title, always: true, run: (button) => copyBibtex(app, button) },
       { id: 'pdf', label: tr.popup_btn_pdf, run: () => savePdf(app) },

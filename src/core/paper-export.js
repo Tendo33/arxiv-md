@@ -83,7 +83,7 @@ export async function exportArxivPaper({ arxivId, options = {}, requireHtml = fa
       fetchImpl,
     });
   } catch (error) {
-    if (requireHtml || (!paperInfo.title && !paperInfo.abstract)) throw error;
+    if (requireHtml || (!paperInfo.title && !paperInfo.abstract)) throw Object.assign(error, { paperInfo }); // 题录已经查到，改读 PDF 时用得上
     logger.info(`No usable HTML for ${arxivId}, returning the abstract:`, error?.message || error);
     return buildAbstractFallbackMarkdown(paperInfo, options);
   }

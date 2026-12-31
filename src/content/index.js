@@ -227,7 +227,7 @@ function tellConversion(response, { quiet, retry }) {
     const { errorCode, pdfError } = failure;
     if (quiet) notifyOutcome({ ok: false, error: text, ...(errorCode ? { errorCode } : {}), ...(pdfError ? { pdfError, title: failure.title } : {}) });
     else if (isSavePending(errorCode)) showNotSavedYet();
-    else if (isNoMarkdown(failure)) showNoMarkdown(text, { errorCode, onPdf: () => handleConversionTrigger('pdf'), onParse: () => handleConversionTrigger('mineru') });
+    else if (isNoMarkdown(failure)) showNoMarkdown(text, { errorCode, pdfError, title: failure.title, onRetry: retry, onPdf: () => handleConversionTrigger('pdf'), onParse: () => handleConversionTrigger('mineru') });
     else if (errorCode === 'NEED_KEY') showError(text, { errorCode, action: { label: t.err_action_settings, run: () => { message({ type: 'OPEN_SETTINGS', tab: 'pdf' }); } } });
     else if (isCanceledDownload(failure)) showCanceled(text);
     else showError(text, { onRetry: retry, errorCode });
@@ -237,7 +237,7 @@ function tellConversion(response, { quiet, retry }) {
   if (quiet) notifyOutcome({ ok: true, filename: data.filename, markdown: data.markdown || '', incomplete: !!data.incomplete, integrity: data.integrity || null, fromPdf: data.fromPdf || null });
   else if (data.pending) showPending(t.content_download_pending, data.downloadId);
   else if (data.background) showSubmitted(data.provider);
-  else if (data.filename) showResult({ filename: data.filename, markdown: data.markdown || '', integrity: data.incomplete ? data.integrity : null, imagesFailed: data.imagesFailed });
+  else if (data.filename) showResult({ filename: data.filename, markdown: data.markdown || '', integrity: data.incomplete ? data.integrity : null, imagesFailed: data.imagesFailed, fromPdf: data.fromPdf, onParse: () => handleConversionTrigger('mineru') });
   else showSuccess(savedName(response));
 }
 

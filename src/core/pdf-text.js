@@ -18,5 +18,11 @@ export const isTransient = (code) => ['pdf_network', 'pdf_timeout', 'pdf_http'].
 /** PDF 没读出来的原因 */
 export const pdfFailText = (code, t) => t[`pdf_err_${code}`] || t.pdf_err_pdf_parse;
 
+/** 同上，再说明旁边的「从 PDF 解析」对扫描版管不管用 */
+export function pdfParseText(code, t) {
+  const why = pdfFailText(code, t);
+  return code === 'pdf_no_text' ? `${why}${why.endsWith('。') ? '' : ' '}${t.pdf_scan_parse}` : why;
+}
+
 /** 正文读不出来、PDF 由用户拖给 AI 时，和问题一起复制的内容 */
 export const bareNote = ({ title, url }) => `# ${title}\n\n${url}\n`;
