@@ -39,16 +39,17 @@ async function save(blob, filename, { untilSaved, onProgress }) {
 }
 
 /**
- * @param {{ markdown: string, filename: string, target?: string, untilSaved?: boolean, onProgress?: Function, fetchImpl?: typeof fetch }} note
+ * @param {{ markdown: string, filename: string, target?: string, untilSaved?: boolean, onProgress?: Function, fetchImpl?: typeof fetch, control?: { signal?: AbortSignal, commit: () => void } }} note control：见 export-jobs.js 的 run()
  * @returns {Promise<{ target: string, path: string, downloadId?: number, images: number, imagesFailed: number }>} path：给用户看的位置
  */
-export async function deliverNote({ markdown, filename, target, untilSaved = false, onProgress = () => {}, fetchImpl }) {
+export async function deliverNote({ markdown, filename, target, untilSaved = false, onProgress = () => {}, fetchImpl, control = { commit() {} } }) {
   const to = target || await defaultTarget();
   if (to === 'folder' && (await folderStatus()).state !== 'ready') await saveToFolder([]); // 先报权限问题，不白下载图片
   const { saveImages } = await chrome.storage.sync.get('saveImages');
   const local = wantsImages(saveImages, { kind: to })
-    ? await localizeImages(markdown, { fetchImpl, fetchPaper: paperFetch, onProgress: (done, total) => onProgress({ stage: 'images', done, total }) })
+    ? await localizeImages(markdown, { fetchImpl, fetchPaper: paperFetch, signal: control.signal, onProgress: (done, total) => onProgress({ stage: 'images', done, total }) })
     : { markdown, images: [], failed: 0 };
+  control.commit(); // 取消过就到此为止；从这里起开始写，不能再取消
   const counts = { images: local.images.length, imagesFailed: local.failed };
 
   if (to === 'folder') {

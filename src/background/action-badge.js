@@ -146,7 +146,7 @@ export function conversionSucceeded(result) {
 
 /** AF3-01：转换结果对应的徽标状态；成功但可能不完整时是 'warning'，不显示 ✓；保存窗口还开着时是 'waiting'，只清掉「…」 */
 export function conversionBadgeState(result) {
-  if (isSavePending(result?.errorCode)) return 'waiting';
+  if (isSavePending(result?.errorCode) || result?.errorCode === 'canceled') return 'waiting'; // 收起角标，不算失败
   if (!conversionSucceeded(result)) return 'error';
   return result.incomplete ? 'warning' : 'success';
 }

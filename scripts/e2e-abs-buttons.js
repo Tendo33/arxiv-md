@@ -57,6 +57,16 @@ async function run(lang, storage, check) {
         assert.ok(over <= 0, `${lang}@${width}：按钮超出 ${over}px`);
       }
     });
+    // 正文一直下不来：能取消，说清没有保存，按钮马上能再用
+    await run(lang, {}, async ({ ctx, sw, page }) => {
+      await ctx.route(/\/html\/|ar5iv/, () => {});
+      await page.click('#arxiv-md-strip #markdown');
+      await page.locator('#arxiv-md-strip .card .cancel').click({ timeout: 15000 });
+      await page.locator('#arxiv-md-strip .card:not([data-tone="working"])').waitFor({ timeout: 3000 });
+      assert.match(await page.locator('#arxiv-md-strip .card').textContent(), /已取消，没有保存|Canceled, nothing was saved/);
+      assert.equal(await page.locator('#arxiv-md-strip #markdown').isEnabled(), true);
+      assert.equal((await sw.evaluate(() => chrome.downloads.search({}))).length, 0);
+    });
     for (const provider of ['paddleocr', 'mineru']) {
       await run(lang, { sync: { conversionMode: 'always', pdfProvider: provider }, local: { providerKeys: { [provider]: 'fixture-not-a-real-key' } } }, async ({ ctx, sw, page }) => {
         const pages = ctx.pages().length;

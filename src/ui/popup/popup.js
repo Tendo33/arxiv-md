@@ -1,6 +1,7 @@
 // 弹窗：arXiv 这边的事——认页面、向页面要正文、PDF 解析。界面和保存流程在共用的 popup-app.js
 import logger from '@utils/logger';
 import storage from '@utils/storage';
+import { CANCEL_EXPORT, askToRead, isCanceled } from '@utils/cancel';
 import { writeClipboard } from '@utils/clipboard';
 import { startPopup } from '@utils/popup-app';
 import { saveText } from '@utils/save-panel';
@@ -26,10 +27,11 @@ async function main() {
   let provider = await storage.getActivePdfProvider().catch((error) => { logger.warn('provider lookup failed:', error); return { id: 'paddleocr', hasKey: false }; });
 
   /** 让论文页里的脚本干活并等它的结果；弹窗中途关掉不影响保存 */
-  async function ask(app, message) {
+  async function ask(app, message, signal) {
     try {
-      return await chrome.tabs.sendMessage(app.tab.id, { type: 'TRIGGER_CONVERSION', reply: true, ...message });
+      return await askToRead((x) => chrome.tabs.sendMessage(app.tab.id, x), { type: 'TRIGGER_CONVERSION', reply: true, ...message }, signal);
     } catch (error) {
+      if (isCanceled(error)) throw error;
       logger.warn('TRIGGER_CONVERSION failed:', error);
       return { ok: false, errorCode: 'unreachable' };
     }
@@ -137,10 +139,12 @@ async function main() {
     }),
     save: async (target, _options, app) => outcome(await ask(app, { mode: 'markdown', target }), app),
     async read(app) {
-      const res = await ask(app, { mode: 'copy' });
+      const res = await ask(app, { mode: 'copy' }, app.signal);
       if (!res?.ok || !res.markdown) return failed(res, app);
       return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: res.incomplete ? [tr.popup_copied_incomplete] : [] };
     },
+    /** 论文页还没把这一篇交给后台时，由它自己停 */
+    cancel: (app) => chrome.tabs.sendMessage(app.tab.id, { type: CANCEL_EXPORT }),
     fromJob: (job, app) => (job.state === 'done' ? saved(job.result || {})
       : { ...jobFailed({ errorCode: job.error.code, folder: job.error.folder, downloadFailure: job.error.downloadFailure, error: job.error.message }, app), ...(job.action === 'pdf' ? { retry: () => savePdf(app) } : {}) }),
     quiet: (app) => [

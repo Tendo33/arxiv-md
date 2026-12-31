@@ -238,13 +238,44 @@ describe('论文正在下载', () => {
     await ui.click('save');
     expect(label(ui)).toBe('正在下载 0.5 / 2.0 MB');
     expect(width(ui)).toBe('0.25 1');
-    expect(ui.text('where')).toBe('可以关掉弹窗，会继续存');
+    expect(ui.text('where')).toBe('可以关掉弹窗，会继续存取消');
     expect(ui.text('waiting')).toBe(null);
     await ui.changed('session', 'paperLoads', {});
     expect(label(ui)).toBe('正在转换…');
     slow.done({ ok: true, filename: 'a.md' });
     await flush();
     expect(ui.text('outcome')).toContain('已保存');
+  });
+
+  test('复制、提问能取消：按钮马上能用，晚到的正文不进剪贴板', async () => {
+    for (const [start, stop, where] of [['copy', 'copy-cancel', 'problem'], ['[data-ask="core"]', 'ask-cancel', 'ask']]) {
+      const slow = pending();
+      const ui = await open(slow);
+      const writes = navigator.clipboard.writeText.mock.calls.length;
+      await ui.click(ui.$(start) || ui.document.querySelector(start));
+      await ui.click(stop);
+      expect(ui.text(where)).toContain('已取消，没有复制');
+      expect(ui.$('save').hasAttribute('aria-disabled')).toBe(false);
+      expect(label(ui)).toBe('导出 Markdown');
+      expect(ui.sendMessage.mock.calls.at(-1)[1]).toMatchObject({ type: 'stopReading', read: ui.asked()[0].read });
+      slow.done({ ok: true, markdown: '# 晚了' });
+      await flush();
+      expect(navigator.clipboard.writeText.mock.calls.length).toBe(writes);
+      expect(ui.$(stop)?.hidden ?? true).toBe(true);
+    }
+  });
+
+  test('保存能取消：告诉论文页，结果写成已取消，主按钮回到原样', async () => {
+    const slow = pending();
+    const ui = await open(slow);
+    await ui.click('save');
+    await ui.click('cancel');
+    expect(ui.sendMessage.mock.calls.at(-1)[1]).toEqual({ type: 'cancelExport' });
+    slow.done({ ok: false, errorCode: 'canceled' });
+    await flush();
+    expect(ui.text('problem')).toContain('已取消，没有保存');
+    expect(ui.$('problem').className).toContain('is-info');
+    expect(label(ui)).toBe('导出 Markdown');
   });
 
   test('不知道总大小时只写已下载多少，不画假的比例', async () => {

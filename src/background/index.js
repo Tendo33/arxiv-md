@@ -24,6 +24,7 @@ import { createContextMenus } from './context-menu';
 import { runMigrations } from '@utils/migrations';
 import { createMcpBridge } from './mcp-bridge';
 import { deliverNote, setVault } from './deliver';
+import { CANCEL_EXPORT } from '@utils/cancel';
 import { createJobRunner } from '@utils/export-jobs';
 import { BATCH_ALARM, createBatchQueue } from './batch-queue';
 import { exportBatchPaper } from './batch-export';
@@ -89,6 +90,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('CONVERT_PAPER');
     handleConvertPaper(message.data, sendResponse, sender);
     return true;
+
+  case CANCEL_EXPORT:
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted(CANCEL_EXPORT);
+    sendResponse({ success: true, canceled: jobs.cancel(isAnyExtensionPageSender(sender, chrome.runtime.id) ? { url: message.url } : { tab: sender.tab?.id }) });
+    return false;
 
   case 'SHORTCUT_RESULT':
     handleShortcutResult(actionBadge, message, sender, chrome.runtime.id);
@@ -261,28 +267,28 @@ async function handleFetchArxivApi(arxivId, sendResponse) {
  */
 const jobs = createJobRunner();
 chrome.storage.session?.remove(LOADS_KEY).catch(() => {}); // 上次后台被停掉时没下完的，不会再动了
-// 没有 HTML 版是论文本身的情况，保存窗口还开着是没存完，都不算导出失败
-const NOT_A_FAILURE = new Set(['NO_HTML', 'EMPTY_HTML', 'download_pending']);
+// 没有 HTML 版是论文本身的情况，保存窗口还开着是没存完，用户自己取消的，都不算导出失败
+const NOT_A_FAILURE = new Set(['NO_HTML', 'EMPTY_HTML', 'download_pending', 'canceled']);
 /** 弹窗里的「最近导出」：PDF 解析有自己的任务列表，不记在这里 */
 const remember = ({ title, filename, ...entry }) => recordRecent(chrome.storage, { title: title || titleFromFilename(filename), ...entry }).catch((error) => logger.warn('Failed to record the export:', error));
-async function runForPage(url, info, work) {
+async function runForPage({ url, id } = {}, info, work) {
   if (!url) return work(() => {});
   let result;
   let thrown;
-  const job = await jobs.run(url, info, async (update) => {
-    result = await work((progress) => { update({ progress }); }).catch((error) => { thrown = error; throw error; });
+  const job = await jobs.run(url, info, async (update, control) => {
+    result = await work((progress) => { update({ progress }); }, control).catch((error) => { thrown = error; throw error; });
     if (result.success === false && !result.duplicate) {
       const { errorCode, error, downloadFailure, folder } = result;
       throw Object.assign(new Error(error || ''), { code: errorCode, details: { downloadFailure, folder } });
     }
     const { filename, target, images, imagesFailed, incomplete } = result;
     return { filename, target, images, imagesFailed, incomplete };
-  });
+  }, id);
   if (job.state === 'done' && job.result?.filename) remember({ title: info.title, ok: true, filename: result?.filename, downloadId: result?.downloadId });
   else if (job.state === 'failed' && !NOT_A_FAILURE.has(job.error.code)) remember({ title: info.title, ok: false });
   // PDF 解析有自己的任务列表；下载还在继续时由浏览器显示进度
   if (result?.duplicate || result?.background || result?.pending) await jobs.clear(url);
-  if (thrown) throw thrown;
+  if (thrown && job.error?.code !== 'canceled') throw thrown;
   if (result) return result;
   // 走到这里说明同一页面已经有一次导出在跑，这次等到了它的结果
   if (job.state === 'done') return { success: true, ...job.result };
@@ -304,11 +310,12 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
     };
     const result = paperInfo.copyOnly
       ? await converter.convert(paperInfo, toTab, tabId)
-      : await runForPage(sender?.tab?.url, { action: 'markdown', title: paperInfo.title }, (update) => (
+      : await runForPage(sender?.tab, { action: 'markdown', title: paperInfo.title }, (update, control) => (
         converter.convert(paperInfo, (progress) => {
+          if (control?.signal.aborted) return;
           toTab(progress);
           if (progress.stage !== 'downloading') update(progress); // 弹窗自己看论文下到哪了，不用一秒几次写进导出记录
-        }, tabId)
+        }, tabId, control)
       ));
 
     // 如果返回的是重复任务标志，将其传递给前端
@@ -349,7 +356,10 @@ async function handleDownloadPdf(paperInfo, sendResponse, sender) {
   const tabId = sender?.tab?.id;
 
   try {
-    const result = await runForPage(sender?.tab?.url, { action: 'pdf', title: paperInfo.title }, () => converter.downloadPdf(paperInfo, tabId));
+    const result = await runForPage(sender?.tab, { action: 'pdf', title: paperInfo.title }, (_update, control) => {
+      control?.commit(); // 交给浏览器下载，在它的下载列表里取消
+      return converter.downloadPdf(paperInfo, tabId);
+    });
     sendResponse({ success: true, data: result });
   } catch (error) {
     logger.error('PDF download failed:', error);

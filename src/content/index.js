@@ -9,6 +9,7 @@ import { PDF_PROVIDER_LABELS } from '@config/pdf-providers';
 import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';
 import { mountStrip } from './page-buttons';
+import { CANCEL_EXPORT, STOP_READING, canceledError, isCanceled, orStopped, reading, stopReading } from '@utils/cancel';
 import { copyTextLater } from '@utils/clipboard';
 import { createPageAsk } from '@utils/page-ask';
 import { mountPageButton, pageText } from '@utils/page-ui';
@@ -17,7 +18,7 @@ import { isSavePending } from '@utils/save-panel';
 import {
   askDuplicate, clearProgressState, isPendingShown, notifyOutcome, onNextOutcome, reportShortcutClear, savedName, say,
   setCardFinder, setProgressProvider, setProgressText, showCanceled, showError, showNoMarkdown, showNotSavedYet, showPending, showResult,
-  showSubmitted, showSuccess, showWorking, updateProgressUI,
+  showStopped, showSubmitted, showSuccess, showWorking, updateProgressUI,
 } from './progress-ui';
 
 logger.info('Content script loaded on:', window.location.href);
@@ -66,10 +67,18 @@ async function init() {
       // popup（C-2）带 mode：markdown | mineru | pdf，并要求回传结果；快捷键不带参数
       if (message.reply) {
         onNextOutcome(sendResponse);
-        handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null, { fromPopup: true, target: message.target });
+        reading(message.read, (signal) => handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null, { fromPopup: true, target: message.target, signal }));
         return true;
       }
       handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null);
+      break;
+
+    case STOP_READING:
+      stopReading(message.read);
+      break;
+
+    case CANCEL_EXPORT:
+      cancelSave();
       break;
 
     case 'PDF_DOWNLOAD_SETTLED':
@@ -130,20 +139,30 @@ function setRunning(type, on) {
   strip.ask.inert = strip.md.disabled;
 }
 
+/** 正在保存的这一次：交给后台以前在这里就能停，交出去以后由后台停 */
+let saving = null;
+function cancelSave() {
+  if (saving && !saving.sent) saving.stop.abort(canceledError());
+  else message({ type: CANCEL_EXPORT }).catch(() => {});
+}
+
 /** type：markdown | mineru（强制解析 PDF）| pdf | copy（只要正文，不落盘） */
-async function handleConversionTrigger(type = 'markdown', exportOptions = null, { fromPopup = false, target } = {}) {
+async function handleConversionTrigger(type = 'markdown', exportOptions = null, { fromPopup = false, target, signal } = {}) {
   const retry = () => handleConversionTrigger(type, exportOptions, { target });
   logger.info(`${type} conversion triggered`);
   // 弹窗里点的「复制」只在弹窗里给结果，不在后面的页面上闪一张卡片
   const quiet = type === 'copy';
+  const run = { sent: false, stop: new AbortController() };
+  const stopped = quiet ? signal : run.stop.signal;
+  if (type === 'markdown' || type === 'mineru') saving = run;
   setRunning(type, true);
   try {
-    if (!quiet) showWorking(type === 'pdf' ? t.content_progress_downloading : undefined);
+    if (!quiet) showWorking(type === 'pdf' ? t.content_progress_downloading : undefined, type === 'pdf' ? null : cancelSave);
     if (type !== 'pdf' && navigator.onLine === false) {
       showError(t.content_error_offline, { onRetry: retry, errorCode: 'NETWORK_OFFLINE' });
       return;
     }
-    const metadata = isArxivAbsPage ? metadataExtractor.extractFromAbsPage() : await fetchMetadataFromAbsPage();
+    const metadata = isArxivAbsPage ? metadataExtractor.extractFromAbsPage() : await orStopped(fetchMetadataFromAbsPage(), stopped);
     if (type === 'pdf') tellPdf(await message({ type: 'DOWNLOAD_PDF', data: metadata }));
     else {
       if (type === 'mineru') metadata.forceMineru = true;
@@ -151,17 +170,24 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null, 
       else if (!fromPopup && !strip) metadata.notifyFailure = true; // PDF 页、阅读页常在后台标签里：没存成时系统通知也说一声
       if (target) metadata.target = target; // 弹窗选的去处；不带时由后台按设置决定
       if (exportOptions && typeof exportOptions === 'object') metadata.exportOptions = exportOptions;
-      const response = await message({ type: 'CONVERT_PAPER', data: metadata });
+      run.sent = true;
+      const response = await orStopped(message({ type: 'CONVERT_PAPER', data: metadata }), quiet ? signal : undefined);
       if (response?.duplicate) confirmDuplicate(response.existingTask, metadata);
       else tellConversion(response, { quiet, retry });
     }
   } catch (error) {
+    if (isCanceled(error)) {
+      notifyOutcome({ ok: false, errorCode: 'canceled' });
+      if (!quiet) showStopped();
+      return;
+    }
     logger.error('Conversion trigger failed:', error);
     const text = isContextInvalidated(error) ? t.content_error_extension_reloaded : statusCardErrorText(error, t, 'Conversion trigger failed', type === 'pdf' ? { download: true } : undefined);
     if (quiet) notifyOutcome({ ok: false, error: text });
     else if (isCanceledDownload(error)) showCanceled(text);
     else showError(text, isContextInvalidated(error) ? {} : { onRetry: retry });
   } finally {
+    if (saving === run) saving = null;
     setRunning(type, false);
   }
 }
@@ -187,6 +213,11 @@ function confirmDuplicate(task, metadata) {
 function tellConversion(response, { quiet, retry }) {
   // 后台把转换结果包在 data 里：data.success === false 同样是失败
   const failure = response?.success === false ? response : response?.data?.success === false ? response.data : null;
+  if (failure?.errorCode === 'canceled') {
+    notifyOutcome({ ok: false, errorCode: 'canceled' });
+    showStopped();
+    return;
+  }
   if (failure) {
     const text = statusCardErrorText(failure, t, 'Conversion failed');
     const { errorCode } = failure;
@@ -218,21 +249,23 @@ async function fetchMetadataFromAbsPage() {
 }
 
 /** 本页的正文；没取到时 said 是给人看的原因 */
-const readPage = () => new Promise((resolve, reject) => {
+const readPage = (signal) => new Promise((resolve, reject) => {
   onNextOutcome((outcome) => (outcome.ok && outcome.markdown ? resolve(outcome) : reject(Object.assign(new Error(), { said: outcome.error }))));
-  handleConversionTrigger('copy');
+  handleConversionTrigger('copy', null, { signal });
 });
 
 /** 右下角按钮上的「复制」、右键：在页面上复制，结果也写在页面上 */
 async function copyOnPage() {
   if (doing.size) return;
-  showWorking(t.content_copying);
+  const stop = new AbortController();
+  showWorking(t.content_copying, () => stop.abort(canceledError()));
   try {
     // 剪贴板要在这次点击里就开始写，正文随后送到
-    await copyTextLater(async () => (await readPage()).markdown);
+    await copyTextLater(async () => (await orStopped(readPage(stop.signal), stop.signal)).markdown);
     say({ tone: 'good', title: t.content_copy_done });
   } catch (error) {
-    say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true });
+    if (isCanceled(error)) showStopped(true);
+    else say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true });
   }
 }
 
@@ -241,8 +274,8 @@ function askAi() {
   asker ||= createPageAsk({
     kind: () => 'paper',
     busy: () => doing.size > 0,
-    async read() {
-      const { markdown, incomplete } = await readPage();
+    async read({ signal }) {
+      const { markdown, incomplete } = await readPage(signal);
       return { markdown, lacking: incomplete ? [t.popup_copied_incomplete] : [] };
     },
     show: say,

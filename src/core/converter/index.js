@@ -23,6 +23,7 @@ import {
 import { incompleteNotification, resolveNotifyLanguage } from './incomplete-notification';
 import { converterNotification } from './converter-notifications';
 import { deliverNote } from '@background/deliver';
+import { isCanceled } from '@utils/cancel';
 import { saveErrorText } from '@utils/save-panel';
 
 // 通知语言跟随扩展设置；取不到时交给 converterNotification 的默认规则，不能让通知拖垮转换
@@ -115,7 +116,7 @@ class MainConverter {
     this._parseTaskStarter = typeof fn === 'function' ? fn : null;
   }
 
-  async convert(paperInfo, onProgress = null, tabId = null) {
+  async convert(paperInfo, onProgress = null, tabId = null, control = undefined) {
     const { arxivId } = paperInfo;
     // 复制 Markdown：只取 HTML 版正文，不下载文件、不提交 PDF 解析任务
     const copyOnly = !!paperInfo.copyOnly;
@@ -132,6 +133,7 @@ class MainConverter {
 
     // popup「PDF 解析」按钮（C-2）带 forceMineru：当前后端有 Key 就直接走 PDF 解析
     if (!copyOnly && (mode === CONVERSION_MODE.ALWAYS_MINERU || paperInfo.forceMineru) && pdfReady) {
+      control?.commit(); // 提交以后在任务列表里管
       return this._convertWithMinerU(paperInfo, onProgress, tabId, provider);
     }
 
@@ -148,6 +150,7 @@ class MainConverter {
       includeMetadata,
       copyOnly,
       exportOptions,
+      control,
     );
   }
 
@@ -160,6 +163,7 @@ class MainConverter {
     includeMetadata,
     copyOnly = false,
     exportOptions = {},
+    control = undefined,
   ) {
     const { arxivId, title } = paperInfo;
     let result;
@@ -194,7 +198,7 @@ class MainConverter {
 
       const failed = async (errorCode, error) => {
         // PDF / HTML 页没有状态卡，快捷键和悬浮按钮失败时用系统通知说明原因和下一步
-        if (paperInfo.notifyFailure) {
+        if (paperInfo.notifyFailure && !control?.signal.aborted) {
           const key = { NO_HTML: 'no_html', EMPTY_HTML: 'no_html', SOURCE_BUSY: 'source_busy', NETWORK_OFFLINE: 'offline' }[errorCode] || 'convert_failed';
           const n = converterNotification(key, {}, await notifyLang());
           showNotification(n.title, n.message, 'basic');
@@ -226,8 +230,9 @@ class MainConverter {
 
     let saved;
     try {
-      saved = await deliverNote({ markdown: result.markdown, filename, target: paperInfo.target, onProgress: onProgress || undefined });
+      saved = await deliverNote({ markdown: result.markdown, filename, target: paperInfo.target, onProgress: onProgress || undefined, control });
     } catch (error) {
+      if (isCanceled(error)) throw error;
       logger.warn('Saving failed:', error);
       const known = saveErrorText('en', error.code);
       const failure = { success: false, errorCode: known ? error.code : paperInfo.target === 'mcp' ? 'mcp_failed' : 'save_failed', folder: error.details?.folder || '', error: error.message };

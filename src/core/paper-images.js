@@ -16,11 +16,11 @@ function stemOf(url) {
 }
 
 /** 画里嵌的照片：SVG 当图片显示时不会再去取外面的文件，得放进来 */
-async function embedImages(svg, sources, page, fetchImpl) {
+async function embedImages(svg, sources, page, fetchImpl, limit) {
   let out = svg;
   for (const src of new Set(sources)) {
     try {
-      const response = await fetchImpl(new URL(src, page).href, { signal: AbortSignal.timeout(TIMEOUT_MS), credentials: 'omit' });
+      const response = await fetchImpl(new URL(src, page).href, { signal: limit(), credentials: 'omit' });
       const type = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       if (!response.ok || !TYPE_EXT[type]) continue;
       const bytes = new Uint8Array(await response.arrayBuffer());
@@ -34,10 +34,11 @@ async function embedImages(svg, sources, page, fetchImpl) {
 
 /**
  * @param {string} markdown
- * @param {{ fetchImpl?: typeof fetch, fetchPaper?: typeof fetch, onProgress?: (done: number, total: number) => void }} [options]
+ * @param {{ fetchImpl?: typeof fetch, fetchPaper?: typeof fetch, onProgress?: (done: number, total: number) => void, signal?: AbortSignal }} [options]
  * @returns {Promise<{ markdown: string, images: { filename: string, data: Uint8Array }[], failed: number }>}
  */
-export async function localizeImages(markdown, { fetchImpl = (...args) => fetch(...args), fetchPaper = fetchImpl, onProgress = () => {} } = {}) {
+export async function localizeImages(markdown, { fetchImpl = (...args) => fetch(...args), fetchPaper = fetchImpl, onProgress = () => {}, signal } = {}) {
+  const limit = () => (signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS));
   const drawn = [...new Set([...markdown.matchAll(DRAWING_LINK)].map((m) => `${m[2]}#${m[3]}`))];
   const urls = [...new Set([...markdown.matchAll(LINK)].map((m) => m[2] || m[4])), ...drawn];
   const drawings = new Map();
@@ -46,7 +47,7 @@ export async function localizeImages(markdown, { fetchImpl = (...args) => fetch(
   let next = 0;
   let done = 0;
   const worker = async () => {
-    while (next < urls.length) {
+    while (next < urls.length && !signal?.aborted) {
       const index = next++;
       const url = urls[index];
       try {
@@ -56,14 +57,14 @@ export async function localizeImages(markdown, { fetchImpl = (...args) => fetch(
           const found = drawingsOf(await papers.get(page), id);
           const files = await Promise.all(found.map(async ({ svg, images }, i) => ({
             filename: `${String(index + 1).padStart(2, '0')}-${stemOf(`https://x/${id}.svg`)}${i ? `-${i + 1}` : ''}.svg`,
-            data: new TextEncoder().encode(await embedImages(svg, images, page, fetchImpl)),
+            data: new TextEncoder().encode(await embedImages(svg, images, page, fetchImpl, limit)),
           })));
           if (files.length) drawings.set(url, files);
           done += 1;
           onProgress(done, urls.length);
           continue;
         }
-        const response = await fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS), credentials: 'omit' });
+        const response = await fetchImpl(url, { signal: limit(), credentials: 'omit' });
         const ext = TYPE_EXT[String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()];
         if (response.ok && ext) {
           const filename = `${String(index + 1).padStart(2, '0')}-${stemOf(url)}.${ext}`;
