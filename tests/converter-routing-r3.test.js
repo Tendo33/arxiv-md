@@ -23,6 +23,41 @@ beforeEach(() => {
   converter._convertWithMinerU = jest.fn(async () => ({ success: true, tier: 'mineru' }));
 });
 
+describe('没有网页版时提问或复制：读 PDF 里的文字', () => {
+  const text = { markdown: '## 1 Introduction\n\nBody', pages: 3, read: 3 };
+  const reader = { available: jest.fn(() => true), read: jest.fn(async () => text) };
+  const copy = (extra) => converter.convert(paper({ copyOnly: true, authors: ['A. Author'], abstract: 'We show a thing.', ...extra }));
+  beforeEach(() => { storage.getConversionMode.mockResolvedValue('fast'); storage.getMinerUToken.mockResolvedValue(null); converter.setPdfReader(reader); ar5iv.convert.mockRejectedValue(Object.assign(new Error('x'), { code: 'NO_HTML' })); });
+  afterEach(() => converter.setPdfReader(null));
+  test('带上题录、来历说明和摘要；不下载、不解析', async () => {
+    const r = await copy();
+    expect(r).toMatchObject({ success: true, fromPdf: { pages: 3, read: 3 } });
+    expect(r.markdown).toMatch(/^---\n[\s\S]*source: pdf-text[\s\S]*# T\n[\s\S]*A\. Author[\s\S]*PDF text layer[\s\S]*## Abstract\n\nWe show a thing\.\n\n## 1 Introduction/);
+    expect(reader.read.mock.calls[0][0]).toBe('https://arxiv.org/pdf/2401.00001.pdf');
+    expect(downloadFile).not.toHaveBeenCalled();
+  });
+  test('正文里已经有摘要时不重复；只读了前几页要写明', async () => {
+    reader.read.mockResolvedValueOnce({ markdown: 'Abstract— We show a  thing. More', pages: 900, read: 300 });
+    const { markdown } = await copy();
+    expect(markdown).not.toContain('## Abstract');
+    expect(markdown).toContain('first 300 of 900 pages');
+  });
+  test('保存时、限流时、读不了 PDF 的浏览器里都不读', async () => {
+    expect(await converter.convert(paper())).toMatchObject({ success: false, errorCode: 'NO_HTML' });
+    reader.available.mockReturnValueOnce(false);
+    expect(await copy()).toMatchObject({ success: false, errorCode: 'NO_HTML' });
+    ar5iv.convert.mockRejectedValue(Object.assign(new Error('x'), { code: 'SOURCE_BUSY' }));
+    expect(await copy()).toMatchObject({ success: false, errorCode: 'SOURCE_BUSY' });
+    expect(reader.read).not.toHaveBeenCalled();
+  });
+  test('没读出来：带上原因；取消往外抛', async () => {
+    reader.read.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'pdf_no_text' }));
+    expect(await copy()).toMatchObject({ success: false, errorCode: 'NO_HTML', pdfError: 'pdf_no_text', title: 'T' });
+    reader.read.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'canceled' }));
+    await expect(copy()).rejects.toMatchObject({ code: 'canceled' });
+  });
+});
+
 describe('无 Key 的标准导出', () => {
   beforeEach(() => { storage.getConversionMode.mockResolvedValue('fast'); storage.getMinerUToken.mockResolvedValue(null); });
   test('ar5iv 成功 → 仍走 Tier 1，不碰 MinerU', async () => {

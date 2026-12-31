@@ -1,0 +1,22 @@
+// 论文没有网页版、改用 PDF 里的文字时，弹窗、页面和预览页怎么说。
+
+/** 正文缺了什么 */
+export function lackingText({ incomplete, fromPdf }, t) {
+  if (fromPdf) return [t[fromPdf.read < fromPdf.pages ? 'pdf_text_part' : 'pdf_text_note'].replace('{pages}', fromPdf.pages).replace('{read}', fromPdf.read)];
+  return incomplete ? [t.popup_copied_incomplete] : [];
+}
+
+/** 缺的那些在 PDF 里；什么也不缺时没有。PDF 里的文字已经能拿去问，附上 PDF 只是更全 */
+export function fixFor({ incomplete, fromPdf }, address, t, asking = false) {
+  if (!fromPdf && !incomplete) return undefined;
+  return { what: 'pdf', urls: [address], ...(fromPdf ? { enough: true, title: asking ? t.pdf_text_asking : t.pdf_text_title } : {}) };
+}
+
+/** 再点一次也许就好了 */
+export const isTransient = (code) => ['pdf_network', 'pdf_timeout', 'pdf_http'].includes(code);
+
+/** PDF 没读出来的原因 */
+export const pdfFailText = (code, t) => t[`pdf_err_${code}`] || t.pdf_err_pdf_parse;
+
+/** 正文读不出来、PDF 由用户拖给 AI 时，和问题一起复制的内容 */
+export const bareNote = ({ title, url }) => `# ${title}\n\n${url}\n`;

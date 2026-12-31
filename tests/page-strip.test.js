@@ -88,9 +88,54 @@ describe('在页面上问 AI', () => {
     await ui.click(ui.strip.querySelector('.does button'));
     expect(ui.types().filter((x) => x === 'CONVERT_PAPER')).toHaveLength(2);
   });
-  test('没有 HTML 版：没有正文可问，这一排收起来', async () => {
+  test('没有 HTML 版，也读不了 PDF（Firefox）：没有正文可问，这一排收起来', async () => {
     const ui = await open({ reply: (m) => (m.type === 'CHECK_AR5IV' ? { success: true, available: false } : {}) });
     expect(ui.strip.getElementById('ask').hidden).toBe(true);
+  });
+  describe('没有 HTML 版，但能读 PDF', () => {
+    const check = (m, rest) => (m.type === 'CHECK_AR5IV' ? { success: true, available: false, readable: true } : rest);
+    const failed = (pdfError) => (m) => check(m, { CONVERT_PAPER: { success: true, data: { success: false, errorCode: 'NO_HTML', pdfError, title: 'T' } }, openAiSite: { ok: true } }[m.type] || {});
+    const ask = (ui) => ui.click(ui.strip.querySelector('[data-ask="core"]'));
+    test('问题还在；复制后先说来历，再一下打开，也能连 PDF 一起', async () => {
+      const ui = await open({ reply: (m) => check(m, paper({ fromPdf: { pages: 12, read: 12 } })(m)) });
+      expect(ui.strip.getElementById('ask').hidden).toBe(false);
+      expect(ui.strip.querySelector('.about').textContent).toBe(zh.content_pdf_readable);
+      await ask(ui);
+      const card = ui.strip.querySelector('.card');
+      expect(card.textContent).toMatch(/问题和 PDF 文字已复制.*共 12 页/);
+      expect([...card.querySelectorAll('.does button')].map((b) => [b.textContent, b.className])).toEqual([['打开 DeepSeek', 'main'], ['打开 DeepSeek 和 PDF', '']]);
+      await ui.click(card.querySelector('.does .main'));
+      expect(ui.last('openAiSite').files).toBeUndefined();
+    });
+    test('只读了前几页，照实说', async () => {
+      const ui = await open({ reply: (m) => check(m, paper({ fromPdf: { pages: 900, read: 300 } })(m)) });
+      await ask(ui);
+      expect(ui.strip.querySelector('.card').textContent).toContain('只读了前 300 页（共 900 页）');
+    });
+    test('扫描版：说原因，把 PDF 交给 AI，复制的是问题和标题', async () => {
+      const ui = await open({ reply: failed('pdf_no_text') });
+      await ask(ui);
+      expect(ui.strip.querySelector('.card').textContent).toContain('扫描版');
+      await ui.click(ui.strip.querySelector('.does .main'));
+      expect(ui.last('openAiSite').files).toEqual(['https://arxiv.org/pdf/2401.00001']);
+      expect(copied()).toMatch(/核心思路[\s\S]*# T\n\nhttps:\/\/arxiv\.org\/abs\/2401\.00001/);
+      expect(ui.types().filter((x) => x === 'CONVERT_PAPER')).toHaveLength(1);
+    });
+    test('断线：主按钮是重试', async () => {
+      const ui = await open({ reply: failed('pdf_network') });
+      await ask(ui);
+      await ui.click(ui.strip.querySelector('.does .main'));
+      expect(ui.types().filter((x) => x === 'CONVERT_PAPER')).toHaveLength(2);
+    });
+    test('读到第几页写在卡片上，「取消」一直在；取消后后台也停', async () => {
+      const ui = await open({ reply: (m) => (m.type === 'CONVERT_PAPER' ? new Promise(() => {}) : check(m, {})) });
+      await ask(ui);
+      await ui.tell({ type: 'CONVERSION_PROGRESS', data: { stage: 'pages', done: 3, total: 12 } });
+      expect(ui.strip.querySelector('.card').textContent).toMatch(/读 PDF 3\/12 页.*DeepSeek/);
+      await ui.click(ui.strip.querySelector('.card .cancel'));
+      expect(ui.strip.querySelector('.card').textContent).toContain('已取消');
+      expect(ui.types()).toContain('STOP_COPY');
+    });
   });
   test('在弹窗里换了网站，页面上跟着换', async () => {
     const ui = await open({ reply: paper() });

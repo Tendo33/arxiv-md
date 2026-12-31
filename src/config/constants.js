@@ -133,6 +133,9 @@ export const TASK_TYPE = {
   MINERU: 'mineru', // MinerU 转换任务
 };
 
+/** 页面 → 后台：不要那份正文了，提问或复制取消了 */
+export const STOP_COPY = 'STOP_COPY';
+
 /** 批量导出队列键、调度闹钟、请求间隔与单次上限 */
 export const BATCH_KEY = 'batchExport';
 export const MAX_BATCH = 100;

@@ -22,6 +22,7 @@ import {
 } from '@utils/chrome-downloads';
 import { incompleteNotification, resolveNotifyLanguage } from './incomplete-notification';
 import { converterNotification } from './converter-notifications';
+import { pdfTextNote } from './pdf-text-note';
 import { deliverNote } from '@background/deliver';
 import { isCanceled } from '@utils/cancel';
 import { saveErrorText } from '@utils/save-panel';
@@ -106,9 +107,18 @@ function pdfDownloadFailure(error) {
   };
 }
 
+const pdfUrlOf = ({ pdfUrl, arxivId }) => (typeof pdfUrl === 'string' && /^https:\/\/(?:export\.)?arxiv\.org\/pdf\//i.test(pdfUrl) ? pdfUrl : `${API.ARXIV_PDF}/${arxivId}.pdf`);
+const bareId = (id) => String(id).replace(/v\d+$/, '');
+
 class MainConverter {
   constructor() {
     this._parseTaskStarter = null;
+    this._pdfReader = null;
+  }
+
+  /** 读 PDF 文字的那一个，也由 background 注入；没有它（Firefox）时，没有网页版的论文只能下载或解析 PDF */
+  setPdfReader(reader) {
+    this._pdfReader = reader;
   }
 
   /** 由 background 启动时注入，避免 core 反向动态 import background 形成循环依赖 */
@@ -196,6 +206,18 @@ class MainConverter {
     } catch (ar5ivError) {
       logger.warn('Tier 1 failed:', ar5ivError.message);
 
+      const noHtml = isEmptyResultError(ar5ivError) ? HTML_FAILURE.EMPTY_HTML : HTML_FAILURE[ar5ivError.code];
+      let pdfError;
+      if (copyOnly && noHtml && noHtml !== HTML_FAILURE.SOURCE_BUSY && this._pdfReader?.available()) {
+        try {
+          return await this._readPdf(paperInfo, { onProgress, includeMetadata, exportOptions, signal: control?.signal });
+        } catch (error) {
+          if (isCanceled(error)) throw error;
+          logger.warn('Reading the PDF failed:', error);
+          pdfError = error.code || 'pdf_parse';
+        }
+      }
+
       const failed = async (errorCode, error) => {
         // PDF / HTML 页没有状态卡，快捷键和悬浮按钮失败时用系统通知说明原因和下一步
         if (paperInfo.notifyFailure && !control?.signal.aborted) {
@@ -203,7 +225,7 @@ class MainConverter {
           const n = converterNotification(key, {}, await notifyLang());
           showNotification(n.title, n.message, 'basic');
         }
-        return { success: false, tier: CONVERSION_TIER.AR5IV_LOCAL, errorCode, error };
+        return { success: false, tier: CONVERSION_TIER.AR5IV_LOCAL, errorCode, error, ...(pdfError ? { pdfError, title } : {}) };
       };
       if (isNetworkError(ar5ivError)) return failed('NETWORK_OFFLINE', ERROR_MESSAGES.NETWORK_OFFLINE);
       if (isEmptyResultError(ar5ivError)) return failed(HTML_FAILURE.EMPTY_HTML, ar5ivError.message);
@@ -255,6 +277,32 @@ class MainConverter {
     showNotification(n.title, n.message, 'basic');
     logger.info('Saved:', saved.path);
     return { ...converted, filename: saved.path, target: saved.target, downloadId: saved.downloadId, images: saved.images, imagesFailed: saved.imagesFailed };
+  }
+
+  /** 要提问或复制，论文没有网页版：读出 PDF 的文字。不落盘 */
+  async _readPdf(paperInfo, { onProgress, includeMetadata, exportOptions, signal }) {
+    const { arxivId, title, authors, year } = paperInfo;
+    const pdfUrl = pdfUrlOf(paperInfo);
+    let text;
+    try {
+      text = await this._pdfReader.read(pdfUrl, {
+        signal,
+        onProgress({ kind, done, total }) {
+          paperLoads.report(bareId(arxivId), kind === 'page' ? { done, total, unit: 'page' } : { done, total });
+          if (kind === 'page') onProgress?.({ tier: 'pdf-text', stage: 'pages', done, total });
+          else onProgress?.({ tier: 'pdf-text', stage: 'downloading', done, total, bytesKnown: total > 0, progress: total ? (100 * done) / total : null });
+        },
+      });
+    } finally {
+      paperLoads.report(bareId(arxivId), null);
+    }
+    return {
+      success: true,
+      tier: CONVERSION_TIER.AR5IV_LOCAL,
+      filename: generateFilename({ title, authors, year, arxivId }, 'md', exportOptions),
+      markdown: pdfTextNote(text, { paperInfo, pdfUrl, includeMetadata, exportOptions }),
+      fromPdf: { pages: text.pages, read: text.read },
+    };
   }
 
   async _convertWithMinerU(paperInfo, onProgress, tabId, providerId = null) {
@@ -387,9 +435,7 @@ class MainConverter {
       logger.debug('Generated filename:', filename);
 
       let downloadId;
-      const pdfUrl = typeof paperInfo.pdfUrl === 'string' && /^https:\/\/(?:export\.)?arxiv\.org\/pdf\//i.test(paperInfo.pdfUrl)
-        ? paperInfo.pdfUrl
-        : `${API.ARXIV_PDF}/${arxivId}.pdf`;
+      const pdfUrl = pdfUrlOf(paperInfo);
       try {
         downloadId = await downloadFile(pdfUrl, filename, { onLateComplete: lateSavedNotifier('pdf_saved', filename, tabId), onLateFailure: lateFailureNotifier(tabId), onProgress: downloadProgressToTab(tabId) });
       } catch (error) {

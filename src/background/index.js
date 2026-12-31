@@ -22,9 +22,12 @@ import { OPEN_AI_SITE, openAiSiteFor } from '@utils/ai-sites';
 import { createActionBadge, handleShortcutResult, conversionBadgeState } from './action-badge';
 import { createContextMenus } from './context-menu';
 import { runMigrations } from '@utils/migrations';
+import { getSharedBlobDownloader } from '@utils/blob-download';
+import { createPdfReader } from './pdf-reader';
 import { createMcpBridge } from './mcp-bridge';
 import { deliverNote, setVault } from './deliver';
-import { CANCEL_EXPORT } from '@utils/cancel';
+import { STOP_COPY } from '@config/constants';
+import { CANCEL_EXPORT, canceledError, isCanceled } from '@utils/cancel';
 import { createJobRunner } from '@utils/export-jobs';
 import { BATCH_ALARM, createBatchQueue } from './batch-queue';
 import { exportBatchPaper } from './batch-export';
@@ -65,6 +68,8 @@ chrome.runtime.onInstalled.addListener(() => { migrationsReady.then(() => runMig
 logger.info('Background service worker initialized');
 
 converter.setParseTaskStarter?.(startParseTask);
+const pdfReader = createPdfReader({ page: getSharedBlobDownloader(logger) });
+converter.setPdfReader?.(pdfReader);
 
 const taskHandlers = createTaskHandlers({
   taskManager,
@@ -95,6 +100,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   case CANCEL_EXPORT:
     if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted(CANCEL_EXPORT);
     sendResponse({ success: true, canceled: jobs.cancel(isAnyExtensionPageSender(sender, chrome.runtime.id) ? { url: message.url } : { tab: sender.tab?.id }) });
+    return false;
+
+  case STOP_COPY:
+    copying.get(sender?.tab?.id)?.abort(canceledError());
+    sendResponse({ success: true });
     return false;
 
   case 'SHORTCUT_RESULT':
@@ -298,6 +308,18 @@ async function runForPage({ url, id } = {}, info, work) {
   return { success: false, errorCode: code === 'failed' ? undefined : code, error: message, ...details };
 }
 
+/** 正在给哪个标签页读正文，用来提问或复制 */
+const copying = new Map();
+async function copyFor(tabId, work) {
+  const stop = new AbortController();
+  copying.set(tabId, stop);
+  try {
+    return await work({ signal: stop.signal });
+  } finally {
+    if (copying.get(tabId) === stop) copying.delete(tabId);
+  }
+}
+
 async function handleConvertPaper(paperInfo, sendResponse, sender) {
   logger.info('Handling convert request:', paperInfo);
   const tabId = sender?.tab?.id;
@@ -311,7 +333,7 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
       }
     };
     const result = paperInfo.copyOnly
-      ? await converter.convert(paperInfo, toTab, tabId)
+      ? await copyFor(tabId, (control) => converter.convert(paperInfo, toTab, tabId, control))
       : await runForPage(sender?.tab, { action: 'markdown', title: paperInfo.title }, (update, control) => (
         converter.convert(paperInfo, (progress) => {
           if (control?.signal.aborted) return;
@@ -334,6 +356,7 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
     if (result && result.duplicate) actionBadge.hold(tabId);
     else actionBadge.finish(tabId, conversionBadgeState(result));
   } catch (error) {
+    if (isCanceled(error)) { sendResponse({ success: false, errorCode: 'canceled' }); return; }
     logger.error('Conversion failed:', error);
     actionBadge.finish(tabId, false);
     sendResponse({ success: false, error: error.message || 'Unknown error' });
@@ -383,7 +406,7 @@ async function handleCheckAr5iv(arxivId, sendResponse) {
   logger.debug('Checking HTML availability for:', arxivId);
   try {
     const available = await ar5ivConverter.checkAvailability(arxivId, paperFetch);
-    sendResponse({ success: true, available });
+    sendResponse({ success: true, available, readable: available || pdfReader.available() });
   } catch (error) {
     logger.error('Failed to check HTML availability:', error);
     sendResponse({ success: false, error: error.message });

@@ -78,8 +78,8 @@ async function checkHtml(strip, t) {
   if (!arxivId) return;
   const response = await chrome.runtime.sendMessage({ type: 'CHECK_AR5IV', data: arxivId }).catch(() => null);
   if (!strip.untouched || !response?.success || response.available !== false) return;
-  strip.setAbout(t.content_ar5iv_unavailable);
-  strip.ask.hidden = true; // 没有正文可以带去问
+  strip.setAbout(response.readable ? t.content_pdf_readable : t.content_ar5iv_unavailable);
+  strip.ask.hidden = !response.readable; // 没有正文可以带去问
   strip.md.classList.remove('main');
   strip.pdf.classList.add('main');
 }

@@ -65,6 +65,42 @@ test('问 AI：点一个问题就复制好并打开网站；没有 HTML 版时�
   expect(ui.text('problem')).toBeTruthy();
 });
 
+describe('没有 HTML 版，读 PDF 里的文字', () => {
+  const asking = (reply) => { const create = jest.fn(async () => {}); return open({ reply, chrome: { tabs: { create } } }).then(async (ui) => { await ui.click(ui.document.querySelector('[data-ask="core"]')); return { ui, urls: () => create.mock.calls.map(([x]) => x.url) }; }); };
+  const text = { ok: true, filename: 'a.md', markdown: '# 论文正文', fromPdf: { pages: 12, read: 12 } };
+  test('提问：先说来历，一下打开；PDF 是附加的', async () => {
+    const { ui, urls } = await asking(() => text);
+    expect(ui.text('problem')).toMatch(/问题和 PDF 文字已复制.*共 12 页/);
+    expect(ui.$('open-files').textContent).toBe('打开 DeepSeek 和 PDF');
+    expect(ui.$('open-ai').className).toContain('btn');
+    await ui.click('open-ai');
+    expect(urls()).toEqual(['https://chat.deepseek.com/']);
+  });
+  test('复制：成功，也说来历', async () => {
+    const ui = await open({ reply: () => text });
+    await ui.click('copy');
+    expect(ui.text('problem')).toMatch(/已复制 PDF 里的文字/);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('# 论文正文');
+  });
+  test('PDF 也没读出来：交给 AI；断线时先重试', async () => {
+    const fail = (pdfError) => () => ({ ok: false, errorCode: 'NO_HTML', error: 'x', pdfError, title: 'T' });
+    const { ui, urls } = await asking(fail('pdf_no_text'));
+    expect(ui.text('problem')).toContain('扫描版');
+    expect(label(ui)).toBe('打开 DeepSeek 和 PDF');
+    await ui.click('save');
+    expect(urls()).toEqual(['https://arxiv.org/pdf/2401.00001', 'https://chat.deepseek.com/']);
+    const off = await asking(fail('pdf_network'));
+    expect(label(off.ui)).toBe('重试');
+    expect(off.ui.$('pdf-hand').textContent).toBe('打开 DeepSeek 和 PDF');
+  });
+  test('只复制时没读出来：还是给解析和下载', async () => {
+    const ui = await open({ reply: () => ({ ok: false, errorCode: 'NO_HTML', error: 'x', pdfError: 'pdf_no_text', title: 'T' }) });
+    await ui.click('copy');
+    expect(label(ui)).toBe(zh.popup_btn_mineru);
+    expect(ui.$('pdf-instead')).toBeTruthy();
+  });
+});
+
 test('连同打开的论文一起问：摘要页、PDF 和不同版本算同一篇，合成一份', async () => {
   const all = [['abs/2401.00001', 1], ['pdf/2401.00001v2', 2], ['html/1706.03762v7', 3], ['abs/1706.03762', 4], ['list/cs.AI/new', 5]].map(([p, id]) => ({ id, url: `https://arxiv.org/${p}`, title: `[x] Paper ${id}`, status: 'complete' }));
   const sendMessage = jest.fn(async (id) => ({ ok: true, markdown: `# Paper ${id}` }));

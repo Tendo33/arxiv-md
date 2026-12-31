@@ -6,6 +6,7 @@ import { createNoteRenderer } from '@utils/note-render';
 import { previewSource, renderPreview } from '@utils/preview-page';
 import { saveTarget, saveText } from '@utils/save-panel';
 import { pdfAddress } from '@core/pdf-address';
+import { fixFor, lackingText } from '@core/pdf-text';
 import storage from '@utils/storage';
 
 async function main() {
@@ -25,9 +26,9 @@ async function main() {
     async load() {
       const { id, query } = await previewSource();
       const res = await chrome.tabs.sendMessage(id, { type: 'TRIGGER_CONVERSION', mode: 'copy', reply: true }).catch(() => ({ ok: false, error: tr.popup_err_unreachable }));
-      if (!res?.ok || !res.markdown) throw new Error(isNoMarkdown(res) ? tr.content_progress_no_markdown : statusCardErrorText(res || {}, tr) || res?.error);
+      if (!res?.ok || !res.markdown) throw new Error(isNoMarkdown(res) && !res.pdfError ? tr.content_progress_no_markdown : statusCardErrorText(res || {}, tr) || res?.error);
       filename = res.filename;
-      return { markdown: res.markdown, filename, warning: res.incomplete ? tr.popup_copied_incomplete : '', fix: { what: 'pdf', urls: [pdfAddress(query.get('url'))] } };
+      return { markdown: res.markdown, filename, warning: lackingText(res, tr).join(' '), fix: fixFor(res, pdfAddress(query.get('url')), tr) };
     },
     async target() {
       const [res, { vault, folder }] = await Promise.all([chrome.runtime.sendMessage({ type: 'mcpGetStatus' }).catch(() => null), storage.getObsidianTarget()]);

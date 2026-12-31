@@ -13,8 +13,6 @@ let provider = providerLabel();
 /** 现在该写在哪张卡片上；null 表示页面上什么都没有 */
 let findCard = () => null;
 let waiters = [];
-/** 正在做的事怎么取消；换阶段时一直带着，开始写文件后没有 */
-let cancel = null;
 /** 还在后台下载的 PDF：{ id, card }；晚些时候后台会说它成了没有 */
 let pending = null;
 
@@ -47,7 +45,7 @@ const busy = () => findCard()?.state?.tone === 'working';
 
 export function clearProgressState() { pending?.card?.hide(); pending = null; findCard()?.hide(); }
 
-export function showWorking(title = t.content_progress_processing, onCancel = null) { cancel = onCancel; say({ tone: 'working', title, cancel }); }
+export function showWorking(title = t.content_progress_processing, cancel = null) { say({ tone: 'working', title, cancel }); }
 
 /** 用户点了取消：转换、复制都立刻停下，什么也没写 */
 export function showStopped(copying = false) {
@@ -60,14 +58,16 @@ export function updateProgressUI(progress) {
   if (!busy()) return;
   const stage = progress.stage === 'images' || progress.stage === 'saving' ? saveText(lang)(`${progress.stage}_progress`, progress) : {
     checking: t.content_progress_checking, downloading: progress.done ? t.paper_loading.replace('{size}', sizeText(progress)) : t.content_progress_downloading, submitting: t.content_progress_submitting,
-    processing: t.content_progress_parsing, extracting: t.content_progress_extracting, completed: t.content_progress_completed,
+    pages: t.pdf_page.replace('{done}', progress.done).replace('{total}', progress.total), processing: t.content_progress_parsing, extracting: t.content_progress_extracting, completed: t.content_progress_completed,
   }[progress.stage] || t.content_progress_processing;
-  if (progress.stage === 'saving') cancel = null;
-  say({ tone: 'working', title: stage.replaceAll('{provider}', provider), cancel, ...(isDeterminate(progress) ? { progress: progress.progress / 100 } : {}) });
+  // 卡片上原有的话和「取消」都留着：提问时那是另一处放上去的
+  const { state } = findCard();
+  say({ ...state, title: stage.replaceAll('{provider}', provider), cancel: progress.stage === 'saving' ? null : state.cancel, progress: undefined, ...(isDeterminate(progress) ? { progress: progress.stage === 'pages' ? progress.done / progress.total : progress.progress / 100 } : {}) });
 }
 
 /** 只有知道总大小的下载才画进度条，其余阶段的百分比是估的 */
 export function isDeterminate(progress) {
+  if (progress?.stage === 'pages') return true;
   return progress?.stage === 'downloading' && progress.bytesKnown === true && Number.isFinite(progress.progress);
 }
 

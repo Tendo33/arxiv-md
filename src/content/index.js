@@ -4,16 +4,18 @@ import metadataExtractor from '@core/metadata-extractor';
 import { paperTabTitle } from '@core/bibtex';
 import logger from '@utils/logger';
 import { isCanceledDownload, isContextInvalidated, isNoMarkdown, statusCardErrorText } from '@core/status-error';
-import { REGEX } from '@config/constants';
+import { REGEX, STOP_COPY } from '@config/constants';
 import { PDF_PROVIDER_LABELS } from '@config/pdf-providers';
 import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';
 import { pdfAddress } from '@core/pdf-address';
+import { bareNote, fixFor, isTransient, lackingText } from '@core/pdf-text';
 import { mountStrip } from './page-buttons';
 import { CANCEL_EXPORT, STOP_READING, canceledError, isCanceled, orStopped, reading, stopReading } from '@utils/cancel';
 import { copyTextLater } from '@utils/clipboard';
 import { createPageAsk } from '@utils/page-ask';
 import { mountPageButton, pageText } from '@utils/page-ui';
+import { remedies } from '@utils/remedy';
 import { sentence } from '@utils/ui-dom';
 import { isSavePending } from '@utils/save-panel';
 import {
@@ -178,6 +180,7 @@ async function handleConversionTrigger(type = 'markdown', exportOptions = null, 
     }
   } catch (error) {
     if (isCanceled(error)) {
+      if (quiet && run.sent) message({ type: STOP_COPY }).catch(() => {}); // 后台可能还在读 PDF
       notifyOutcome({ ok: false, errorCode: 'canceled' });
       if (!quiet) showStopped();
       return;
@@ -216,13 +219,13 @@ function tellConversion(response, { quiet, retry }) {
   const failure = response?.success === false ? response : response?.data?.success === false ? response.data : null;
   if (failure?.errorCode === 'canceled') {
     notifyOutcome({ ok: false, errorCode: 'canceled' });
-    showStopped();
+    if (!quiet) showStopped();
     return;
   }
   if (failure) {
     const text = statusCardErrorText(failure, t, 'Conversion failed');
-    const { errorCode } = failure;
-    if (quiet) notifyOutcome({ ok: false, error: text, ...(errorCode ? { errorCode } : {}) });
+    const { errorCode, pdfError } = failure;
+    if (quiet) notifyOutcome({ ok: false, error: text, ...(errorCode ? { errorCode } : {}), ...(pdfError ? { pdfError, title: failure.title } : {}) });
     else if (isSavePending(errorCode)) showNotSavedYet();
     else if (isNoMarkdown(failure)) showNoMarkdown(text, { errorCode, onPdf: () => handleConversionTrigger('pdf'), onParse: () => handleConversionTrigger('mineru') });
     else if (errorCode === 'NEED_KEY') showError(text, { errorCode, action: { label: t.err_action_settings, run: () => { message({ type: 'OPEN_SETTINGS', tab: 'pdf' }); } } });
@@ -231,7 +234,7 @@ function tellConversion(response, { quiet, retry }) {
     return;
   }
   const data = response?.data || {};
-  if (quiet) notifyOutcome({ ok: true, filename: data.filename, markdown: data.markdown || '', incomplete: !!data.incomplete, integrity: data.integrity || null });
+  if (quiet) notifyOutcome({ ok: true, filename: data.filename, markdown: data.markdown || '', incomplete: !!data.incomplete, integrity: data.integrity || null, fromPdf: data.fromPdf || null });
   else if (data.pending) showPending(t.content_download_pending, data.downloadId);
   else if (data.background) showSubmitted(data.provider);
   else if (data.filename) showResult({ filename: data.filename, markdown: data.markdown || '', integrity: data.incomplete ? data.integrity : null, imagesFailed: data.imagesFailed });
@@ -251,7 +254,7 @@ async function fetchMetadataFromAbsPage() {
 
 /** 本页的正文；没取到时 said 是给人看的原因 */
 const readPage = (signal) => new Promise((resolve, reject) => {
-  onNextOutcome((outcome) => (outcome.ok && outcome.markdown ? resolve(outcome) : reject(Object.assign(new Error(), { said: outcome.error }))));
+  onNextOutcome((outcome) => (outcome.ok && outcome.markdown ? resolve(outcome) : reject(Object.assign(new Error(), { said: outcome.error, pdfError: outcome.pdfError, title: outcome.title }))));
   handleConversionTrigger('copy', null, { signal });
 });
 
@@ -262,8 +265,11 @@ async function copyOnPage() {
   showWorking(t.content_copying, () => stop.abort(canceledError()));
   try {
     // 剪贴板要在这次点击里就开始写，正文随后送到
-    await copyTextLater(async () => (await orStopped(readPage(stop.signal), stop.signal)).markdown);
-    say({ tone: 'good', title: t.content_copy_done });
+    let page;
+    await copyTextLater(async () => { page = await orStopped(readPage(stop.signal), stop.signal); return page.markdown; });
+    const [lacking] = lackingText(page, t);
+    say(lacking ? { tone: 'warn', title: fixFor(page, pdfAddress(window.location.href), t).title || t.content_copy_done, text: lacking, actions: [{ label: t.open_pdf, run: () => { window.open(pdfAddress(window.location.href), '_blank', 'noopener'); } }] }
+      : { tone: 'good', title: t.content_copy_done });
   } catch (error) {
     if (isCanceled(error)) showStopped(true);
     else say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true });
@@ -271,17 +277,26 @@ async function copyOnPage() {
 }
 
 /** 在页面上问 AI：摘要页直接列着问题，别的页面在右下角的按钮旁边 */
+let unread = ''; // 正文和 PDF 都没读出来时，和问题一起复制的只有标题和网址
 function askAi() {
   asker ||= createPageAsk({
     kind: () => 'paper',
     ids: () => [metadataExtractor._extractIdFromUrl(window.location.href)?.replace(/v\d+$/, '')], // 摘要页、HTML、PDF 算同一篇
     busy: () => doing.size > 0,
-    async read({ signal }) {
-      const { markdown, incomplete } = await readPage(signal);
-      return { markdown, lacking: incomplete ? [t.popup_copied_incomplete] : [], fix: { what: 'pdf', urls: [pdfAddress(window.location.href)] } };
+    async read({ signal, files }) {
+      const address = pdfAddress(window.location.href);
+      if (files?.length && unread) return { markdown: unread }; // PDF 由用户拖进去
+      unread = '';
+      const page = await readPage(signal);
+      return { markdown: page.markdown, lacking: lackingText(page, t), fix: fixFor(page, address, t, true) };
     },
     show: say,
-    fail: (error, again) => say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true, actions: [{ label: pageText(currentLang).retry, run: () => again() }] }),
+    fail(error, again, { site } = {}) {
+      const retry = { label: pageText(currentLang).retry, run: () => again() };
+      if (!error.pdfError) { say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true, actions: [retry] }); return; }
+      const [hand] = remedies({ what: 'pdf', urls: [pdfAddress(window.location.href)] }, { lang: currentLang, text: '', site, open: (files) => { unread = bareNote({ title: error.title || document.title, url: window.location.href }); again({ files }); } }).actions;
+      say({ tone: 'warn', ...toCard(error.said), more: t.pdf_hand_over, stay: true, actions: isTransient(error.pdfError) ? [{ ...retry, main: true }, { ...hand, main: false }] : [hand] });
+    },
   });
   return asker;
 }

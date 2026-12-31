@@ -4,6 +4,7 @@ import storage from '@utils/storage';
 import { CANCEL_EXPORT, askToRead, isCanceled } from '@utils/cancel';
 import { writeClipboard } from '@utils/clipboard';
 import { startPopup } from '@utils/popup-app';
+import { remedies } from '@utils/remedy';
 import { saveText } from '@utils/save-panel';
 import { translations } from '@config/locales';
 import { providerLabel } from '@config/pdf-providers';
@@ -12,6 +13,7 @@ import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@
 import { paperListUrl } from '@core/paper-list';
 import { sizeText, watchPaperLoad } from '@core/paper-loads';
 import { pdfAddress } from '@core/pdf-address';
+import { bareNote, fixFor, isTransient, lackingText, pdfFailText } from '@core/pdf-text';
 import { isCanceledDownload, isNoMarkdown, statusCardErrorText } from '@core/status-error';
 import { h, sentence } from '@utils/ui-dom';
 import { pageContext } from './page-context';
@@ -48,9 +50,16 @@ async function main() {
   });
 
   /** @param {string} [said] 说给用户听的话；页面回的 error 已经是写好的文案，后台记下的要先换成文案 */
-  function failed(res, app, said = res?.error || statusCardErrorText(res || {}, tr)) {
+  function failed(res, app, said = res?.error || statusCardErrorText(res || {}, tr), again) {
     const code = res?.errorCode;
     if (code === 'unreachable') return { ok: false, code, title: tr.popup_unreachable, hint: tr.popup_unreachable_hint, retry: false, refresh: true };
+    if (res?.pdfError) { // 提问或复制，没有 HTML 版，PDF 也没读出来
+      const why = { ok: false, code, tone: 'warn', diagnose: true, title: tr.pdf_failed, hint: pdfFailText(res.pdfError, tr) };
+      const [hand] = app.asking && again ? remedies({ what: 'pdf', urls: [pdfAddress(app.tab.url)] }, { lang, text: '', site: app.asking.site, open: (files) => again({ files, title: res.title }) }).actions : [];
+      const retry = isTransient(res.pdfError) && again && { label: s('retry'), run: () => again() };
+      if (hand) return { ...why, notes: [tr.pdf_hand_over], replace: retry || hand, actions: retry ? [{ ...hand, id: 'pdf-hand', main: false }] : [] }; // 断线时打开 PDF 也没用，先重试
+      return { ...why, ...(retry ? {} : { replace: { label: tr.popup_btn_mineru, run: () => parsePdf(app) } }), actions: [{ id: 'pdf-instead', label: tr.popup_btn_pdf, run: () => savePdf(app) }] };
+    }
     if (isNoMarkdown(res)) {
       // 没有 HTML 版：这篇论文没有 Markdown 可存，主按钮换成从 PDF 里取
       return {
@@ -136,14 +145,20 @@ async function main() {
     /** 论文由后台下载，谁先要的都一样：打开弹窗、点按钮、关掉再开，看到的是同一个进度 */
     steps: (app, tell) => watchPaperLoad(app.page.arxivId, (load) => {
       if (!load) { tell(null); return; }
+      if (load.unit === 'page') {
+        const pages = tr.pdf_page.replace('{done}', load.done).replace('{total}', load.total);
+        tell({ label: pages, short: pages, copying: pages, say: tr.pdf_page_say, value: load.done / load.total });
+        return;
+      }
       const label = load.done ? tr.paper_loading.replace('{size}', sizeText(load)) : tr.paper_waiting;
       tell({ idle: true, label, early: load.done ? tr.paper_early.replace('{size}', sizeText(load)) : label, short: load.done ? tr.paper_loading_short.replace('{size}', sizeText(load).replace(' / ', '/')) : label, copying: load.done ? tr.paper_copying.replace('{size}', sizeText(load).replace(' / ', '/')) : label, say: tr.paper_loading_say, value: load.total ? load.done / load.total : null });
     }),
     save: async (target, _options, app) => outcome(await ask(app, { mode: 'markdown', target }), app),
-    async read(app) {
+    async read(app, { files, title } = {}, again) {
+      if (files?.length && title) return { ok: true, markdown: bareNote({ title, url: app.tab.url }), filename: '', notes: [] }; // PDF 由用户拖进去
       const res = await ask(app, { mode: 'copy' }, app.signal);
-      if (!res?.ok || !res.markdown) return failed(res, app);
-      return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: res.incomplete ? [tr.popup_copied_incomplete] : [], fix: { what: 'pdf', urls: [pdfAddress(app.tab.url)] } };
+      if (!res?.ok || !res.markdown) return failed(res, app, undefined, app.other ? undefined : again);
+      return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: lackingText(res, tr), fix: fixFor(res, pdfAddress(app.tab.url), tr, Boolean(app.asking)) };
     },
     /** 论文页还没把这一篇交给后台时，由它自己停 */
     cancel: (app) => chrome.tabs.sendMessage(app.tab.id, { type: CANCEL_EXPORT }),

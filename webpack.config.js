@@ -39,7 +39,7 @@ module.exports = (env, argv) => {
       batch: "./src/ui/batch/batch.js",
       welcome: "./src/ui/welcome/welcome.js",
       preview: "./src/ui/preview/preview.js",
-      ...(target === "chrome" ? { offscreen: "./src/offscreen/offscreen.js" } : {}),
+      ...(target === "chrome" ? { offscreen: "./src/offscreen/offscreen.js", "pdf-text": "./src/offscreen/pdf-text.js" } : {}),
     },
     output: {
       path: path.resolve(__dirname, target === "firefox" ? "dist-firefox" : "dist"),
@@ -67,7 +67,7 @@ module.exports = (env, argv) => {
       // AR-09：只排除 background.js（另有 BackgroundBudgetPlugin 预算），其余 .js 和 .css 仍受默认 244 KiB 限制
       // preview.js 带 KaTeX 和 markdown-it，同样从本地加载、只在用户打开预览时用到
       // （rp2b：CSS 恢复计入，与 webpack 默认 assetFilter 一致）
-      assetFilter: (f) => /\.(js|css)$/.test(f) && f !== "background.js" && f !== "preview.js",
+      assetFilter: (f) => /\.(js|css)$/.test(f) && f !== "background.js" && f !== "preview.js" && f !== "pdf-text.js", // pdf-text.js 带 pdf.js，只在读 PDF 时装进来
     },
     plugins: [
       new BackgroundBudgetPlugin(),
