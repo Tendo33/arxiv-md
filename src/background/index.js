@@ -28,6 +28,7 @@ import { CANCEL_EXPORT } from '@utils/cancel';
 import { createJobRunner } from '@utils/export-jobs';
 import { BATCH_ALARM, createBatchQueue } from './batch-queue';
 import { exportBatchPaper } from './batch-export';
+import { shareWithPages } from '@utils/unasked';
 import { recordRecent, titleFromFilename } from '@utils/recent-exports';
 
 const actionBadge = createActionBadge(chrome.action);
@@ -266,6 +267,7 @@ async function handleFetchArxivApi(arxivId, sendResponse) {
  * 复制只回给弹窗，不登记。
  */
 const jobs = createJobRunner();
+shareWithPages();
 chrome.storage.session?.remove(LOADS_KEY).catch(() => {}); // 上次后台被停掉时没下完的，不会再动了
 // 没有 HTML 版是论文本身的情况，保存窗口还开着是没存完，用户自己取消的，都不算导出失败
 const NOT_A_FAILURE = new Set(['NO_HTML', 'EMPTY_HTML', 'download_pending', 'canceled']);

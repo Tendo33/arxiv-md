@@ -274,6 +274,7 @@ async function copyOnPage() {
 function askAi() {
   asker ||= createPageAsk({
     kind: () => 'paper',
+    ids: () => [metadataExtractor._extractIdFromUrl(window.location.href)?.replace(/v\d+$/, '')], // 摘要页、HTML、PDF 算同一篇
     busy: () => doing.size > 0,
     async read({ signal }) {
       const { markdown, incomplete } = await readPage(signal);

@@ -147,6 +147,19 @@ const PAGES = {
     const together = await popup.evaluate(() => window.copiedText);
     assert.deepEqual(together.match(/^===== Text \d of \d/gm), ['===== Text 1 of 2', '===== Text 2 of 2']);
     assert.match(together, /^Compare these papers/);
+    // 自己写了一半就关了弹窗：再打开还在，论文页上圆按钮的面板里也在
+    await popup.reload();
+    await popup.fill('#question', 'How many samples were used?', { timeout: 10000 });
+    await popup.waitForTimeout(300);
+    await popup.reload();
+    await popup.waitForFunction(() => document.querySelector('#question')?.value, null, { timeout: 10000 });
+    assert.equal(await popup.inputValue('#question'), 'How many samples were used?');
+    await paper.bringToFront();
+    await paper.mouse.move(5, 5);
+    await corner('[data-act="ask"]').hover();
+    await corner('#question').waitFor({ state: 'visible', timeout: 5000 });
+    await paper.waitForTimeout(300);
+    assert.equal(await corner('#question').inputValue(), 'How many samples were used?');
     console.log('e2e pick: PASS');
     code = 0;
   } catch (e) {

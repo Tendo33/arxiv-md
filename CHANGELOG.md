@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- A question that did not get asked is still there when you come back: after closing the popup, signing in, reloading the page, or moving from the abstract page to the PDF. One click, or Enter for your own words, goes on with it. It is kept in memory only, for half an hour.
+- The result card no longer covers the questions beside the round button.
 - When sections may be missing from the text, the popup, the page and the preview offer what helps: open the PDF, or the AI site and the PDF together. Saving from the popup says so too; it used to say just “Saved”.
 - Saving, copying and asking an AI can be cancelled while they run, in the popup and on the page. It stops at once, nothing is saved or copied, and you can start again straight away. Once the file is being written, or the browser is asking where to save it, there is no Cancel.
 - Ask an AI from the page itself, without opening the popup. Point at the round button, then at “Ask AI”: the questions appear, and one click copies the question with the sections it needs and opens the AI site you chose. You can also type your own question. If the text is incomplete, the page says what is missing before opening anything. No new permission is needed. On abstract pages the questions sit right under the Save button.

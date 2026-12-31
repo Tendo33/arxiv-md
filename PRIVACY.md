@@ -53,6 +53,8 @@ This data is local to the browser profile that created it.
 
 **Export progress and results** (page address, title, saved file name, error code; never the article text) are kept on your device for the 20 most recent pages, so the popup can show them after it is reopened.
 
+**A question that has not been asked yet** (its words, the paper ID or address, and which other open papers were to come along) is kept in the browser's memory (`chrome.storage.session`) so you can go on after closing the popup, signing in or reloading the page. It is never written to disk by the extension, and is forgotten once asked, after 30 minutes, or when the browser closes.
+
 **Batch export** keeps its list (paper IDs, titles, saved file names, error codes) on your device so it can continue after an interruption. It stays until you clear the list. Adding open tabs reads only the addresses and titles of your arxiv.org tabs, when you open the batch page.
 
 **Save images locally**: when it is on, the extension downloads the figures of the paper you export from arXiv / ar5iv, without cookies.
