@@ -76,6 +76,16 @@ async function shot(page, name) {
     check('正文引用是脚注，参考文献是脚注定义', /\S\[\^\d+\](?!:)/.test(clip) && /^\[\^1\]: \S/m.test(clip));
     check('复制内容含脚注', /^\[\^note-1\]: \S/m.test(clip));
 
+    // 论文只下载一次：摘要页下好的留着；阅读页交来浏览器缓存里的那份，不再请求
+    const kept = () => sw.evaluate(async () => (await (await caches.open('papers')).keys()).map((r) => r.url));
+    check('摘要页下好的论文留着接着用', (await kept()).includes('https://arxiv.org/html/1706.03762'), (await kept()).join(' '));
+    await sw.evaluate(() => caches.delete('papers'));
+    const reader = await ctx.newPage();
+    await reader.goto('https://arxiv.org/html/1706.03762', { waitUntil: 'load' });
+    for (let i = 0; i < 20 && !(await kept()).length; i += 1) await reader.waitForTimeout(500);
+    check('阅读页交来浏览器缓存里的原文', (await kept()).includes('https://arxiv.org/html/1706.03762'), (await kept()).join(' '));
+    await reader.close();
+
     const p2 = await ctx.newPage();
     await p2.goto('https://arxiv.org/abs/2106.09685', { waitUntil: 'domcontentloaded' });
     await p2.waitForSelector('#arxiv-md-strip #markdown', { timeout: 20000 });

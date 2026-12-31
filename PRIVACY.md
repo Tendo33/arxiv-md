@@ -57,6 +57,8 @@ This data is local to the browser profile that created it.
 
 **Save images locally**: when it is on, the extension downloads the figures of the paper you export from arXiv / ar5iv, without cookies.
 
+**Papers you just opened**: on an abstract page the extension checks whether arXiv has an HTML version. It keeps that page in the browser's cache on your device, so exporting or asking about the paper does not download it again. On arXiv's HTML pages it takes the copy your browser already has. At most 12 papers are kept, and none is used after two hours; expired copies are removed when the next one is stored.
+
 **Preview**: the preview page shows the paper you opened it from. Your browser loads its figures from arXiv / ar5iv. Nothing is stored, and closing the tab discards it.
 
 **Save to Obsidian** (shown only after you enter a vault name) writes the paper's Markdown to your device clipboard and opens an `obsidian://` link that contains the vault name, folder and note name. The link is handled by the Obsidian app on your device; the extension sends nothing to a server for this.

@@ -7,9 +7,9 @@ import { isEmptyResultError } from '@pdf-core/output/pre-save';
 import { HTML_FAILURE, HTML_PAPER_SOURCES, htmlFailure, loadHtmlPaper, selectConversionSource } from '../html-paper';
 
 class Ar5ivConverter {
-  async checkAvailability(arxivId) {
+  async checkAvailability(arxivId, fetchImpl) {
     try {
-      const selected = await selectConversionSource(arxivId);
+      const selected = await selectConversionSource(arxivId, fetchImpl);
       const available = selected.tier !== 'pdf';
       logger.debug(`HTML availability: ${arxivId} -> ${available} (${selected.tier})`);
       return available;

@@ -119,6 +119,8 @@ async function main() {
       const ctx = pageContext(tab);
       if (ctx.supported) {
         if (ctx.loading) return { kind: 'none', type: ctx.kind, title: tr.popup_dis_loading, wait: true };
+        // 摘要页打开时已经下好了；PDF 页、阅读页在打开弹窗时先开始，不等点按钮
+        if (ctx.kind !== 'abs') chrome.runtime.sendMessage({ type: 'CHECK_AR5IV', data: ctx.arxivId }).catch(() => {});
         return { ...ctx, kind: 'note', type: ctx.kind, facts: [[{ code: `arXiv:${ctx.arxivId}` }, tr[`popup_badge_${ctx.kind}`]]] };
       }
       const list = paperListUrl(tab?.url);

@@ -53,6 +53,7 @@ async function init() {
   setProgressProvider(await storage.getPdfProvider((id) => Object.hasOwn(PDF_PROVIDER_LABELS, id)).catch(() => undefined));
   if (isArxivAbsPage) strip = await mountStrip({ lang: currentLang, onConvert: handleConversionTrigger });
   await setupCorner();
+  if (isArxivHtmlPage) handOver();
 
   // 监听来自 Background 的消息
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -91,6 +92,15 @@ async function init() {
 
     sendResponse({ received: true });
   });
+}
+
+/** 阅读页：浏览器刚下好这篇，从它的缓存里取原文交给后台，导出时不用再下一遍。只读缓存，不会多发请求 */
+async function handOver() {
+  if (document.readyState !== 'complete') await new Promise((resolve) => { window.addEventListener('load', resolve, { once: true }); });
+  try {
+    const response = await fetch(window.location.href.replace(/#.*$/, ''), { cache: 'only-if-cached', mode: 'same-origin' });
+    if (response.ok) await message({ type: 'PAPER_HTML', html: await response.text() });
+  } catch { /* 缓存里没有：导出时照常下载 */ }
 }
 
 async function initLanguage() {

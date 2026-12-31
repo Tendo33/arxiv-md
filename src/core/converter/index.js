@@ -1,6 +1,7 @@
 // 主转换器
 
 import ar5ivConverter from './ar5iv-converter';
+import { paperFetch } from '../paper-cache';
 import { HTML_FAILURE } from '@core/html-paper';
 import { assertSavableMarkdown, isEmptyResultError } from '@pdf-core/output/pre-save';
 import storage from '@utils/storage';
@@ -173,6 +174,7 @@ class MainConverter {
         includeMetadata,
         paperInfo,
         exportOptions,
+        fetchImpl: paperFetch,
       });
       // AR-02：空正文不算转换成功
       assertSavableMarkdown(result?.markdown, { provider: result?.metadata?.source || 'html' });

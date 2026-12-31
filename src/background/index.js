@@ -8,6 +8,9 @@ import { fetchWithTimeout } from '@utils/fetch-timeout';
 import storage from '@utils/storage';
 import { arxivApiUrl } from '@core/arxiv-api';
 import { exportArxivPaper } from '@core/paper-export';
+import { paperFetch } from '@core/paper-cache';
+import { extractArxivId } from '@core/arxiv-ids';
+import { API } from '@config/constants';
 import { installPaddleOriginRule } from './paddle-origin-rule';
 import { deletedTaskGuard, processMinerUTaskInBackground, providerRegistry, resumeParseTasks, abortParseTask } from './mineru-task-runner';
 import { createTaskHandlers } from './task-handlers';
@@ -108,6 +111,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('CHECK_AR5IV');
     handleCheckAr5iv(message.data, sendResponse);
     return true;
+
+  case 'PAPER_HTML': {
+    // 阅读页把浏览器已经下好的原文交过来；存在哪篇名下只看标签页的地址，不听消息里说的
+    const id = isTrustedArxivSender(sender, chrome.runtime.id) && /^https:\/\/arxiv\.org\/html\//.test(sender.tab?.url || '') && extractArxivId(sender.tab.url);
+    if (id && typeof message.html === 'string' && message.html) paperFetch.give(`${API.ARXIV_HTML_BASE}/${id}`, { finalUrl: sender.tab.url.replace(/[?#].*$/, ''), html: message.html });
+    sendResponse({ success: Boolean(id) });
+    return false;
+  }
 
   case 'GET_STATISTICS':
     if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('GET_STATISTICS');
@@ -348,7 +359,7 @@ async function handleGetStatistics(sendResponse) {
 async function handleCheckAr5iv(arxivId, sendResponse) {
   logger.debug('Checking HTML availability for:', arxivId);
   try {
-    const available = await ar5ivConverter.checkAvailability(arxivId);
+    const available = await ar5ivConverter.checkAvailability(arxivId, paperFetch);
     sendResponse({ success: true, available });
   } catch (error) {
     logger.error('Failed to check HTML availability:', error);
@@ -443,7 +454,7 @@ async function exportPaperForMcp({ arxivId, options = {}, requireHtml = false })
     storage.getExportOptions().catch(() => ({})),
     storage.getIncludeMetadata().catch(() => true),
   ]);
-  return exportArxivPaper({ arxivId, requireHtml, options: { ...stored, includeMetadata, ...options } });
+  return exportArxivPaper({ arxivId, requireHtml, options: { ...stored, includeMetadata, ...options }, fetchImpl: paperFetch });
 }
 
 const mcpBridge = createMcpBridge({
