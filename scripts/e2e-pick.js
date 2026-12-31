@@ -117,10 +117,12 @@ const PAGES = {
     await corner('.ball').hover();
     await corner('[data-act="ask"]').hover();
     await corner('[data-ask="core"]').waitFor({ state: 'visible', timeout: 5000 });
-    const [site] = await Promise.all([ctx.waitForEvent('page', { timeout: 60000 }), corner('[data-ask="core"]').click()]);
-    await corner('.card[data-tone="good"]').waitFor({ timeout: 10000 });
+    await sw.evaluate(() => { globalThis.realCreate = chrome.tabs.create; globalThis.opened = []; chrome.tabs.create = async (tab) => { globalThis.opened.push(tab.url); return {}; }; }); // 只记下要打开哪里，不真的访问
+    await corner('[data-ask="core"]').click();
+    await corner('.card:not([data-tone="working"])').waitFor({ timeout: 60000 });
     assert.match(await corner('.card').textContent(), /Question and text copied/);
-    await site.close();
+    assert.deepEqual(await sw.evaluate(() => globalThis.opened), ['https://chatgpt.com/']);
+    await sw.evaluate(() => { chrome.tabs.create = globalThis.realCreate; });
 
     // 弹窗：连同另一个标签页里的论文一起问，合成一份、编好号
     const second = await ctx.newPage();
