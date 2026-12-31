@@ -63,7 +63,7 @@ export function updateProgressUI(progress) {
   }[progress.stage] || t.content_progress_processing;
   // 卡片上原有的话和「取消」都留着：提问时那是另一处放上去的
   const { state } = findCard();
-  say({ ...state, title: stage.replaceAll('{provider}', provider), cancel: progress.stage === 'saving' ? null : state.cancel, progress: undefined, ...(isDeterminate(progress) ? { progress: progress.stage === 'pages' ? progress.done / progress.total : progress.progress / 100 } : {}) });
+  say({ ...state, title: stage.replaceAll('{provider}', provider), cancel: progress.stage === 'saving' ? null : state.cancel, rest: progress.rest || (progress.stage === 'downloading' && progress.tier !== 'html'), progress: undefined, ...(isDeterminate(progress) ? { progress: progress.stage === 'pages' ? progress.done / progress.total : progress.progress / 100 } : {}) });
 }
 
 /** 只有知道总大小的下载才画进度条，其余阶段的百分比是估的 */

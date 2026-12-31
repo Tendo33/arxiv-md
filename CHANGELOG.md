@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- The popup shows a progress bar while it copies or asks, not only while it saves. When the pace is steady, the popup and the page also say about how long it will still take; when nobody can tell, they say nothing.
 - The popup and the page now say before the AI site opens that pasting is up to you. When a PDF or images go along, the steps are listed in order (paste, save the PDF, drag it in) together with what the file adds.
 - Papers without an HTML version can be saved as Markdown too, one by one or in a batch. The text is read from the PDF on your device; the note, the popup and the page say that it comes from the PDF and that formulas and tables may be incomplete. “Parse the PDF for full formulas” is one click away. A scan has no text to read, and the reason is given. In Firefox nothing changes.
 - A question that did not get asked is still there when you come back: after closing the popup, signing in, reloading the page, or moving from the abstract page to the PDF. One click, or Enter for your own words, goes on with it. It is kept in memory only, for half an hour.

@@ -298,7 +298,7 @@ class MainConverter {
       text = await this._pdfReader.read(pdfUrl, {
         signal,
         onProgress({ kind, done, total }) {
-          paperLoads.report(bareId(arxivId), kind === 'page' ? { done, total, unit: 'page' } : { done, total });
+          paperLoads.report(bareId(arxivId), kind === 'page' ? { done, total, unit: 'page' } : { done, total, unit: 'pdf' });
           if (kind === 'page') onProgress?.({ tier: 'pdf-text', stage: 'pages', done, total });
           else onProgress?.({ tier: 'pdf-text', stage: 'downloading', done, total, bytesKnown: total > 0, progress: total ? (100 * done) / total : null });
         },

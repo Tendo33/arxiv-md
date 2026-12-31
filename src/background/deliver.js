@@ -19,6 +19,12 @@ export async function defaultTarget() {
   return state === 'none' ? 'download' : 'folder';
 }
 
+/** 正文之后还要下图片：要多久这时还不知道 */
+export async function imagesNext(target) {
+  const { saveImages } = await chrome.storage.sync.get('saveImages');
+  return wantsImages(saveImages, { kind: target || await defaultTarget() });
+}
+
 function toBase64(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));

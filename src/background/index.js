@@ -25,7 +25,7 @@ import { runMigrations } from '@utils/migrations';
 import { getSharedBlobDownloader } from '@utils/blob-download';
 import { createPdfReader } from './pdf-reader';
 import { createMcpBridge } from './mcp-bridge';
-import { deliverNote, setVault } from './deliver';
+import { deliverNote, imagesNext, setVault } from './deliver';
 import { STOP_COPY } from '@config/constants';
 import { CANCEL_EXPORT, canceledError, isCanceled } from '@utils/cancel';
 import { createJobRunner } from '@utils/export-jobs';
@@ -325,10 +325,12 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
   const tabId = sender?.tab?.id;
 
   try {
+    let rest = false;
+    if (!paperInfo.copyOnly) imagesNext(paperInfo.target).then((on) => { rest = on; }).catch(() => {});
     const toTab = (progress) => {
       if (tabId) {
         chrome.tabs
-          .sendMessage(tabId, { type: 'CONVERSION_PROGRESS', data: progress })
+          .sendMessage(tabId, { type: 'CONVERSION_PROGRESS', data: { ...progress, rest: rest && progress.stage !== 'images' && progress.tier !== 'pdf-text' } })
           .catch(() => logger.debug('Failed to send progress update to tab'));
       }
     };
