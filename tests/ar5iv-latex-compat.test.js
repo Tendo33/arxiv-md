@@ -97,6 +97,31 @@ describe('多行方程表', () => {
     expect(md).toContain('\\tag{6}');
   });
 
+  const row = (left, right, number = '') => `<tbody><tr class="ltx_equation ltx_eqn_row"><td class="ltx_eqn_cell ltx_eqn_center_padleft"></td>
+    <td class="ltx_td ltx_eqn_cell">${left && `<math alttext="\\displaystyle${left}" display="inline"><mi>l</mi></math>`}</td>
+    <td class="ltx_td ltx_eqn_cell"><math alttext="\\displaystyle${right}" display="inline"><mi>r</mi></math></td>
+    <td class="ltx_eqn_cell ltx_eqn_center_padright"></td>${number && `<td rowspan="1" class="ltx_eqn_cell ltx_eqn_eqno"><span class="ltx_tag ltx_tag_equation">(${number})</span></td>`}</tr></tbody>`;
+  const formulas = (rows) => [...conv(`<table class="ltx_equationgroup ltx_eqn_table">${rows.join('')}</table>`).matchAll(/\$\$([\s\S]+?)\$\$/g)].map((m) => m[1].trim());
+
+  test('左边空着的续行接在上一行后面，对齐在等号处', () => {
+    const got = formulas([row('a', '=b+c'), row('', '\\leq d'), row('', '=0.', '7')]);
+    expect(got).toEqual(['\\begin{aligned}a &= b+c \\\\ & \\leq d \\\\ & =0.\\end{aligned}\\tag{7}']);
+    renders(got[0], true);
+  });
+
+  test('整组都没有左列时，按剩下的两列对齐', () => {
+    const cell = (tex) => `<td class="ltx_td ltx_eqn_cell">${tex && `<math alttext="\\displaystyle${tex}" display="inline"><mi>l</mi></math>`}</td>`;
+    const got = formulas([`<tbody><tr>${cell('')}${cell('\\min_{w}')}${cell('R(w)')}<td class="ltx_eqn_cell ltx_eqn_eqno" rowspan="2"><span class="ltx_tag ltx_tag_equationgroup">(IRM)</span></td></tr>
+      <tr>${cell('')}${cell('\\text{subject to}')}${cell('w>0')}</tr></tbody>`]);
+    expect(got).toEqual(['\\begin{aligned}\\min_{w} & R(w) \\\\ \\text{subject to} & w>0\\end{aligned}\\tag{IRM}']);
+  });
+
+  test('各有左边的几行仍是几条公式；续行再带编号就另起一条', () => {
+    expect(formulas([row('a', '=b'), row('c', '=d')])).toEqual(['a =b', 'c =d']);
+    expect(formulas([row('', 'a=b'), row('', 'c=d')])).toEqual(['a=b', 'c=d']);
+    expect(formulas([row('a', '=b', '1'), row('', '=c', '2')])).toEqual(['a =b\\tag{1}', '=c\\tag{2}']);
+  });
+
   test('单行方程不额外包 aligned', () => {
     const md = conv(`<table class="ltx_equation ltx_eqn_table"><tbody><tr class="ltx_equation ltx_eqn_row">
       <td class="ltx_eqn_cell"></td>
@@ -226,4 +251,36 @@ describe('\\mbox 里装公式', () => {
     expect(cleanLatexFormula(tex)).toBe(expected);
     renders(expected);
   });
+});
+
+describe('作者自定义的命令按页面显示的字补上', () => {
+  const inline = (tex, mathml) => /\$([^$]+)\$/.exec(conv(`<p>see <math alttext="${tex}" display="inline">${mathml}</math> here</p>`))[1];
+
+  test('同名、只差一个前缀、写在下标里', () => {
+    expect(inline('\\codim(W)', '<mi>codim</mi><mi>W</mi>')).toBe('\\operatorname{codim}(W)');
+    expect(inline('G_{\\ssc}(F)', '<msub><mi>G</mi><mi>sc</mi></msub><mi>F</mi>')).toBe('G_{\\operatorname{sc}}(F)');
+    const script = inline('G_\\val x', '<msub><mi>G</mi><mi>val</mi></msub>');
+    expect(script).toBe('G_{\\operatorname{val}} x');
+    renders(script);
+  });
+
+  test('下标在正下方的用 \\operatorname*；放进 \\text 里的只留字', () => {
+    expect(inline('\\esssup_{x}f', '<munder><mi>esssup</mi><mi>x</mi></munder><mi>f</mi>')).toBe('\\operatorname*{esssup}_{x}f');
+    expect(inline('\\text{\\val}x', '<mtext><mi>val</mi></mtext>')).toBe('\\text{val}x');
+  });
+
+  test('标准命令、源码里写明的字、换行后的字母都不动', () => {
+    for (const [tex, mathml] of [
+      ['\\sin x', '<mi>sin</mi><mi>x</mi>'],
+      ['\\min_{x}f_{\\mathrm{in}}', '<munder><mi>min</mi><mi>x</mi></munder><mi>in</mi>'],
+      ['a\\bmod b', '<mi>a</mi><mo>mod</mo><mi>b</mi>'],
+    ]) expect(inline(tex, mathml)).toBe(tex);
+    expect(conv('<p>x <math alttext="a \\\\val b" display="inline"><mi>val</mi></math></p>')).toContain('\\\\val b');
+  });
+});
+
+test('三个紧挨着的行内公式各自独立，中间那个不变成单独一段', () => {
+  const m = (tex) => `<math alttext="${tex}" display="inline"><mi>x</mi></math>`;
+  expect(conv(`<p>as ${m('H^{e}')}${m('Z_{1}')}${m('Y^{e}')} show</p>`)).toContain('as $H^{e}$ $Z_{1}$ $Y^{e}$ show');
+  expect(conv(`<p>as ${m('a')} ${m('b')} ${m('c')} show <code>x</code> <code>y</code></p>`)).toContain('as $a$ $b$ $c$ show `x` `y`');
 });

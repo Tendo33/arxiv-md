@@ -74,9 +74,10 @@ export function postProcessMarkdown(markdown) {
   );
 
   // 合并非保护区域扫描（空行去空格 + 连字符还原），减少一次完整扫描
+  // text 是公式和代码之间的一段，不是整行：只有一个空格的「$a$ $b$」不是空行，不能删
   result = replaceOutsideProtected(result, (text) =>
     text
-      .replace(/^[ \t]+$/gm, '')
+      .replace(/^[ \t]+(?=\n)|(?<=\n)[ \t]+(?=\n|$)/g, '')
       .replace(/(?<![\\\n])\\-/g, '-'));
 
   // 清理多余空行后，再执行非表格 HTML 标签残留清理（预编译静态正则）

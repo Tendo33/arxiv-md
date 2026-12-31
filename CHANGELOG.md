@@ -15,6 +15,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 - Exporting, copying and asking about a paper no longer download it a second time. The abstract page already loads the HTML version to see whether there is one; that copy is now used, also after you choose another question. PDF pages start loading when you open the popup.
+- A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
+
+### Fixed
+- Formulas that use the author's own commands (such as `\codim`) showed as an error in Obsidian. They now use the name the paper displays.
+- Three formulas next to each other were broken apart, the middle one became a block of its own. Spaces between two neighbouring formulas or pieces of code were removed.
 
 ## [1.10.0] - 2026-12-30
 
