@@ -394,7 +394,7 @@ describe('论文正在下载', () => {
     const rows = [...ui.document.querySelectorAll('[data-ask]')];
     expect(rows.map((x) => x.classList.contains('is-asked'))).toEqual([true, false, false]);
     expect(rows[0].textContent).toBe('讲清思路下载 0.5/2.0 MB');
-    expect(rows[1].textContent).toBe('站得住吗逐条看证据、弱点和局限');
+    expect(rows[1].textContent).toBe('结论可靠吗逐条看证据、弱点和局限');
     expect(rows.map((x) => x.querySelector('.spinner').hidden)).toEqual([false, true, true]);
     ui = await open(pending());
     await ui.click('pdf');

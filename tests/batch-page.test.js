@@ -68,7 +68,7 @@ test('where PDFs can be read, a paper without HTML is one of the selected, and s
   expect([...page.$('pickList').querySelectorAll('input')].map((box) => box.checked)).toEqual([true, true]);
   expect(page.$('pickList').textContent).toContain('the text of its PDF is used');
   expect(document.body.textContent).toMatch(/A\.md · From the PDF; formulas and tables/);
-  expect(document.body.textContent).toMatch(/could not be read\. The PDF has no text in it.*that can read scans/);
+  expect(document.body.textContent).toMatch(/could not be read\. The PDF has no text in it.*can read scans/);
 });
 
 test('a paper listed without HTML can be ticked, but select all leaves it out', async () => {

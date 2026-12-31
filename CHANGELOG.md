@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Plainer words in the popup, the page card and notifications. “Parse PDF” is now “PDF to Markdown”, “Is it solid?” is “Is it reliable?”, the images option says it is for exports only, and the page card names the question it is preparing.
 - The popup shows a progress bar while it copies or asks, not only while it saves. When the pace is steady, the popup and the page also say about how long it will still take; when nobody can tell, they say nothing.
 - The popup and the page now say before the AI site opens that pasting is up to you. When a PDF or images go along, the steps are listed in order (paste, save the PDF, drag it in) together with what the file adds.
 - Papers without an HTML version can be saved as Markdown too, one by one or in a batch. The text is read from the PDF on your device; the note, the popup and the page say that it comes from the PDF and that formulas and tables may be incomplete. “Parse the PDF for full formulas” is one click away. A scan has no text to read, and the reason is given. In Firefox nothing changes.
