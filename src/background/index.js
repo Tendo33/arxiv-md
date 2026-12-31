@@ -18,6 +18,7 @@ import { createTaskHandlers } from './task-handlers';
 import { KEEP_ALIVE_ALARM, syncKeepAlive } from './keep-alive';
 import { isExtensionPageSender as isAnyExtensionPageSender } from '@utils/sender-guards';
 import { isTrustedArxivSender, isValidArxivId, triggerConversionInActiveTab } from './message-guards';
+import { OPEN_AI_SITE, openAiSiteFor } from '@utils/ai-sites';
 import { createActionBadge, handleShortcutResult, conversionBadgeState } from './action-badge';
 import { createContextMenus } from './context-menu';
 import { runMigrations } from '@utils/migrations';
@@ -176,6 +177,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!isTrustedArxivSender(sender, chrome.runtime.id)) return false;
     chrome.tabs.create({ url: chrome.runtime.getURL(`settings.html${/^[a-z]+$/.test(message.tab || '') ? `#${message.tab}` : ''}`) });
     return false;
+
+  case OPEN_AI_SITE:
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted(OPEN_AI_SITE);
+    openAiSiteFor(message.site, sender.tab).then(sendResponse);
+    return true;
 
   case 'PING':
     sendResponse({ success: true, message: 'pong' });

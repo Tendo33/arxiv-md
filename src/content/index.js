@@ -10,7 +10,8 @@ import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';
 import { mountStrip } from './page-buttons';
 import { copyTextLater } from '@utils/clipboard';
-import { mountPageButton } from '@utils/page-ui';
+import { createPageAsk } from '@utils/page-ask';
+import { mountPageButton, pageText } from '@utils/page-ui';
 import { sentence } from '@utils/ui-dom';
 import { isSavePending } from '@utils/save-panel';
 import {
@@ -26,6 +27,7 @@ let t = translations.en;
 /** 摘要页那排按钮；右下角的按钮（关掉以后只剩结果卡片） */
 let strip = null;
 let corner = null;
+let asker = null;
 const doing = new Set(); // 转换和下载 PDF 可以同时进行
 
 // 检查是否在 arXiv 页面
@@ -51,7 +53,7 @@ async function init() {
   }
 
   setProgressProvider(await storage.getPdfProvider((id) => Object.hasOwn(PDF_PROVIDER_LABELS, id)).catch(() => undefined));
-  if (isArxivAbsPage) strip = await mountStrip({ lang: currentLang, onConvert: handleConversionTrigger });
+  if (isArxivAbsPage) strip = await mountStrip({ lang: currentLang, onConvert: handleConversionTrigger, ask: askAi() });
   await setupCorner();
   if (isArxivHtmlPage) handOver();
 
@@ -125,6 +127,7 @@ function setRunning(type, on) {
   if (on) strip.setAbout('');
   strip.md.disabled = [...doing].some((x) => x !== 'pdf');
   strip.pdf.disabled = doing.has('pdf');
+  strip.ask.inert = strip.md.disabled;
 }
 
 /** type：markdown | mineru（强制解析 PDF）| pdf | copy（只要正文，不落盘） */
@@ -214,20 +217,38 @@ async function fetchMetadataFromAbsPage() {
   return await metadataExtractor.fetchMetadataFromApi(arxivId);
 }
 
+/** 本页的正文；没取到时 said 是给人看的原因 */
+const readPage = () => new Promise((resolve, reject) => {
+  onNextOutcome((outcome) => (outcome.ok && outcome.markdown ? resolve(outcome) : reject(Object.assign(new Error(), { said: outcome.error }))));
+  handleConversionTrigger('copy');
+});
+
 /** 右下角按钮上的「复制」、右键：在页面上复制，结果也写在页面上 */
 async function copyOnPage() {
   if (doing.size) return;
   showWorking(t.content_copying);
   try {
     // 剪贴板要在这次点击里就开始写，正文随后送到
-    await copyTextLater(() => new Promise((resolve, reject) => {
-      onNextOutcome((outcome) => (outcome.ok && outcome.markdown ? resolve(outcome.markdown) : reject(Object.assign(new Error(), { said: outcome.error }))));
-      handleConversionTrigger('copy');
-    }));
+    await copyTextLater(async () => (await readPage()).markdown);
     say({ tone: 'good', title: t.content_copy_done });
   } catch (error) {
     say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true });
   }
+}
+
+/** 在页面上问 AI：摘要页直接列着问题，别的页面在右下角的按钮旁边 */
+function askAi() {
+  asker ||= createPageAsk({
+    kind: () => 'paper',
+    busy: () => doing.size > 0,
+    async read() {
+      const { markdown, incomplete } = await readPage();
+      return { markdown, lacking: incomplete ? [t.popup_copied_incomplete] : [] };
+    },
+    show: say,
+    fail: (error, again) => say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true, actions: [{ label: pageText(currentLang).retry, run: () => again() }] }),
+  });
+  return asker;
 }
 const toCard = (text) => { const { title, hint } = sentence(text); return { title, text: hint }; };
 
@@ -242,6 +263,7 @@ async function setupCorner() {
     lang: currentLang,
     onSave: () => { if (!doing.size) handleConversionTrigger('markdown'); },
     onCopy: copyOnPage,
+    ask: askAi(),
     onHide: () => storage.setShowPdfFab(false),
     onShow: () => storage.setShowPdfFab(true),
     place: {

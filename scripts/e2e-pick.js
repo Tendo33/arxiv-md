@@ -111,6 +111,17 @@ const PAGES = {
     assert.ok(width[0] <= width[1], `390px 宽时横向滚动：${width}`);
     assert.deepEqual(errors, []);
 
+    // 不开弹窗，在页面上问：指一下按钮就列出问题，点一个就复制好并打开网站；Esc 收起
+    await paper.bringToFront();
+    const corner = (q) => paper.locator(`#arxiv-md-page-button ${q}`);
+    await corner('.ball').hover();
+    await corner('[data-act="ask"]').hover();
+    await corner('[data-ask="core"]').waitFor({ state: 'visible', timeout: 5000 });
+    const [site] = await Promise.all([ctx.waitForEvent('page', { timeout: 60000 }), corner('[data-ask="core"]').click()]);
+    await corner('.card[data-tone="good"]').waitFor({ timeout: 10000 });
+    assert.match(await corner('.card').textContent(), /Question and text copied/);
+    await site.close();
+
     // 弹窗：连同另一个标签页里的论文一起问，合成一份、编好号
     const second = await ctx.newPage();
     await second.goto(SECOND);

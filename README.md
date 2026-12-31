@@ -78,7 +78,7 @@ npm run build
 | **工具栏弹窗** | 当前论文导出操作、复制 Markdown 与 PDF 解析任务列表 |
 | **快捷键** | `Alt+Shift+M`（macOS 为 `Option+Shift+M`），在摘要页、PDF 页、HTML 页导出当前论文；弹窗显示「未设置快捷键」时点「去设置」或访问 `chrome://extensions/shortcuts` |
 | **右键菜单** | 论文页：「导出论文为 Markdown」，填好 Key 后出现「用 PDF 解析导出」；arXiv 链接：「导出链接指向的论文为 Markdown」 |
-| **悬浮按钮** | `arxiv.org/pdf/*` 和 `arxiv.org/html/*` 页右下角；摘要页的按钮不在屏幕内时也显示，手机上不用再往下翻。可在设置中关闭 |
+| **悬浮按钮** | `arxiv.org/pdf/*` 和 `arxiv.org/html/*` 页右下角；摘要页的按钮不在屏幕内时也显示，手机上不用再往下翻。指到「问 AI」就列出现成的问题，点一个就复制好并打开你选的 AI 网站；摘要页的按钮下面也直接列着。可在设置中关闭 |
 | **列表页挑选** | 在 arXiv 列表页、搜索结果页、作者页打开弹窗，点「挑选论文」勾选后批量导出 |
 
 > [!TIP]

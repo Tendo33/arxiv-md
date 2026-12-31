@@ -22,6 +22,13 @@ const STYLE = `
 .act:disabled, .act:disabled:is(:hover, .main) { background: var(--fill); color: var(--ink-2); cursor: default; }
 .about { margin: 8px 0 0; color: var(--ink-2); font-size: 13px; line-height: 1.55; }
 .about:empty { display: none; }
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.ask[hidden] { display: none; }
+.ask > :is(.ask-top, .ask-hint) { flex: 1 0 100%; margin: 0; }
+.ask-top > span { margin-left: 4px; }
+.ask > :is(.asks, .own) { margin: 0; }
+.ask > .own { flex: 1 1 200px; }
+.ask[inert] { opacity: 0.5; }
 .card { width: auto; margin-top: 12px; background: var(--fill); border-color: transparent; }
 @media (prefers-reduced-motion: no-preference) { .act { transition: background-color 120ms, color 120ms; } }
 @media (forced-colors: active) { .act { border-color: ButtonText; } }
@@ -29,8 +36,8 @@ const STYLE = `
 @media print { :host { display: none; } }
 `;
 
-/** @returns {Promise<{ host, card, md, pdf, setAbout }|null>} 不是摘要页，或页面上没有投稿记录时是 null */
-export async function mountStrip({ lang, onConvert }) {
+/** @returns {Promise<{ host, card, md, pdf, ask, setAbout }|null>} 不是摘要页，或页面上没有投稿记录时是 null */
+export async function mountStrip({ lang, onConvert, ask: asker }) {
   const history = document.querySelector('.submission-history');
   if (!history) {
     logger.warn('Submission history section not found, cannot inject buttons');
@@ -46,14 +53,15 @@ export async function mountStrip({ lang, onConvert }) {
   const md = h('button', { class: 'act main', id: 'markdown', onclick: () => onConvert('markdown') }, icon('save', 17), parses ? t.content_btn_parse.replace('{provider}', providerLabel(provider)) : t.content_btn_markdown);
   const pdf = h('button', { class: 'act', id: 'pdf', title: t.content_btn_pdf_label, text: t.content_btn_pdf, onclick: () => onConvert('pdf') });
   const bibtex = h('button', { class: 'act', id: 'bibtex', text: t.content_btn_bibtex, onclick: () => copyBibtex(bibtex, t) });
+  const ask = asker.box(lang).root;
   const card = createCard({ lang });
 
   const host = h('arxiv-md-strip', { id: 'arxiv-md-strip' });
-  host.attachShadow({ mode: 'open' }).append(h('style', { text: pageStyles('arxiv') + STYLE }), h('div', { class: 'strip' }, h('div', { class: 'buttons', role: 'group', 'aria-label': 'arXiv to Markdown' }, md, pdf, bibtex), about, card.root, card.live));
+  host.attachShadow({ mode: 'open' }).append(h('style', { text: pageStyles('arxiv') + asker.styles + STYLE }), h('div', { class: 'strip' }, h('div', { class: 'buttons', role: 'group', 'aria-label': 'arXiv to Markdown' }, md, pdf, bibtex), about, ask, card.root, card.live));
   followTheme(host);
   history.after(host);
 
-  const strip = { host, card, md, pdf, setAbout, untouched: true };
+  const strip = { host, card, md, pdf, ask, setAbout, untouched: true };
   if (!parses) checkHtml(strip, t);
   if (await storage.getAutoConvert()) {
     card.show({
@@ -71,6 +79,7 @@ async function checkHtml(strip, t) {
   const response = await chrome.runtime.sendMessage({ type: 'CHECK_AR5IV', data: arxivId }).catch(() => null);
   if (!strip.untouched || !response?.success || response.available !== false) return;
   strip.setAbout(t.content_ar5iv_unavailable);
+  strip.ask.hidden = true; // 没有正文可以带去问
   strip.md.classList.remove('main');
   strip.pdf.classList.add('main');
 }

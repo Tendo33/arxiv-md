@@ -60,6 +60,45 @@ test.each([[{}, {}, 'PaddleOCR'], [{}, { providerKeys: { mineru: 'k' } }, 'Miner
   expect(ui.types()).not.toContain('CHECK_AR5IV');
 });
 
+describe('在页面上问 AI', () => {
+  const paper = (data = {}) => (m) => ({ CONVERT_PAPER: { success: true, data: { filename: 'T.md', markdown: '# T\n\n## Method\n\n正文', ...data } }, openAiSite: { ok: true } })[m.type] || {};
+  const copied = () => navigator.clipboard.writeText.mock.calls.at(-1)?.[0];
+  test('摘要页直接列着问题：点一个就复制好并打开网站', async () => {
+    const ui = await open({ reply: paper() });
+    await ui.click(ui.strip.querySelector('[data-ask="core"]'));
+    expect(copied()).toMatch(/核心思路[\s\S]*正文/);
+    expect(ui.last('openAiSite').site).toBe('deepseek');
+    expect(ui.last('CONVERT_PAPER').data.copyOnly).toBe(true);
+    expect(ui.strip.querySelector('.card').dataset.tone).toBe('good');
+    expect(ui.strip.getElementById('ask').inert).toBe(false);
+  });
+  test('正文可能不完整：先说，不急着打开', async () => {
+    const ui = await open({ reply: paper({ incomplete: true }) });
+    await ui.click(ui.strip.querySelector('[data-ask="trust"]'));
+    expect(ui.strip.querySelector('.card').dataset.tone).toBe('warn');
+    expect(ui.types()).not.toContain('openAiSite');
+    await ui.click(ui.strip.querySelector('.does button'));
+    expect(ui.types()).toContain('openAiSite');
+  });
+  test('没取到正文：说原因，不打开网站，能重试', async () => {
+    const ui = await open({ reply: (m) => (m.type === 'CONVERT_PAPER' ? { success: false, error: 'x', errorCode: 'NETWORK' } : {}) });
+    await ui.click(ui.strip.querySelector('[data-ask="core"]'));
+    expect(ui.strip.querySelector('.card').dataset.tone).toBe('bad');
+    expect(ui.types()).not.toContain('openAiSite');
+    await ui.click(ui.strip.querySelector('.does button'));
+    expect(ui.types().filter((x) => x === 'CONVERT_PAPER')).toHaveLength(2);
+  });
+  test('没有 HTML 版：没有正文可问，这一排收起来', async () => {
+    const ui = await open({ reply: (m) => (m.type === 'CHECK_AR5IV' ? { success: true, available: false } : {}) });
+    expect(ui.strip.getElementById('ask').hidden).toBe(true);
+  });
+  test('在弹窗里换了网站，页面上跟着换', async () => {
+    const ui = await open({ reply: paper() });
+    await ui.changed('local', 'askSite', 'kimi');
+    expect(ui.strip.getElementById('ask-site').textContent).toBe('Kimi');
+  });
+});
+
 test('打开「打开论文时询问」：问一声，确认才导出', async () => {
   const ui = await open({ sync: { autoConvert: true } });
   expect(ui.types()).not.toContain('CONVERT_PAPER');

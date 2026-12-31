@@ -78,7 +78,7 @@ Open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and 
 | **Toolbar popup** | Export buttons, Copy Markdown, and the PDF parsing task list |
 | **Shortcut** | `Alt+Shift+M` (`Option+Shift+M` on macOS) exports the current paper from its abstract, PDF, or HTML page. If the popup shows "No shortcut set", click Set or open `chrome://extensions/shortcuts` |
 | **Context menu** | On a paper page: "Export paper as Markdown" and (once keyed) "Export with PDF parsing"; on an arXiv link: "Export linked arXiv paper as Markdown" |
-| **Floating button** | Bottom-right on `arxiv.org/pdf/*` and `arxiv.org/html/*`, and on abstract pages while the page buttons are out of view (no scrolling on phones). Can be turned off in Settings |
+| **Floating button** | Bottom-right on `arxiv.org/pdf/*` and `arxiv.org/html/*`, and on abstract pages while the page buttons are out of view (no scrolling on phones). Point at “Ask AI” for ready-made questions: one click copies the text and opens your AI site. Can be turned off in Settings |
 | **Listing pages** | Open the popup on an arXiv listing, search or author page and choose "Pick papers" to tick papers for batch export |
 
 > [!TIP]
