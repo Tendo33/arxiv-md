@@ -120,6 +120,9 @@ const PAGES = {
     await sw.evaluate(() => chrome.storage.local.set({ askSite: 'claude' })); // 前面选过「只复制」，记住了；页面上已经画好的也要跟着换
     await sw.evaluate(() => { globalThis.realCreate = chrome.tabs.create; globalThis.opened = []; chrome.tabs.create = async (tab) => { globalThis.opened.push(tab.url); return {}; }; }); // 只记下要打开哪里，不真的访问
     await corner('[data-ask="core"]').click();
+    // 备好之前就写明会打开哪个网站；很快备好时这张卡片可能已经换掉
+    const during = await corner('.card').textContent();
+    assert.match(during, /Then opens Claude|Question and text copied/);
     await corner('.card:not([data-tone="working"])').waitFor({ timeout: 60000 });
     assert.match(await corner('.card').textContent(), /Question and text copied/);
     assert.deepEqual(await sw.evaluate(() => globalThis.opened), ['https://claude.ai/new']);
@@ -156,6 +159,7 @@ const PAGES = {
     assert.equal(await popup.inputValue('#question'), 'How many samples were used?');
     await paper.bringToFront();
     await paper.mouse.move(5, 5);
+    await corner('.ball').hover();
     await corner('[data-act="ask"]').hover();
     await corner('#question').waitFor({ state: 'visible', timeout: 5000 });
     await paper.waitForTimeout(300);

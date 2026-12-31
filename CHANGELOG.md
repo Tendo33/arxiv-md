@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The preview page has questions to ask an AI. Choose one or write your own: the sections it needs get ticked, and “Copy for AI” copies the question, those sections and a list of what was left out. Everything happens in the browser. Copying and saving without a question work as before.
 
 ### Changed
+- While a question is being prepared, the popup and the card on the page say which site opens next. Links that would close the popup and lose the question or copy are off until it is done. On the page only the card turns, not the round button as well.
 - The preview page no longer strikes through what you left out. Open a left-out part to read it without ticking it, then include it with one click. The line at the top says what is picked and what the whole is, for example “52 of 86 parts · ~31k of ~53k tokens”. In English, the popup now says “View & pick parts” and “Save images”.
 - The extension is about half the size it was: the background script went from 919 to 405 KB, and the script added to arXiv pages from 200 to 119 KB. It is built for the browsers it supports instead of ones from 2015, and a CSS parser it never used is left out. Exported Markdown is unchanged.
 - Asking about several open tabs is said plainly: “Include 2 other tabs”, with a link that shows which ones before you tick anything. When there is only one, its title is shown.
