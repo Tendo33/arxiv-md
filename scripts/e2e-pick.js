@@ -63,6 +63,18 @@ const PAGES = {
     assert.match(await batch.textContent('#pickAdd'), /room for 0/);
     await batch.evaluate(() => chrome.runtime.sendMessage({ type: 'BATCH', op: 'pause' }));
 
+    // 有没存成的：按钮只数值得重试的，其余的给出入口（不点重试，不去请求 arXiv）
+    const failures = await ctx.newPage();
+    await failures.goto(`${base}/batch.html`);
+    await failures.evaluate(() => chrome.storage.local.set({ batchExport: { status: 'idle', reason: '', folder: '', items: [
+      { id: '2401.00001', title: 'Saved', state: 'done', path: 'a.md' }, { id: '2401.00002', title: 'Busy', state: 'failed', code: 'SOURCE_BUSY' }, { id: '2401.00003', title: 'Scan', state: 'failed', code: 'pdf_no_text' }] } }));
+    await failures.waitForSelector('#list .ways a');
+    assert.equal(await failures.textContent('#retry'), 'Retry 1');
+    assert.ok(await failures.isVisible('#hopeless'));
+    assert.equal(await failures.locator('#list .ways a').first().getAttribute('href'), 'https://arxiv.org/pdf/2401.00003');
+    assert.deepEqual(await failures.locator('#list li').evaluateAll((rows) => rows.map((li) => li.dataset.state)), ['failed', 'failed', 'done']);
+    await failures.close();
+
     const paper = await ctx.newPage();
     await paper.goto(PAPER);
     await paper.waitForTimeout(1500);

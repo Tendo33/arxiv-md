@@ -15,6 +15,9 @@ export function fixFor({ incomplete, fromPdf }, address, t, asking = false) {
 /** 再点一次也许就好了 */
 export const isTransient = (code) => ['pdf_network', 'pdf_timeout', 'pdf_http'].includes(code);
 
+/** 批量里失败的一篇：论文本身没有能读的正文，重试多少次都一样。其余的（没响应、给错了东西、原因不明）值得再试 */
+export const isHopeless = (code) => ['NO_HTML', 'EMPTY_HTML', 'pdf_missing', 'pdf_no_text', 'pdf_too_large', 'pdf_parse'].includes(code);
+
 /** PDF 没读出来的原因 */
 export const pdfFailText = (code, t) => t[`pdf_err_${code}`] || t.pdf_err_pdf_parse;
 

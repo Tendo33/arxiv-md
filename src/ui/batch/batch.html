@@ -41,12 +41,13 @@
 
       <section id="queue" class="is-empty" aria-labelledby="summary">
         <h2 id="summary" role="status"></h2>
-        <div class="bar" role="progressbar" aria-labelledby="summary" aria-valuemin="0"><i id="bar"></i></div>
+        <div class="bar" role="progressbar" aria-labelledby="summary" aria-valuemin="0"><i id="bar"></i><i id="barFailed"></i></div>
+        <p id="hopeless" class="hidden"></p>
         <div id="paused" class="hidden" role="status"><b id="pausedTitle"></b><span id="pausedHint"></span></div>
         <div id="controls" class="acts">
           <button id="continue" class="btn btn-main" type="button" data-i18n="batch_continue">继续</button>
           <button id="pause" class="btn" type="button"></button>
-          <button id="retry" class="btn" type="button" data-i18n="batch_retry_failed">重试失败的</button>
+          <button id="retry" class="btn" type="button"></button>
           <button id="clear" class="link link-quiet" type="button" data-i18n="batch_clear">清空列表</button>
         </div>
         <ul id="list" tabindex="-1"></ul>

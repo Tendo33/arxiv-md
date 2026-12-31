@@ -1,6 +1,6 @@
 // 批量导出页：收集论文、显示后台队列。转换和保存都在后台，关掉页面不影响
 import { translations } from '@config/locales';
-import { pdfFailText } from '@core/pdf-text';
+import { isHopeless } from '@core/pdf-text';
 import { applyThemePreference } from '@core/export-options';
 import { findArxivIds } from '@core/arxiv-ids';
 import { BATCH_KEY, MAX_BATCH } from '@config/constants';
@@ -12,7 +12,7 @@ import { paperListUrl, readPaperList } from '@core/paper-list';
 import { pageContext } from '../popup/page-context';
 
 const $ = (id) => document.getElementById(id);
-const PAGE_ERROR = { NO_HTML: 'batch_err_no_html', EMPTY_HTML: 'batch_err_no_html', SOURCE_BUSY: 'batch_err_busy' };
+const PAGE_ERROR = { NO_HTML: 'batch_err_no_html', EMPTY_HTML: 'batch_err_no_html', SOURCE_BUSY: 'batch_err_busy', pdf_no_text: 'batch_err_scan', pdf_missing: 'batch_err_missing', pdf_too_large: 'batch_err_large', pdf_parse: 'batch_err_damaged', pdf_not_pdf: 'batch_err_not_pdf' };
 const readsPdf = Boolean(chrome.offscreen); // 没有 HTML 版的，后台能改读 PDF 里的文字；Firefox 不能
 const PAUSE_TEXT = { NETWORK_OFFLINE: 'batch_paused_offline', SOURCE_BUSY: 'batch_paused_busy' };
 
@@ -50,10 +50,16 @@ function renderForm() {
 }
 
 function itemNote(item) {
-  if (item.state === 'failed' && item.code?.startsWith('pdf_')) return `${t('pdf_failed')}${lang === 'zh' ? '。' : '. '}${pdfFailText(item.code, translations[lang])}${item.code === 'pdf_no_text' ? t('batch_err_scan') : ''}`;
   if (item.state === 'failed') return t(PAGE_ERROR[item.code] || 'batch_err_other');
   if (item.state !== 'done') return '';
   return [item.path, item.fromPdf && t('batch_from_pdf'), item.incomplete && t('batch_incomplete'), item.imagesFailed && saveText(lang)('imagesFailed', { failed: item.imagesFailed })].filter(Boolean).join(' · ');
+}
+
+/** 重试没用的一篇：从这里去看 PDF，或去论文页转换 */
+function itemWays({ id, state, code }) {
+  if (state !== 'failed' || !isHopeless(code)) return null;
+  const way = (href, key) => h('a', { href, target: '_blank', rel: 'noreferrer', text: t(key) });
+  return h('div', { class: 'ways' }, code !== 'pdf_missing' && way(`https://arxiv.org/pdf/${id}`, 'open_pdf'), way(`https://arxiv.org/abs/${id}`, 'batch_open_paper'));
 }
 
 function itemRow(item) {
@@ -64,7 +70,7 @@ function itemRow(item) {
   const note = itemNote(item);
   const remove = t('batch_remove', { id });
   return h('li', { 'data-state': state, class: partial && 'is-partial' }, mark,
-    h('div', {}, h('a', { href: `https://arxiv.org/abs/${id}`, target: '_blank', rel: 'noreferrer', text: item.title || `arXiv:${id}` }), h('span', { class: note ? 'note' : 'note sr-only', text: note || t(`batch_${state}`) })),
+    h('div', {}, h('a', { href: `https://arxiv.org/abs/${id}`, target: '_blank', rel: 'noreferrer', text: item.title || `arXiv:${id}` }), h('span', { class: note ? 'note' : 'note sr-only', text: note || t(`batch_${state}`) }), itemWays(item)),
     state !== 'running' && h('button', { class: 'icon-btn remove', title: remove, 'aria-label': remove, onclick: () => send('remove', { id }) }, icon('close', 15)));
 }
 
@@ -74,7 +80,9 @@ function renderQueue() {
   const count = (state) => items.filter((x) => x.state === state).length;
   const [done, failed, waiting, running] = ['done', 'failed', 'waiting', 'running'].map(count);
   setText($('summary'), t(!items.length ? 'batch_empty' : failed ? 'batch_summary_failed' : 'batch_summary', { done, total: items.length, failed }));
-  $('bar').style.width = `${items.length ? Math.round(((done + failed) / items.length) * 100) : 0}%`;
+  const share = (n) => `${items.length ? Math.round((n / items.length) * 100) : 0}%`;
+  $('bar').style.width = share(done);
+  $('barFailed').style.width = share(failed);
   $('bar').parentElement.setAttribute('aria-valuemax', items.length);
   $('bar').parentElement.setAttribute('aria-valuenow', done + failed);
 
@@ -83,14 +91,20 @@ function renderQueue() {
   $('pause').disabled = stopping;
   $('pause').textContent = t(stopping ? 'batch_pausing' : 'batch_pause');
   $('continue').classList.toggle('hidden', status !== 'paused' || stopping || !waiting);
-  $('retry').classList.toggle('hidden', !failed || status === 'running' || waiting > 0);
+  const over = status !== 'running' && !waiting;
+  const hopeless = items.filter((x) => x.state === 'failed' && isHopeless(x.code)).length;
+  $('retry').classList.toggle('hidden', !over || failed === hopeless);
+  $('retry').textContent = t('batch_retry_failed', { n: failed - hopeless });
+  $('hopeless').classList.toggle('hidden', !over || !hopeless);
+  $('hopeless').textContent = t(failed === hopeless ? 'batch_hopeless_all' : 'batch_hopeless', { n: hopeless });
   $('clear').classList.toggle('hidden', status === 'running' || running > 0);
 
   const why = status === 'paused' && reason !== 'user' && (PAUSE_TEXT[reason] ? t(PAUSE_TEXT[reason]) : saveErrorText(lang, reason, folder));
   $('paused').classList.toggle('hidden', !why);
   if (why) [$('pausedTitle').textContent, $('pausedHint').textContent] = why.map((s) => s.replace(saveText(lang)('retry'), t('batch_continue')));
   const hadFocus = $('list').contains(document.activeElement);
-  $('list').replaceChildren(...items.map(itemRow));
+  const shown = over && failed ? [...items].sort((a, b) => (b.state === 'failed') - (a.state === 'failed')) : items; // 做完了，没存成的排在最前
+  $('list').replaceChildren(...shown.map(itemRow));
   if (hadFocus) $('list').focus(); // 行会整个重画，焦点别掉回页首
 }
 

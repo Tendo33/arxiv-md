@@ -22,11 +22,11 @@ const papers = (...ids) => ids.map((id) => ({ id }));
 const failure = (code) => Object.assign(new Error(code), { code });
 
 test('one paper failing does not affect the others, and only failed ones are retried', async () => {
-  const s = setup({ b: failure('NO_HTML') });
+  const s = setup({ b: failure('CONVERSION_FAILED') });
   await s.queue.add(papers('a', 'b', 'c'), 'folder');
   await s.queue.idle();
   expect(s.states()).toEqual(['done', 'failed', 'done']);
-  expect(s.state().items[1].code).toBe('NO_HTML');
+  expect(s.state().items[1].code).toBe('CONVERSION_FAILED');
   expect(s.state().items[2]).toMatchObject({ title: 'Tc', path: 'folder/c.md' });
   expect(s.state().status).toBe('idle');
   delete s.outcomes.b;
@@ -34,6 +34,17 @@ test('one paper failing does not affect the others, and only failed ones are ret
   await s.queue.idle();
   expect(s.calls).toEqual(['a', 'b', 'c', 'b']);
   expect(s.states()).toEqual(['done', 'done', 'done']);
+});
+
+test('retrying leaves out papers that no retry can help', async () => {
+  const s = setup({ a: failure('pdf_no_text'), b: failure('pdf_not_pdf'), c: failure('NO_HTML') });
+  await s.queue.add(papers('a', 'b', 'c'), 'folder');
+  await s.queue.idle();
+  delete s.outcomes.b;
+  await s.queue.retryFailed();
+  await s.queue.idle();
+  expect(s.calls).toEqual(['a', 'b', 'c', 'b']);
+  expect(s.states()).toEqual(['failed', 'done', 'failed']);
 });
 
 test.each([['NETWORK_OFFLINE', ''], ['folder_locked', 'My Notes']])('%s pauses the batch instead of failing every paper', async (code, folder) => {

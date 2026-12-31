@@ -68,7 +68,20 @@ test('where PDFs can be read, a paper without HTML is one of the selected, and s
   expect([...page.$('pickList').querySelectorAll('input')].map((box) => box.checked)).toEqual([true, true]);
   expect(page.$('pickList').textContent).toContain('the text of its PDF is used');
   expect(document.body.textContent).toMatch(/A\.md · From the PDF; formulas and tables/);
-  expect(document.body.textContent).toMatch(/could not be read\. The PDF has no text in it.*which read scans/);
+  expect(document.body.textContent).toMatch(/seems to be a scan.*MinerU or PaddleOCR/);
+});
+
+test('failed papers: the button counts those worth retrying, the others come with somewhere to go', async () => {
+  const failed = (id, code) => ({ id, title: '', state: 'failed', code });
+  const page = await open();
+  page.queue([{ id: '2612.1', title: 'A', state: 'done', path: 'A.md' }, failed('2612.2', 'SOURCE_BUSY'), failed('2612.3', 'pdf_no_text'), failed('2612.4', 'pdf_missing')]);
+  expect([page.$('retry').textContent, page.$('hopeless').textContent.includes('2 of them')]).toEqual(['Retry 1', true]);
+  expect([page.$('bar').style.width, page.$('barFailed').style.width]).toEqual(['25%', '75%']);
+  const rows = [...page.$('list').children];
+  expect(rows.map((li) => li.dataset.state)).toEqual(['failed', 'failed', 'failed', 'done']);
+  expect(rows.map((li) => [...li.querySelectorAll('.ways a')].map((a) => a.getAttribute('href')))).toEqual([[], ['https://arxiv.org/pdf/2612.3', 'https://arxiv.org/abs/2612.3'], ['https://arxiv.org/abs/2612.4'], []]);
+  page.queue([failed('2612.3', 'pdf_no_text')]);
+  expect(page.$('retry').className).toContain('hidden');
 });
 
 test('a paper listed without HTML can be ticked, but select all leaves it out', async () => {

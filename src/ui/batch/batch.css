@@ -38,11 +38,13 @@ textarea.field { min-height: 128px; padding: 12px 14px; font: 13.5px/1.7 var(--m
 #queue h2 { font: 600 var(--t-2xl)/1.3 var(--title-font); font-variant-numeric: tabular-nums; }
 #queue.is-empty h2 { padding-top: 16px; border-top: 1px solid var(--line); color: var(--ink-2); font: 400 13px/1.65 var(--font); }
 #queue.is-empty > :not(h2) { display: none; }
-.bar { height: 4px; margin: 14px 0 16px; overflow: hidden; border-radius: 2px; background: var(--fill-hover); }
-.bar i { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--brand); }
+.bar { display: flex; gap: 2px; height: 4px; margin: 14px 0 16px; overflow: hidden; border-radius: 2px; background: var(--fill-hover); }
+.bar i { display: block; width: 0; height: 100%; background: var(--good); } /* 不用品牌色：红的像出了错 */
+.bar #barFailed { background: var(--bad); }
+#hopeless { margin: -4px 0 14px; color: var(--ink-2); }
 #paused { margin-bottom: 14px; padding: 10px 14px; border-radius: var(--r); background: var(--warn-soft); }
 #paused b { display: block; color: var(--warn); font-weight: 600; }
-#clear { margin-left: 6px; }
+.btn:not(.hidden) ~ #clear { margin-left: 6px; }
 #controls:not(:has(> :not(.hidden))) { display: none; }
 #list { max-height: calc(100vh - 220px); margin-top: 18px; overflow-y: auto; border-top: 1px solid var(--line); scrollbar-width: thin; }
 #list li { display: grid; grid-template-columns: 18px minmax(0, 1fr) 28px; gap: 0 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -55,11 +57,13 @@ textarea.field { min-height: 128px; padding: 12px 14px; font: 13.5px/1.7 var(--m
 #list a:hover { text-decoration: underline; }
 [data-state="waiting"] a { font-weight: 400; }
 .note { display: block; color: var(--ink-2); font-size: var(--t-s); line-height: 1.55; overflow-wrap: anywhere; }
-[data-state="failed"] .note { color: var(--bad); }
+.ways { display: flex; flex-wrap: wrap; gap: 0 16px; }
+#list .ways a { margin: 0; padding: 4px 0; font-size: var(--t-s); font-weight: 400; text-decoration: underline; text-decoration-color: var(--control-line); text-underline-offset: 3px; }
+#list .ways a:hover { text-decoration-color: currentColor; }
 .remove { width: 28px; height: 28px; margin-top: -3px; }
 
 @media (prefers-reduced-motion: no-preference) { .bar i { transition: width var(--move) var(--ease); } }
-@media (forced-colors: active) { .bar { border: 1px solid CanvasText; } .bar i { background: Highlight; } }
+@media (forced-colors: active) { .bar { border: 1px solid CanvasText; } .bar i { background: Highlight; } .bar #barFailed { background: none; } }
 @media (max-width: 860px) {
   main, main:has(#queue.is-empty) { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 28px 20px 64px; }
   h1 { font-size: 30px; }
