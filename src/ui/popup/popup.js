@@ -92,6 +92,8 @@ async function main() {
 
   const savePdf = (app) => app.run(async () => outcome(await ask(app, { mode: 'pdf' }), app), { label: tr.content_progress_downloading, route: 'pdf', again: () => savePdf(app) });
 
+  const pagesText = ({ done, total }) => tr.pdf_page.replace('{done}', done).replace('{total}', total);
+
   /** 官方 BibTeX 取不到就用页面上的信息拼一份 */
   async function copyBibtex(app, button) {
     const { arxivId, title } = app.page;
@@ -146,7 +148,7 @@ async function main() {
     steps: (app, tell) => watchPaperLoad(app.page.arxivId, (load) => {
       if (!load) { tell(null); return; }
       if (load.unit === 'page') {
-        const pages = tr.pdf_page.replace('{done}', load.done).replace('{total}', load.total);
+        const pages = pagesText(load);
         tell({ label: pages, short: pages, copying: pages, say: tr.pdf_page_say, value: load.done / load.total });
         return;
       }
@@ -156,7 +158,13 @@ async function main() {
     save: async (target, _options, app) => outcome(await ask(app, { mode: 'markdown', target }), app),
     async read(app, { files, title } = {}, again) {
       if (files?.length && title) return { ok: true, markdown: bareNote({ title, url: app.tab.url }), filename: '', notes: [] }; // PDF 由用户拖进去
-      const res = await ask(app, { mode: 'copy' }, app.signal);
+      // 别的标签页的论文读 PDF 时，说读到第几页；网页版很快，不用说
+      const stopWatching = app.tell ? watchPaperLoad(pageContext(app.tab).arxivId, (load) => app.tell(load?.unit === 'page' ? { short: pagesText(load) } : null)) : () => {};
+      const res = await ask(app, { mode: 'copy' }, app.signal).finally(stopWatching);
+      if (app.other && res?.pdfError) { // 几篇一起问，这一篇读不出来：留下题目，把 PDF 交给 AI
+        const address = pdfAddress(app.tab.url);
+        return { ok: true, markdown: bareNote({ title: res.title || app.page.title, url: app.tab.url }), filename: '', tone: 'warn', notes: [`${tr.pdf_failed}${lang === 'zh' ? '：' : ': '}${pdfFailText(res.pdfError, tr)}`], fix: { again: isTransient(res.pdfError), what: 'pdf', urls: [address] } };
+      }
       if (!res?.ok || !res.markdown) return failed(res, app, undefined, app.other ? undefined : again);
       return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: lackingText(res, tr), fix: fixFor(res, pdfAddress(app.tab.url), tr, Boolean(app.asking)) };
     },

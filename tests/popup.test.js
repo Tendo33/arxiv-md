@@ -113,6 +113,33 @@ test('连同打开的论文一起问：摘要页、PDF 和不同版本算同一�
   expect(navigator.clipboard.writeText.mock.calls.at(-1)[0].match(/^=====.*$/gm)).toEqual(['===== 第 1 篇，共 2 篇：Paper 1 =====', '===== 第 2 篇，共 2 篇：Paper 3 =====']);
 });
 
+describe('一起问的另一篇没有网页版', () => {
+  const together = async (second) => {
+    const all = ['2401.00001', '1706.03762'].map((id, i) => ({ id: i + 1, url: `https://arxiv.org/abs/${id}`, title: `[x] Paper ${i + 1}`, status: 'complete' }));
+    const sendMessage = jest.fn(async (id) => (id === 1 ? { ok: true, markdown: '# Paper 1' } : second));
+    const ui = await open({ chrome: { tabs: { sendMessage, query: async ({ active }) => (active ? all.slice(0, 1) : all), get: async (id) => all.find((x) => x.id === id), create: jest.fn(async () => {}) } } });
+    ui.$('together').checked = true;
+    ui.$('together').dispatchEvent(new ui.window.Event('change'));
+    await ui.click(ui.document.querySelector('[data-ask="compare"]'));
+    await flush();
+    return { ui, copied: navigator.clipboard.writeText.mock.calls.at(-1)?.[0] };
+  };
+  test('用的是 PDF 里的文字：不说成不完整，点一下就去问', async () => {
+    const { ui, copied } = await together({ ok: true, markdown: '# Paper 2', fromPdf: { pages: 12, read: 12 } });
+    expect(copied).toContain('# Paper 2');
+    expect(ui.text('problem')).toMatch(/问题和 2 篇的文字已复制，粘贴就能问.*共 12 页/);
+  });
+  test('PDF 也没读出来：留下题目，说原因，PDF 一起交给 AI；断线先重取', async () => {
+    const lost = (pdfError) => together({ ok: false, errorCode: 'NO_HTML', error: 'x', pdfError, title: 'Second' });
+    let { ui, copied } = await lost('pdf_no_text');
+    expect(copied).toMatch(/# Second\n\nhttps:\/\/arxiv\.org\/abs\/1706\.03762/);
+    expect(ui.text('problem')).toMatch(/已复制，但不完整.*扫描版/);
+    expect(ui.$('problem').querySelector('.btn').textContent).toBe('打开 DeepSeek 和 PDF');
+    ({ ui } = await lost('pdf_network'));
+    expect(ui.$('problem').querySelector('.btn').textContent).toBe('重新取一遍');
+  });
+});
+
 test('复制：写进剪贴板，按钮上告诉多少 token；BibTeX 断网时用页面信息拼', async () => {
   const ui = await open({ reply: () => ({ ok: true, markdown: '# 论文正文' }) });
   await ui.click('copy');
