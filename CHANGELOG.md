@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- While a paper downloads, the popup says how much has arrived, for example “Downloading 0.8 / 2.1 MB”, whether you save, copy or ask. Close the popup and open it again, and the number is still there. The card on the page shows the same with a bar.
 - Papers open in other tabs of the window can be asked about together: tick one box in the popup, then choose a question such as “Compare” or “Which first?”. You get one text with every paper numbered and named, holding only the sections the question needs. The abstract, HTML and PDF pages of one paper count once. A paper that could not be read is named, with the reason, before anything opens.
 - The popup has questions to ask an AI. One click copies the question with the sections it needs and opens the AI site you chose (ChatGPT, Claude, Gemini, DeepSeek, Kimi, Doubao, or none). You paste and send; the extension puts nothing into that site. If the text is incomplete, the popup says what is missing before opening anything.
 - The preview page has questions to ask an AI. Choose one or write your own: the sections it needs get ticked, and “Copy for AI” copies the question, those sections and a list of what was left out. Everything happens in the browser. Copying and saving without a question work as before.

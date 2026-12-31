@@ -5,6 +5,7 @@
 import { API } from '@config/constants';
 import logger from '@utils/logger';
 import { fetchWithTimeout } from '@utils/fetch-timeout';
+import { paperLoads } from './paper-loads';
 
 export const CACHE_NAME = 'papers';
 export const KEEP_MS = 2 * 60 * 60 * 1000;
@@ -20,7 +21,29 @@ const reply = ({ status, url, type, body }) => ({
   ok: status >= 200 && status < 300, status, url, headers: new Headers(type ? { 'content-type': type } : {}), text: async () => body,
 });
 
-export function createPaperFetch({ fetchImpl = (...args) => fetch(...args), store = () => globalThis.caches?.open(CACHE_NAME), now = Date.now } = {}) {
+/** 边下边报：{ done, total } 是字节数，total 为 0 表示不知道总共多大。读法和 response.text() 一样（UTF-8） */
+async function readBody(response, report) {
+  const reader = response.body?.getReader?.();
+  if (!reader) return response.text();
+  // 压缩传输时 content-length 是压缩后的大小，和读到的对不上
+  const total = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length')) || 0;
+  const decoder = new TextDecoder();
+  const parts = [];
+  let done = 0;
+  report({ done, total });
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    done += next.value.byteLength;
+    parts.push(decoder.decode(next.value, { stream: true }));
+    report({ done, total: done > total ? 0 : total });
+  }
+  parts.push(decoder.decode());
+  return parts.join('');
+}
+
+/** 一篇论文在哪个网址都算同一篇：arxiv.org/html/2501.12948v1 → 2501.12948 */
+const paperOf = (url) => url.slice(PREFIXES.find((prefix) => url.startsWith(prefix)).length).replace(/v\d+$/, '');
+
+export function createPaperFetch({ fetchImpl = (...args) => fetch(...args), store = () => globalThis.caches?.open(CACHE_NAME), now = Date.now, onLoad = () => {} } = {}) {
   const loading = new Map();
   const open = async () => { try { return await store() || null; } catch { return null; } };
   const isOld = (response) => !(now() - Number(response.headers.get(SAVED_AT)) < KEEP_MS);
@@ -65,10 +88,17 @@ export function createPaperFetch({ fetchImpl = (...args) => fetch(...args), stor
   async function load(url) {
     const known = await recall(url) || await sameVersion(url);
     if (known) return known;
-    const response = await fetchWithTimeout(url, { method: 'GET', redirect: 'follow' }, { fetchImpl });
-    const paper = { status: response.status, url: response.url || url, type: response.headers?.get?.('content-type') || '', body: await response.text() };
-    if (response.ok) await keep(url, paper);
-    return paper;
+    const id = paperOf(url);
+    try {
+      onLoad(id, { done: 0, total: 0 });
+      const response = await fetchWithTimeout(url, { method: 'GET', redirect: 'follow' }, { fetchImpl });
+      const body = response.ok ? await readBody(response, (state) => onLoad(id, state)) : await response.text();
+      const paper = { status: response.status, url: response.url || url, type: response.headers?.get?.('content-type') || '', body };
+      if (response.ok) await keep(url, paper);
+      return paper;
+    } finally {
+      onLoad(id, null);
+    }
   }
 
   /** 用法同 fetch；不是论文 HTML 的地址原样放行 */
@@ -91,4 +121,4 @@ export function createPaperFetch({ fetchImpl = (...args) => fetch(...args), stor
   return paperFetch;
 }
 
-export const paperFetch = createPaperFetch();
+export const paperFetch = createPaperFetch({ onLoad: paperLoads.report });

@@ -212,3 +212,60 @@ test('英文界面里没有中文', async () => {
   await ui.click('save');
   expect(ui.document.body.textContent).not.toMatch(/[\u4e00-\u9fff]/);
 });
+
+describe('论文正在下载', () => {
+  const load = (done, total = 2e6, at = Date.now()) => ({ '2401.00001': { done, total, at } });
+  const width = (ui) => ui.$('save').querySelector('.fill').style.scale;
+  const pending = () => { let done; const got = new Promise((r) => { done = r; }); return { reply: () => got, done }; };
+
+  test('还没点时写在编号后面，下完就收起；别的论文和早就停掉的不算', async () => {
+    const ui = await open();
+    expect(ui.text('waiting')).toBe(null);
+    await ui.changed('session', 'paperLoads', load(0, 0));
+    expect(ui.text('waiting')).toBe('正在等 arXiv 回应…');
+    await ui.changed('session', 'paperLoads', load(8e5));
+    expect(ui.text('waiting')).toBe('正在下载 0.8 / 2.0 MB');
+    for (const other of [{}, { 9: load(1)['2401.00001'] }, load(8e5, 2e6, Date.now() - 2e5)]) {
+      await ui.changed('session', 'paperLoads', other);
+      expect(ui.text('waiting')).toBe(null);
+    }
+  });
+
+  test('点了保存：主按钮写明下载了多少，进度条跟着走，编号后面不重复写', async () => {
+    const slow = pending();
+    const ui = await open(slow);
+    await ui.changed('session', 'paperLoads', load(5e5));
+    await ui.click('save');
+    expect(label(ui)).toBe('正在下载 0.5 / 2.0 MB');
+    expect(width(ui)).toBe('0.25 1');
+    expect(ui.text('waiting')).toBe(null);
+    await ui.changed('session', 'paperLoads', {});
+    expect(label(ui)).toBe('正在转换…');
+    slow.done({ ok: true, filename: 'a.md' });
+    await flush();
+    expect(ui.text('outcome')).toContain('已保存');
+  });
+
+  test('不知道总大小时只写已下载多少，不画假的比例', async () => {
+    const ui = await open(pending());
+    await ui.click('save');
+    await ui.changed('session', 'paperLoads', load(640000, 0));
+    expect(label(ui)).toBe('正在下载 640 KB');
+    expect(width(ui)).toBeFalsy();
+  });
+
+  test('复制写在复制按钮上，提问写在问题上面；存 PDF 不受影响', async () => {
+    let ui = await open(pending());
+    await ui.click('copy');
+    await ui.changed('session', 'paperLoads', load(5e5));
+    expect(ui.text('copy')).toBe('下载 0.5/2.0 MB');
+    ui = await open(pending());
+    await ui.click(ui.document.querySelector('[data-ask="core"]'));
+    await ui.changed('session', 'paperLoads', load(5e5));
+    expect(ui.document.querySelector('.ask-hint').textContent).toBe('正在下载 0.5 / 2.0 MB，先别关弹窗');
+    ui = await open(pending());
+    await ui.click('pdf');
+    await ui.changed('session', 'paperLoads', load(5e5));
+    expect(label(ui)).toBe(zh.content_progress_downloading);
+  });
+});

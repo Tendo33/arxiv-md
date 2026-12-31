@@ -9,6 +9,7 @@ import { providerLabel } from '@config/pdf-providers';
 import { buildArxivBibtex, chooseBibtex } from '@core/bibtex';
 import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@core/export-options';
 import { paperListUrl } from '@core/paper-list';
+import { sizeText, watchPaperLoad } from '@core/paper-loads';
 import { isCanceledDownload, isNoMarkdown, statusCardErrorText } from '@core/status-error';
 import { h, sentence } from '@utils/ui-dom';
 import { pageContext } from './page-context';
@@ -128,6 +129,12 @@ async function main() {
       if (list) return { kind: 'none', title: tr.popup_list_title, text: tr.popup_list_desc, actions: [{ id: 'pick', label: tr.popup_list_pick, run: () => openPage(`batch.html?from=${encodeURIComponent(list)}`) }] };
       return { kind: 'none', title: tr.popup_unsupported_title, text: tr.popup_unsupported_desc, actions: [{ id: 'batch-paste', label: tr.popup_batch_paste, run: () => openPage('batch.html') }] };
     },
+    /** 论文由后台下载，谁先要的都一样：打开弹窗、点按钮、关掉再开，看到的是同一个进度 */
+    steps: (app, tell) => watchPaperLoad(app.page.arxivId, (load) => {
+      if (!load) { tell(null); return; }
+      const label = load.done ? tr.paper_loading.replace('{size}', sizeText(load)) : tr.paper_waiting;
+      tell({ idle: true, label, short: load.done ? tr.paper_loading_short.replace('{size}', sizeText(load).replace(' / ', '/')) : label, say: tr.paper_loading_say, value: load.total ? load.done / load.total : null });
+    }),
     save: async (target, _options, app) => outcome(await ask(app, { mode: 'markdown', target }), app),
     async read(app) {
       const res = await ask(app, { mode: 'copy' });

@@ -9,6 +9,7 @@ import storage from '@utils/storage';
 import { arxivApiUrl } from '@core/arxiv-api';
 import { exportArxivPaper } from '@core/paper-export';
 import { paperFetch } from '@core/paper-cache';
+import { LOADS_KEY } from '@core/paper-loads';
 import { extractArxivId } from '@core/arxiv-ids';
 import { API } from '@config/constants';
 import { installPaddleOriginRule } from './paddle-origin-rule';
@@ -253,6 +254,7 @@ async function handleFetchArxivApi(arxivId, sendResponse) {
  * 复制只回给弹窗，不登记。
  */
 const jobs = createJobRunner();
+chrome.storage.session?.remove(LOADS_KEY).catch(() => {}); // 上次后台被停掉时没下完的，不会再动了
 // 没有 HTML 版是论文本身的情况，保存窗口还开着是没存完，都不算导出失败
 const NOT_A_FAILURE = new Set(['NO_HTML', 'EMPTY_HTML', 'download_pending']);
 /** 弹窗里的「最近导出」：PDF 解析有自己的任务列表，不记在这里 */
@@ -297,7 +299,10 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
     const result = paperInfo.copyOnly
       ? await converter.convert(paperInfo, toTab, tabId)
       : await runForPage(sender?.tab?.url, { action: 'markdown', title: paperInfo.title }, (update) => (
-        converter.convert(paperInfo, (progress) => { toTab(progress); update(progress); }, tabId)
+        converter.convert(paperInfo, (progress) => {
+          toTab(progress);
+          if (progress.stage !== 'downloading') update(progress); // 弹窗自己看论文下到哪了，不用一秒几次写进导出记录
+        }, tabId)
       ));
 
     // 如果返回的是重复任务标志，将其传递给前端

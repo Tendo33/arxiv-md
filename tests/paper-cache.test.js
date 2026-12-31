@@ -85,3 +85,50 @@ test('存不了时照常下载；别的地址原样放行', async () => {
   await paperFetch('https://export.arxiv.org/api/query', init);
   expect(net).toHaveBeenLastCalledWith('https://export.arxiv.org/api/query', init);
 });
+
+describe('边下边报', () => {
+  const stream = (chunks, headers) => new Response(new ReadableStream({ start(c) { chunks.forEach((x) => c.enqueue(x)); c.close(); } }), { headers });
+  const run = async (response) => {
+    const told = [];
+    const get = createPaperFetch({ store: async () => null, fetchImpl: async () => response, onLoad: (...x) => told.push(x) });
+    return { text: await get(at('2401.00001v2')).then((r) => r.text()).catch((e) => e.message), told };
+  };
+  const bytes = new TextEncoder().encode('正文 ok');
+
+  test('按字节报，汉字被切开也拼得回来，最后报下完了', async () => {
+    const { text, told } = await run(stream([bytes.slice(0, 4), bytes.slice(4)], { 'content-length': String(bytes.length) }));
+    expect(text).toBe('正文 ok');
+    expect(told).toEqual([0, 0, 4, 9].map((done, i) => ['2401.00001', { done, total: i ? 9 : 0 }]).concat([['2401.00001', null]]));
+  });
+
+  test('压缩过的、大小对不上的不报总数', async () => {
+    const gz = await run(stream([bytes], { 'content-length': '3', 'content-encoding': 'gzip' }));
+    const off = await run(stream([bytes], { 'content-length': '3' }));
+    for (const { told } of [gz, off]) expect(told.at(-2)[1]).toEqual({ done: 9, total: 0 });
+  });
+
+  test('下到一半断了：报结束，不留着假进度', async () => {
+    const { text, told } = await run(new Response(new ReadableStream({ start(c) { c.enqueue(bytes); }, pull(c) { c.error(new Error('断了')); } })));
+    expect(text).toBe('断了');
+    expect(told.at(-1)).toEqual(['2401.00001', null]);
+  });
+});
+
+test('进度写进 session 时合并着写，后台自己也能跟着看', async () => {
+  jest.useFakeTimers();
+  const { createPaperLoads, sizeText } = require('../src/core/paper-loads');
+  const set = jest.fn(async () => {});
+  const loads = createPaperLoads({ area: () => ({ set }), now: () => 5 });
+  const tell = jest.fn();
+  const stop = loads.follow('1v3', tell);
+  for (let done = 1; done <= 50; done += 1) loads.report('1', { done, total: 50 });
+  jest.advanceTimersByTime(300);
+  expect(set.mock.calls).toEqual([[{ paperLoads: { 1: { done: 50, total: 50, at: 5 } } }]]);
+  expect(tell).toHaveBeenCalledTimes(1);
+  stop();
+  loads.report('1', null);
+  expect(set).toHaveBeenLastCalledWith({ paperLoads: {} });
+  expect(tell).toHaveBeenCalledTimes(1);
+  expect([sizeText({ done: 1002752, total: 2e6 }), sizeText({ done: 3e5, total: 6e5 }), sizeText({ done: 12000, total: 0 })]).toEqual(['1.0 / 2.0 MB', '300 / 600 KB', '12 KB']);
+  jest.useRealTimers();
+});

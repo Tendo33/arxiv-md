@@ -2,6 +2,7 @@
 
 import ar5ivConverter from './ar5iv-converter';
 import { paperFetch } from '../paper-cache';
+import { paperLoads } from '../paper-loads';
 import { HTML_FAILURE } from '@core/html-paper';
 import { assertSavableMarkdown, isEmptyResultError } from '@pdf-core/output/pre-save';
 import storage from '@utils/storage';
@@ -170,12 +171,15 @@ class MainConverter {
         onProgress({ tier: 'html', stage: 'checking', progress: 0 });
       logger.info('Tier 1: Trying HTML conversion...');
 
+      const stop = onProgress ? paperLoads.follow(arxivId, ({ done, total }) => {
+        if (done) onProgress({ tier: 'html', stage: 'downloading', done, total, bytesKnown: total > 0, progress: total ? (100 * done) / total : null });
+      }) : () => {};
       result = await ar5ivConverter.convert(arxivId, {
         includeMetadata,
         paperInfo,
         exportOptions,
         fetchImpl: paperFetch,
-      });
+      }).finally(stop);
       // AR-02：空正文不算转换成功
       assertSavableMarkdown(result?.markdown, { provider: result?.metadata?.source || 'html' });
       const fileMeta = {

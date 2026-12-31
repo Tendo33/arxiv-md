@@ -1,4 +1,5 @@
 // 一次导出在页面上怎么说：进行中、存好了、没存成。看得见摘要页那排按钮时写在它们下面，否则写在右下角按钮旁的卡片里。
+import { sizeText } from '@core/paper-loads';
 import { translations } from '@config/locales';
 import { providerLabel } from '@config/pdf-providers';
 import { saveErrorText, saveText } from '@utils/save-panel';
@@ -49,7 +50,7 @@ export function showWorking(title = t.content_progress_processing) { say({ tone:
 export function updateProgressUI(progress) {
   if (!busy()) return;
   const stage = progress.stage === 'images' || progress.stage === 'saving' ? saveText(lang)(`${progress.stage}_progress`, progress) : {
-    checking: t.content_progress_checking, downloading: t.content_progress_downloading, submitting: t.content_progress_submitting,
+    checking: t.content_progress_checking, downloading: progress.done ? t.paper_loading.replace('{size}', sizeText(progress)) : t.content_progress_downloading, submitting: t.content_progress_submitting,
     processing: t.content_progress_parsing, extracting: t.content_progress_extracting, completed: t.content_progress_completed,
   }[progress.stage] || t.content_progress_processing;
   say({ tone: 'working', title: stage.replaceAll('{provider}', provider), ...(isDeterminate(progress) ? { progress: progress.progress / 100 } : {}) });

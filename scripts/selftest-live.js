@@ -57,6 +57,7 @@ async function shot(page, name) {
   try {
     const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 15000 });
     const id = sw.url().split('/')[2];
+    await sw.evaluate(() => { globalThis.loads = []; chrome.storage.onChanged.addListener((c, area) => { if (area === 'session' && c.paperLoads) globalThis.loads.push(...Object.values(c.paperLoads.newValue || {})); }); }); 
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://arxiv.org' });
 
     const cmds = await sw.evaluate(() => chrome.commands.getAll());
@@ -79,6 +80,9 @@ async function shot(page, name) {
     // 论文只下载一次：摘要页下好的留着；阅读页交来浏览器缓存里的那份，不再请求
     const kept = () => sw.evaluate(async () => (await (await caches.open('papers')).keys()).map((r) => r.url));
     check('摘要页下好的论文留着接着用', (await kept()).includes('https://arxiv.org/html/1706.03762'), (await kept()).join(' '));
+    const loads = await sw.evaluate(() => globalThis.loads || []);
+    // 太快下完的一次也写不进去：这条看的是写进去的有没有总大小
+    check('下载进度带着总大小', loads.every((x) => !x.done || x.total >= x.done), loads.length ? `${loads.length} 次，最后 ${JSON.stringify(loads.at(-1))}` : '下得太快，没有记录');
     await sw.evaluate(() => caches.delete('papers'));
     const reader = await ctx.newPage();
     await reader.goto('https://arxiv.org/html/1706.03762', { waitUntil: 'load' });
