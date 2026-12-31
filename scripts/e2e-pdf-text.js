@@ -92,11 +92,11 @@ async function run(lang, pdf, check) {
       await settled.waitFor({ timeout: 3000 });
       assert.match(await strip.locator('.card').textContent(), /已取消|Canceled/);
       await ask.click();
-      await strip.locator('.card[data-tone="warn"]').waitFor({ timeout: 60000 });
+      await strip.locator('.card[data-tone="good"]').waitFor({ timeout: 60000 });
       assert.match(await strip.locator('.card').textContent(), lang === 'zh' ? /问题和 PDF 文字已复制.*共 40 页/ : /Question and PDF text copied.*40 pages/);
       assert.deepEqual(await opened(), [], `${lang}：还没说清楚就打开了 AI 网站`);
       await strip.locator('.card .does .main').click();
-      await strip.locator('.card[data-tone="good"]').waitFor({ timeout: 5000 });
+      for (let i = 0; i < 50 && !(await opened()).length; i += 1) await new Promise((resolve) => { setTimeout(resolve, 100); });
       assert.deepEqual((await opened()).map((url) => new URL(url).hostname), ['claude.ai']);
       assert.equal(await files(), 0, `${lang}：提问时存了文件`);
       // 保存：同一份文字存成一个 Markdown 文件，卡片写明来自 PDF

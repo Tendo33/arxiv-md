@@ -102,6 +102,7 @@ describe('在页面上问 AI', () => {
       expect(ui.strip.querySelector('.about').textContent).toBe(zh.content_pdf_readable);
       await ask(ui);
       const card = ui.strip.querySelector('.card');
+      expect(card.dataset.tone).toBe('good');
       expect(card.textContent).toMatch(/问题和 PDF 文字已复制.*共 12 页/);
       expect([...card.querySelectorAll('.does button')].map((b) => [b.textContent, b.className])).toEqual([['打开 DeepSeek', 'main'], ['打开 DeepSeek 和 PDF', '']]);
       await ui.click(card.querySelector('.does .main'));
