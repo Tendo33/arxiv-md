@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- After a question about several tabs, the popup says how many of them are incomplete, and the buttons for exporting, copying and picking parts say that they are about this tab only.
 - “PDF to Markdown” (“Parse the PDF into Markdown” in the context menu) is now “Convert PDF with PaddleOCR” (or MinerU), and the popup says beside it when to use it: if the export lacks formulas or tables. Without a key it says that one is needed. It no longer reads like a second “Export Markdown”.
 - `pdf-parse-core`: `layoutPdfText()` also returns the title and the author lines it leaves out of the text, for callers that have no other source for them. The Markdown is unchanged.
 - Plainer words in the popup, the page card and notifications. “Parse PDF” is now “PDF to Markdown”, “Is it solid?” is “Is it reliable?”, the images option says it is for exports only, and the page card names the question it is preparing.

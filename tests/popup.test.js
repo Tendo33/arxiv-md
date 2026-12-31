@@ -116,6 +116,18 @@ describe('没有 HTML 版，读 PDF 里的文字', () => {
   });
 });
 
+test('几篇一起问，有一篇不完整：写明几篇里有几篇，下面的按钮只管本页', async () => {
+  const all = [['abs/2401.00001', 1], ['abs/1706.03762', 2]].map(([p, id]) => ({ id, url: `https://arxiv.org/${p}`, title: `[x] Paper ${id}`, status: 'complete' }));
+  const sendMessage = jest.fn(async (id) => (id === 2 ? { ok: false, errorCode: 'NO_HTML', error: 'x', pdfError: 'pdf_no_text', title: 'Paper 2' } : { ok: true, markdown: '# Paper 1' }));
+  const ui = await open({ chrome: { tabs: { sendMessage, query: async ({ active }) => (active ? all.slice(0, 1) : all), get: async (id) => all.find((x) => x.id === id), create: jest.fn(async () => {}) } } });
+  ui.$('together').checked = true;
+  ui.$('together').dispatchEvent(new ui.window.Event('change'));
+  await ui.click(ui.document.querySelector('[data-ask="compare"]'));
+  await flush();
+  expect(ui.text('problem')).toContain('已复制，但 2 篇里有 1 篇不完整');
+  expect(['save', 'copy', 'preview'].map((id) => ui.$(id).textContent)).toEqual(['只导出本页', '只复制本页', '挑本页章节']);
+});
+
 test('连同打开的论文一起问：摘要页、PDF 和不同版本算同一篇，合成一份', async () => {
   const all = [['abs/2401.00001', 1], ['pdf/2401.00001v2', 2], ['html/1706.03762v7', 3], ['abs/1706.03762', 4], ['list/cs.AI/new', 5]].map(([p, id]) => ({ id, url: `https://arxiv.org/${p}`, title: `[x] Paper ${id}`, status: 'complete' }));
   const sendMessage = jest.fn(async (id) => ({ ok: true, markdown: `# Paper ${id}` }));
@@ -148,7 +160,7 @@ describe('一起问的另一篇没有网页版', () => {
     const lost = (pdfError) => together({ ok: false, errorCode: 'NO_HTML', error: 'x', pdfError, title: 'Second' });
     let { ui, copied } = await lost('pdf_no_text');
     expect(copied).toMatch(/# Second\n\nhttps:\/\/arxiv\.org\/abs\/1706\.03762/);
-    expect(ui.text('problem')).toMatch(/已复制，但不完整.*扫描版/);
+    expect(ui.text('problem')).toMatch(/已复制，但 2 篇里有 1 篇不完整.*扫描版/);
     expect(ui.$('problem').querySelector('.btn').textContent).toBe('打开 DeepSeek 和 PDF');
     ({ ui } = await lost('pdf_network'));
     expect(ui.$('problem').querySelector('.btn').textContent).toBe('重新取一遍');
