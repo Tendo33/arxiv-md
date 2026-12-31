@@ -122,7 +122,7 @@ const PAGES = {
     await corner('[data-ask="core"]').click();
     // 备好之前就写明会打开哪个网站；很快备好时这张卡片可能已经换掉
     const during = await corner('.card').textContent();
-    assert.match(during, /Then opens Claude|Question and text copied/);
+    assert.match(during, /Then paste it into Claude|Question and text copied/);
     await corner('.card:not([data-tone="working"])').waitFor({ timeout: 60000 });
     assert.match(await corner('.card').textContent(), /Question and text copied/);
     assert.deepEqual(await sw.evaluate(() => globalThis.opened), ['https://claude.ai/new']);

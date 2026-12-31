@@ -294,8 +294,8 @@ function askAi() {
     fail(error, again, { site } = {}) {
       const retry = { label: pageText(currentLang).retry, run: () => again() };
       if (!error.pdfError) { say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true, actions: [retry] }); return; }
-      const [hand] = remedies({ what: 'pdf', urls: [pdfAddress(window.location.href)] }, { lang: currentLang, text: '', site, open: (files) => { unread = bareNote({ title: error.title || document.title, url: window.location.href }); again({ files }); } }).actions;
-      say({ tone: 'warn', ...toCard(error.said), more: t.pdf_hand_over, stay: true, actions: isTransient(error.pdfError) ? [{ ...retry, main: true }, { ...hand, main: false }] : [hand] });
+      const { steps, actions: [hand] } = remedies({ what: 'pdf', urls: [pdfAddress(window.location.href)] }, { lang: currentLang, text: '', site, open: (files) => { unread = bareNote({ title: error.title || document.title, url: window.location.href }); again({ files }); } });
+      say({ tone: 'warn', ...toCard(error.said), steps, stay: true, actions: isTransient(error.pdfError) ? [{ ...retry, main: true }, { ...hand, main: false }] : [hand] });
     },
   });
   return asker;

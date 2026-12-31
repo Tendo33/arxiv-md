@@ -56,9 +56,9 @@ async function main() {
     if (code === 'unreachable') return { ok: false, code, title: tr.popup_unreachable, hint: tr.popup_unreachable_hint, retry: false, refresh: true };
     if (res?.pdfError) { // 没有 HTML 版，PDF 也没读出来
       const why = { ok: false, code, tone: 'warn', diagnose: true, title: tr.pdf_failed, hint: pdfFailText(res.pdfError, tr) };
-      const [hand] = app.asking && again ? remedies({ what: 'pdf', urls: [pdfAddress(app.tab.url)] }, { lang, text: '', site: app.asking.site, open: (files) => again({ files, title: res.title }) }).actions : [];
+      const { steps, actions: [hand] } = app.asking && again ? remedies({ what: 'pdf', urls: [pdfAddress(app.tab.url)] }, { lang, text: '', site: app.asking.site, open: (files) => again({ files, title: res.title }) }) : { actions: [] };
       const retry = isTransient(res.pdfError) && again && { label: s('retry'), run: () => again() };
-      if (hand) return { ...why, notes: [tr.pdf_hand_over], replace: retry || hand, actions: retry ? [{ ...hand, id: 'pdf-hand', main: false }] : [] }; // 断线时打开 PDF 也没用，先重试
+      if (hand) return { ...why, steps, replace: retry || hand, actions: retry ? [{ ...hand, id: 'pdf-hand', main: false }] : [] }; // 断线时打开 PDF 也没用，先重试
       return { ...why, hint: pdfParseText(res.pdfError, tr), ...(isTransient(res.pdfError) ? {} : { replace: { label: tr.popup_btn_mineru, run: () => parsePdf(app) } }), actions: [{ id: 'pdf-instead', label: tr.popup_btn_pdf, run: () => savePdf(app) }] };
     }
     if (isNoMarkdown(res)) {

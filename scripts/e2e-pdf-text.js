@@ -94,6 +94,8 @@ async function run(lang, pdf, check) {
       await ask.click();
       await strip.locator('.card[data-tone="good"]').waitFor({ timeout: 60000 });
       assert.match(await strip.locator('.card').textContent(), lang === 'zh' ? /问题和 PDF 文字已复制.*共 40 页/ : /Question and PDF text copied.*40 pages/);
+      assert.deepEqual(await strip.locator('.card .steps li').allTextContents(), lang === 'zh' ? ['粘贴', '下载 PDF', '拖进对话'] : ['Paste', 'Save the PDF', 'Drag it in']); // 要自己动手的，按顺序列出来
+      assert.match(await strip.locator('.ask-top .ask-then').textContent(), lang === 'zh' ? /再粘贴/ : /to paste/);
       assert.deepEqual(await opened(), [], `${lang}：还没说清楚就打开了 AI 网站`);
       await strip.locator('.card .does .main').click();
       for (let i = 0; i < 50 && !(await opened()).length; i += 1) await new Promise((resolve) => { setTimeout(resolve, 100); });
