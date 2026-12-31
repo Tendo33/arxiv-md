@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The preview page has questions to ask an AI. Choose one or write your own: the sections it needs get ticked, and “Copy for AI” copies the question, those sections and a list of what was left out. Everything happens in the browser. Copying and saving without a question work as before.
 
 ### Changed
+- The extension is about half the size it was: the background script went from 919 to 405 KB, and the script added to arXiv pages from 200 to 119 KB. It is built for the browsers it supports instead of ones from 2015, and a CSS parser it never used is left out. Exported Markdown is unchanged.
 - Asking about several open tabs is said plainly: “Include 2 other tabs”, with a link that shows which ones before you tick anything. When there is only one, its title is shown.
 - The popup is rearranged. Each question for an AI has its own line that says what you will get, and all of them fit without scrolling. Export options sit under the export button, and links you rarely need moved to the end.
 - While something runs, it is shown on the button or question you clicked, and the popup says whether you may close it.
