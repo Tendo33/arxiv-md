@@ -56,7 +56,7 @@ test('连同打开的论文一起问：摘要页、PDF 和不同版本算同一�
   const all = [['abs/2401.00001', 1], ['pdf/2401.00001v2', 2], ['html/1706.03762v7', 3], ['abs/1706.03762', 4], ['list/cs.AI/new', 5]].map(([p, id]) => ({ id, url: `https://arxiv.org/${p}`, title: `[x] Paper ${id}`, status: 'complete' }));
   const sendMessage = jest.fn(async (id) => ({ ok: true, markdown: `# Paper ${id}` }));
   const ui = await open({ chrome: { tabs: { sendMessage, query: async ({ active }) => (active ? all.slice(0, 1) : all), get: async (id) => all.find((x) => x.id === id), create: jest.fn(async () => {}) } } });
-  expect(ui.text('ask')).toContain('连同打开的另外 1 篇一起问');
+  expect(ui.text('ask')).toContain('带上另一个标签页：');
   ui.$('together').checked = true;
   ui.$('together').dispatchEvent(new ui.window.Event('change'));
   await ui.click(ui.document.querySelector('[data-ask="compare"]'));
