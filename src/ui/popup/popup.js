@@ -133,7 +133,7 @@ async function main() {
     steps: (app, tell) => watchPaperLoad(app.page.arxivId, (load) => {
       if (!load) { tell(null); return; }
       const label = load.done ? tr.paper_loading.replace('{size}', sizeText(load)) : tr.paper_waiting;
-      tell({ idle: true, label, short: load.done ? tr.paper_loading_short.replace('{size}', sizeText(load).replace(' / ', '/')) : label, say: tr.paper_loading_say, value: load.total ? load.done / load.total : null });
+      tell({ idle: true, label, early: load.done ? tr.paper_early.replace('{size}', sizeText(load)) : label, short: load.done ? tr.paper_loading_short.replace('{size}', sizeText(load).replace(' / ', '/')) : label, copying: load.done ? tr.paper_copying.replace('{size}', sizeText(load).replace(' / ', '/')) : label, say: tr.paper_loading_say, value: load.total ? load.done / load.total : null });
     }),
     save: async (target, _options, app) => outcome(await ask(app, { mode: 'markdown', target }), app),
     async read(app) {

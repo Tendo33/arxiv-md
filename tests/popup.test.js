@@ -224,7 +224,7 @@ describe('论文正在下载', () => {
     await ui.changed('session', 'paperLoads', load(0, 0));
     expect(ui.text('waiting')).toBe('正在等 arXiv 回应…');
     await ui.changed('session', 'paperLoads', load(8e5));
-    expect(ui.text('waiting')).toBe('正在下载 0.8 / 2.0 MB');
+    expect(ui.text('waiting')).toBe('正在备好正文 0.8 / 2.0 MB'); // nothing was clicked yet
     for (const other of [{}, { 9: load(1)['2401.00001'] }, load(8e5, 2e6, Date.now() - 2e5)]) {
       await ui.changed('session', 'paperLoads', other);
       expect(ui.text('waiting')).toBe(null);
@@ -238,6 +238,7 @@ describe('论文正在下载', () => {
     await ui.click('save');
     expect(label(ui)).toBe('正在下载 0.5 / 2.0 MB');
     expect(width(ui)).toBe('0.25 1');
+    expect(ui.text('where')).toBe('可以关掉弹窗，会继续存');
     expect(ui.text('waiting')).toBe(null);
     await ui.changed('session', 'paperLoads', {});
     expect(label(ui)).toBe('正在转换…');
@@ -258,11 +259,19 @@ describe('论文正在下载', () => {
     let ui = await open(pending());
     await ui.click('copy');
     await ui.changed('session', 'paperLoads', load(5e5));
-    expect(ui.text('copy')).toBe('下载 0.5/2.0 MB');
+    expect(ui.text('copy')).toBe('复制中 0.5/2.0 MB');
+    expect(ui.$('copy').getAttribute('aria-busy')).toBe('true');
+    expect(ui.$('preview').hasAttribute('aria-busy')).toBe(false);
+    expect(ui.text('where')).toBe('复制好之前先别关弹窗');
     ui = await open(pending());
     await ui.click(ui.document.querySelector('[data-ask="core"]'));
     await ui.changed('session', 'paperLoads', load(5e5));
-    expect(ui.document.querySelector('.ask-hint').textContent).toBe('正在下载 0.5 / 2.0 MB，先别关弹窗');
+    expect(ui.document.querySelector('.ask-hint').textContent).toBe('下载 0.5/2.0 MB，先别关弹窗');
+    const rows = [...ui.document.querySelectorAll('[data-ask]')];
+    expect(rows.map((x) => x.classList.contains('is-asked'))).toEqual([true, false, false]);
+    expect(rows[0].textContent).toBe('讲清思路下载 0.5/2.0 MB，先别关弹窗');
+    expect(rows[1].textContent).toBe('站得住吗逐条看证据、弱点和局限');
+    expect(rows.map((x) => x.querySelector('.spinner').hidden)).toEqual([false, true, true]);
     ui = await open(pending());
     await ui.click('pdf');
     await ui.changed('session', 'paperLoads', load(5e5));
