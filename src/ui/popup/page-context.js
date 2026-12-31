@@ -1,9 +1,9 @@
 // Round 3 C-2：从当前标签页 URL/标题推断 popup 的上下文卡片（纯函数，便于测试）
-const PAGE = /^https:\/\/arxiv\.org\/(abs|pdf|html)\/([^?#]+?)(?:\.pdf)?\/?(?:[?#].*)?$/i;
+import { PAPER_PAGE } from '@core/pdf-address';
 
 export function pageContext(tab) {
   const url = (tab && tab.url) || '';
-  const m = url.match(PAGE);
+  const m = url.match(PAPER_PAGE);
   if (!m) return { supported: false };
   const kind = m[1].toLowerCase();
   const arxivId = decodeURIComponent(m[2]);

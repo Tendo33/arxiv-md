@@ -8,6 +8,7 @@ import { REGEX } from '@config/constants';
 import { PDF_PROVIDER_LABELS } from '@config/pdf-providers';
 import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';
+import { pdfAddress } from '@core/pdf-address';
 import { mountStrip } from './page-buttons';
 import { CANCEL_EXPORT, STOP_READING, canceledError, isCanceled, orStopped, reading, stopReading } from '@utils/cancel';
 import { copyTextLater } from '@utils/clipboard';
@@ -276,7 +277,7 @@ function askAi() {
     busy: () => doing.size > 0,
     async read({ signal }) {
       const { markdown, incomplete } = await readPage(signal);
-      return { markdown, lacking: incomplete ? [t.popup_copied_incomplete] : [] };
+      return { markdown, lacking: incomplete ? [t.popup_copied_incomplete] : [], fix: { what: 'pdf', urls: [pdfAddress(window.location.href)] } };
     },
     show: say,
     fail: (error, again) => say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true, actions: [{ label: pageText(currentLang).retry, run: () => again() }] }),

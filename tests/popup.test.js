@@ -38,6 +38,19 @@ test('图片没下全：说清楚，不当成完全成功', async () => {
   expect(ui.text('outcome')).toContain('2');
 });
 
+test('正文少了几节：保存时照实说，给出 PDF；提问时可以连 PDF 一起打开', async () => {
+  const create = jest.fn(async () => {});
+  const ui = await open({ reply: () => ({ ok: true, filename: 'a.md', markdown: '# 论文正文', incomplete: true }), chrome: { tabs: { create } } });
+  await ui.click('save');
+  expect(ui.$('outcome').className).toContain('is-warn');
+  expect(ui.text('outcome')).toContain('可能少了几节');
+  expect(ui.$('open-pdf').href).toMatch(/^https:\/\/arxiv\.org\/pdf\/\d/);
+  await ui.click(ui.document.querySelector('[data-ask="core"]'));
+  expect(create).not.toHaveBeenCalled();
+  await ui.click('open-files');
+  expect(create.mock.calls.map(([x]) => [x.url.replace(/\d.*/, ''), x.active !== false])).toEqual([['https://arxiv.org/pdf/', false], ['https://chat.deepseek.com/', true]]);
+});
+
 test('问 AI：点一个问题就复制好并打开网站；没有 HTML 版时不给这个入口', async () => {
   const create = jest.fn(async () => {});
   const tabs = { create };

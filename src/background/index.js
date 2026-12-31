@@ -186,7 +186,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   case OPEN_AI_SITE:
     if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted(OPEN_AI_SITE);
-    openAiSiteFor(message.site, sender.tab).then(sendResponse);
+    openAiSiteFor(message.site, sender.tab, message.files).then(sendResponse);
     return true;
 
   case 'PING':

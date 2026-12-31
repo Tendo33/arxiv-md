@@ -1,5 +1,6 @@
 // 一次导出在页面上怎么说：进行中、存好了、没存成。看得见摘要页那排按钮时写在它们下面，否则写在右下角按钮旁的卡片里。
 import { sizeText } from '@core/paper-loads';
+import { pdfAddress } from '@core/pdf-address';
 import { translations } from '@config/locales';
 import { providerLabel } from '@config/pdf-providers';
 import { saveErrorText, saveText } from '@utils/save-panel';
@@ -79,7 +80,7 @@ export function showResult({ filename = '', markdown = '', integrity = null, ima
   const actions = markdown ? [copyAction(markdown)] : [];
   if (integrity) {
     const text = t.content_result_incomplete.replace('{expected}', integrity.expectedSections).replace('{actual}', integrity.exportedSections);
-    say({ tone: 'warn', title: t.content_progress_incomplete, text, more: [filename, images].filter(Boolean).join(' · '), actions, stay: true });
+    say({ tone: 'warn', title: t.content_progress_incomplete, text, more: [filename, images].filter(Boolean).join(' · '), actions: [{ label: t.open_pdf, main: true, run: () => { window.open(pdfAddress(window.location.href), '_blank', 'noopener'); } }, ...actions], stay: true });
   } else say({ tone: 'good', title: t.content_progress_completed, text: filename, more: images, actions, stay: actions.length > 0 && !findCard()?.root.classList.contains('floats') });
 }
 

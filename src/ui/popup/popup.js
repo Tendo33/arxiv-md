@@ -11,6 +11,7 @@ import { buildArxivBibtex, chooseBibtex } from '@core/bibtex';
 import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@core/export-options';
 import { paperListUrl } from '@core/paper-list';
 import { sizeText, watchPaperLoad } from '@core/paper-loads';
+import { pdfAddress } from '@core/pdf-address';
 import { isCanceledDownload, isNoMarkdown, statusCardErrorText } from '@core/status-error';
 import { h, sentence } from '@utils/ui-dom';
 import { pageContext } from './page-context';
@@ -37,12 +38,13 @@ async function main() {
     }
   }
 
-  const saved = (res) => ({
+  const saved = (res, app) => ({
     ok: true,
     filename: res.filename || res.message,
     downloadId: res.downloadId,
-    tone: res.imagesFailed ? 'warn' : 'good',
-    notes: res.imagesFailed ? [s('imagesFailed', { failed: res.imagesFailed })] : [],
+    tone: res.imagesFailed || res.incomplete ? 'warn' : 'good',
+    notes: [res.incomplete && tr.popup_copied_incomplete, res.imagesFailed && s('imagesFailed', { failed: res.imagesFailed })].filter(Boolean),
+    actions: res.incomplete ? [{ id: 'open-pdf', label: tr.open_pdf, href: pdfAddress(app.tab.url) }] : [],
   });
 
   /** @param {string} [said] 说给用户听的话；页面回的 error 已经是写好的文案，后台记下的要先换成文案 */
@@ -63,7 +65,7 @@ async function main() {
     return shared ? { ok: false, code, folder: res.folder } : { ok: false, code, title: sentence(said).title, hint: sentence(said).hint || undefined };
   }
   const jobFailed = (error, app) => failed(error, app, statusCardErrorText(error, tr));
-  const outcome = (res, app) => (res?.ok ? saved(res) : failed(res, app));
+  const outcome = (res, app) => (res?.ok ? saved(res, app) : failed(res, app));
 
   async function parsePdf(app) {
     provider = await storage.getActivePdfProvider().catch(() => provider);
@@ -141,11 +143,11 @@ async function main() {
     async read(app) {
       const res = await ask(app, { mode: 'copy' }, app.signal);
       if (!res?.ok || !res.markdown) return failed(res, app);
-      return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: res.incomplete ? [tr.popup_copied_incomplete] : [] };
+      return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: res.incomplete ? [tr.popup_copied_incomplete] : [], fix: { what: 'pdf', urls: [pdfAddress(app.tab.url)] } };
     },
     /** 论文页还没把这一篇交给后台时，由它自己停 */
     cancel: (app) => chrome.tabs.sendMessage(app.tab.id, { type: CANCEL_EXPORT }),
-    fromJob: (job, app) => (job.state === 'done' ? saved(job.result || {})
+    fromJob: (job, app) => (job.state === 'done' ? saved(job.result || {}, app)
       : { ...jobFailed({ errorCode: job.error.code, folder: job.error.folder, downloadFailure: job.error.downloadFailure, error: job.error.message }, app), ...(job.action === 'pdf' ? { retry: () => savePdf(app) } : {}) }),
     quiet: (app) => [
       { id: 'bibtex', label: tr.popup_quick_bibtex, title: tr.popup_quick_bibtex_title, always: true, run: (button) => copyBibtex(app, button) },

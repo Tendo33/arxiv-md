@@ -5,6 +5,7 @@ import { isNoMarkdown, statusCardErrorText } from '@core/status-error';
 import { createNoteRenderer } from '@utils/note-render';
 import { previewSource, renderPreview } from '@utils/preview-page';
 import { saveTarget, saveText } from '@utils/save-panel';
+import { pdfAddress } from '@core/pdf-address';
 import storage from '@utils/storage';
 
 async function main() {
@@ -22,11 +23,11 @@ async function main() {
     countTokens: (text) => estimateMarkdownStats(text).estimatedTokens,
     formatTokens: formatTokenCount,
     async load() {
-      const { id } = await previewSource();
+      const { id, query } = await previewSource();
       const res = await chrome.tabs.sendMessage(id, { type: 'TRIGGER_CONVERSION', mode: 'copy', reply: true }).catch(() => ({ ok: false, error: tr.popup_err_unreachable }));
       if (!res?.ok || !res.markdown) throw new Error(isNoMarkdown(res) ? tr.content_progress_no_markdown : statusCardErrorText(res || {}, tr) || res?.error);
       filename = res.filename;
-      return { markdown: res.markdown, filename, warning: res.incomplete ? tr.popup_copied_incomplete : '' };
+      return { markdown: res.markdown, filename, warning: res.incomplete ? tr.popup_copied_incomplete : '', fix: { what: 'pdf', urls: [pdfAddress(query.get('url'))] } };
     },
     async target() {
       const [res, { vault, folder }] = await Promise.all([chrome.runtime.sendMessage({ type: 'mcpGetStatus' }).catch(() => null), storage.getObsidianTarget()]);
