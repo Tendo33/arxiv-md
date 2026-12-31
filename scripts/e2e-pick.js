@@ -117,11 +117,12 @@ const PAGES = {
     await corner('.ball').hover();
     await corner('[data-act="ask"]').hover();
     await corner('[data-ask="core"]').waitFor({ state: 'visible', timeout: 5000 });
+    await sw.evaluate(() => chrome.storage.local.set({ askSite: 'claude' })); // 前面选过「只复制」，记住了；页面上已经画好的也要跟着换
     await sw.evaluate(() => { globalThis.realCreate = chrome.tabs.create; globalThis.opened = []; chrome.tabs.create = async (tab) => { globalThis.opened.push(tab.url); return {}; }; }); // 只记下要打开哪里，不真的访问
     await corner('[data-ask="core"]').click();
     await corner('.card:not([data-tone="working"])').waitFor({ timeout: 60000 });
     assert.match(await corner('.card').textContent(), /Question and text copied/);
-    assert.deepEqual(await sw.evaluate(() => globalThis.opened), ['https://chatgpt.com/']);
+    assert.deepEqual(await sw.evaluate(() => globalThis.opened), ['https://claude.ai/new']);
     await sw.evaluate(() => { chrome.tabs.create = globalThis.realCreate; });
 
     // 弹窗：连同另一个标签页里的论文一起问，合成一份、编好号
