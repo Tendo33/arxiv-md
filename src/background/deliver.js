@@ -8,6 +8,7 @@ import { wantsImages } from '@utils/save-panel';
 import { waitForDownload } from '@utils/blob-download';
 import { downloadBlob } from '@utils/chrome-downloads';
 import { localizeImages, IMAGE_DIR } from '@core/paper-images';
+import { paperFetch } from '@core/paper-cache';
 
 let vault = null;
 /** 由后台入口注入 MCP 连接，避免循环引用 */
@@ -46,7 +47,7 @@ export async function deliverNote({ markdown, filename, target, untilSaved = fal
   if (to === 'folder' && (await folderStatus()).state !== 'ready') await saveToFolder([]); // 先报权限问题，不白下载图片
   const { saveImages } = await chrome.storage.sync.get('saveImages');
   const local = wantsImages(saveImages, { kind: to })
-    ? await localizeImages(markdown, { fetchImpl, onProgress: (done, total) => onProgress({ stage: 'images', done, total }) })
+    ? await localizeImages(markdown, { fetchImpl, fetchPaper: paperFetch, onProgress: (done, total) => onProgress({ stage: 'images', done, total }) })
     : { markdown, images: [], failed: 0 };
   const counts = { images: local.images.length, imagesFailed: local.failed };
 

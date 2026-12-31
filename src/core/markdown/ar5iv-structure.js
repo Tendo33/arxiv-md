@@ -270,7 +270,7 @@ function mergeEquationRows(table, mathMap) {
       if (cell.classList.contains('ltx_eqn_eqno') || cell.querySelector('.ltx_tag_equation, .ltx_tag_equationgroup')) {
         const tag = cell.querySelector('.ltx_tag_equation, .ltx_tag_equationgroup') || cell;
         const m = /\(([^)]+)\)/.exec(tag.textContent);
-        if (m) number = m[1];
+        if (m) number = m[1].replace(MATH_PLACEHOLDER_RE, (key) => `$${mathMap.get(key)?.latex.trim() ?? ''}$`); // 编号可以是符号：(⋆)
         span = parseInt(cell.getAttribute('rowspan') || '1', 10) || 1;
         return;
       }

@@ -1,4 +1,5 @@
 import logger from '../../utils/logger.js';
+import { DRAWING_CLASS } from './paper-drawings.js';
 
 const MATHML_CLEANUP_SELECTOR = 'semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation,apply,csymbol,ci,cn';
 const MATHML_ARTIFACT_SELECTOR = 'math,semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation';
@@ -46,6 +47,9 @@ export function nameCustomCommands(latex, mathEl) {
 }
 
 export function isBlockFormula(mathEl, latex) {
+  // 图上的标注：和别的标注排在一行里
+  if (mathEl.closest(`.${DRAWING_CLASS}`)) return false;
+
   // 1. 显式 display="block" 属性
   const displayAttr = mathEl.getAttribute('display');
   if (displayAttr === 'block') return true;
@@ -110,7 +114,7 @@ export function preprocessMathElements(doc) {
       let latex = nameCustomCommands(alttext.trim(), mathEl);
       const isBlock = isBlockFormula(mathEl, latex);
 
-      if (isBlock && latex.startsWith('\\displaystyle')) {
+      if (latex.startsWith('\\displaystyle') && (isBlock || mathEl.closest(`.${DRAWING_CLASS}`))) {
         latex = latex.replace(/^\\displaystyle\s*/, '');
       }
 
@@ -126,7 +130,7 @@ export function preprocessMathElements(doc) {
         let latex = nameCustomCommands(annotation.textContent.trim(), mathEl);
         const isBlock = isBlockFormula(mathEl, latex);
 
-        if (isBlock && latex.startsWith('\\displaystyle')) {
+        if (latex.startsWith('\\displaystyle') && (isBlock || mathEl.closest(`.${DRAWING_CLASS}`))) {
           latex = latex.replace(/^\\displaystyle\s*/, '');
         }
 
@@ -269,6 +273,7 @@ export function cleanLatexFormula(latex) {
   // LaTeXML 自己的章节号命令，和 KaTeX、MathJax 不认的 \qed
   result = result.replace(/\\lx@sectionsign(?![a-zA-Z@])\s*/g, '\\S ');
   result = result.replace(/\\qed(?![a-zA-Z])/g, '\\square');
+  result = result.replace(/\\(?:lx@inpgf@)?ignorespaces(?![a-zA-Z@])\s*/g, '');
   result = convertPlainTexArrays(result);
 
   // 6c. \text{3$\times$3} 这类文本组里的行内 $...$ 会破坏 Markdown 公式定界符，拆成 }…\text{
