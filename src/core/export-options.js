@@ -63,18 +63,6 @@ export function estimateMarkdownStats(markdown) {
   return { chars, words, estimatedTokens, readingMinutes };
 }
 
-/**
- * Format an estimated token count into a compact label (e.g. "~4.2k tokens").
- * @param {number} tokens
- * @returns {string}
- */
-export function formatTokenCount(tokens) {
-  const n = Number(tokens) || 0;
-  if (n >= 10000) return `~${Math.round(n / 1000)}k tokens`;
-  if (n >= 1000) return `~${(n / 1000).toFixed(1).replace(/\.0$/, '')}k tokens`;
-  return `~${n} tokens`;
-}
-
 const CITEKEY_STOP_WORDS = new Set([
   'a', 'an', 'the', 'of', 'on', 'in', 'for', 'to', 'and', 'or', 'by', 'with', 'from', 'at', 'as', 'into', 'via', 'using', 'towards', 'toward',
 ]);

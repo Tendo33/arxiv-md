@@ -14,7 +14,7 @@ test('en empty_result 用 provider，不用 backend', () => {
   expect(en.err_reason_empty_result).not.toMatch(/backend/);
 });
 test('forbidden_empty 非技术化，不含 HTTP 403', () => {
-  expect(zh.err_reason_forbidden_empty).toBe('{provider} 拒绝了请求（与 Key 或额度无关），请稍后重试或换一个服务');
+  expect(zh.err_reason_forbidden_empty).toBe('{provider} 拒绝了请求（与密钥或额度无关），请稍后重试或换一个服务');
   expect(en.err_reason_forbidden_empty).toBe('{provider} rejected the request (not a key or quota issue). Retry later or switch provider');
   for (const l of [zh, en]) expect(l.err_reason_forbidden_empty).not.toMatch(/403|HTTP/);
 });
@@ -23,7 +23,7 @@ test('en TIMEOUT 与 zh 同义', () => {
 });
 test('popup 任务行：forbidden_empty 不重复后端名（S-2 每行一次），也不含 403', () => {
   const task = { provider: 'paddleocr', errorCode: 'PROVIDER_FAILED', errorReason: 'forbidden_empty', errorHttpStatus: 403 };
-  expect(taskErrorText(task, zh, () => 'PaddleOCR')).toBe('请求被拒绝（与 Key 或额度无关），请稍后重试或换一个服务');
+  expect(taskErrorText(task, zh, () => 'PaddleOCR')).toBe('请求被拒绝（与密钥或额度无关），请稍后重试或换一个服务');
   expect(taskErrorText(task, en, () => 'PaddleOCR')).not.toMatch(/403|\{provider\}|PaddleOCR/);
   // 设置页 / 通知仍用带后端名的通用文案
   expect(zh.err_reason_forbidden_empty).toContain('{provider}');

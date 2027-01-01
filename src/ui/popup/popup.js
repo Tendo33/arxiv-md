@@ -9,7 +9,7 @@ import { saveText } from '@utils/save-panel';
 import { translations } from '@config/locales';
 import { providerLabel } from '@config/pdf-providers';
 import { buildArxivBibtex, chooseBibtex } from '@core/bibtex';
-import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@core/export-options';
+import { applyThemePreference, estimateMarkdownStats } from '@core/export-options';
 import { paperListUrl } from '@core/paper-list';
 import { sizeText, watchPaperLoad } from '@core/paper-loads';
 import { pdfAddress } from '@core/pdf-address';
@@ -119,7 +119,7 @@ async function main() {
     pages: { settings: 'settings.html', save: 'settings.html#save', mcp: 'settings.html#advanced', preview: 'preview.html' },
     mcpMessage: { type: 'mcpGetStatus' },
     obsidian: () => storage.getObsidianTarget(),
-    size: (markdown) => formatTokenCount(estimateMarkdownStats(markdown).estimatedTokens),
+    words: (markdown) => estimateMarkdownStats(markdown).words,
     images: {
       get: async () => (await chrome.storage.sync.get({ saveImages: null })).saveImages,
       set: (on) => chrome.storage.sync.set({ saveImages: on }),
@@ -178,7 +178,7 @@ async function main() {
     quiet: (app) => [
       { id: 'bibtex', label: tr.popup_quick_bibtex, title: tr.popup_quick_bibtex_title, always: true, run: (button) => copyBibtex(app, button) },
       { id: 'pdf', label: tr.popup_btn_pdf, run: () => savePdf(app) },
-      { id: 'parse', label: named(tr.popup_parse_small), title: named(tr.popup_parse_title), when: provider.hasKey ? tr.popup_parse_when : tr.popup_parse_when_key, run: () => parsePdf(app) },
+      { id: 'parse', label: named(tr.popup_parse_small), title: named(tr.popup_parse_title), when: named(provider.hasKey ? tr.popup_parse_when : tr.popup_parse_when_key), run: () => parsePdf(app) },
     ],
     tasks: (app) => createTaskList({ lang, onResize: () => app.show() }),
     foot: ({ openPage }) => [h('button', { id: 'batch', class: 'link', text: tr.batch_open, onclick: () => openPage('batch.html') })],

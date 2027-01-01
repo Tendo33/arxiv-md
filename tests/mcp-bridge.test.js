@@ -7,7 +7,7 @@ import {
   normalizeMcpPort,
   normalizeVaultSubdir,
 } from '../src/utils/mcp-protocol';
-import { estimateMarkdownStats, formatTokenCount } from '../src/core/export-options';
+import { estimateMarkdownStats } from '../src/core/export-options';
 import { buildAbstractFallbackMarkdown } from '../src/core/paper-export';
 import {
   createMcpBridge,
@@ -89,8 +89,6 @@ describe('MCP bridge on the extension side', () => {
     const stats = estimateMarkdownStats('Hello world attention mechanism 中文测试内容');
     expect(stats.words).toBeGreaterThan(5);
     expect(stats.estimatedTokens).toBeGreaterThan(5);
-    expect(formatTokenCount(4200)).toBe('~4.2k tokens');
-    expect(formatTokenCount(12400)).toBe('~12k tokens');
 
     let listenerCount = 0;
     const bridge = createMcpBridge({

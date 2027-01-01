@@ -129,7 +129,7 @@ describe('formatParseError', () => {
   test('403 空 body 的提示和额度/Key 不同', () => {
     const e = classifyHttpError({ status: 403, bodyText: '' }, 'paddleocr');
     const f = formatParseError(e, translations.zh, { providerLabel: 'PaddleOCR' });
-    expect(f.message).toContain('PaddleOCR 拒绝了请求（与 Key 或额度无关）');
+    expect(f.message).toContain('PaddleOCR 拒绝了请求（与密钥或额度无关）');
     expect(f.message).not.toMatch(/403|\{provider\}/); // rp2：状态码只进日志
     expect(e.httpStatus).toBe(403);
     expect(f.message).not.toBe(formatParseError(new ParseError('QUOTA_EXCEEDED'), translations.zh, { providerLabel: 'PaddleOCR' }).message);

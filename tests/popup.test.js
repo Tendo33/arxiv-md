@@ -31,12 +31,18 @@ test('保存：一次点击，结果就在按钮的位置，带文件名', async
   expect(ui.$('again')).toBeTruthy();
 });
 
+test('文件名多了 (1)：说明是因为已有同名文件；年份不算', async () => {
+  const said = async (filename) => { const ui = await open({ reply: () => ({ ok: true, filename }) }); await ui.click('save'); return ui.text('outcome'); };
+  expect(await said('A paper (2024) (1).md')).toContain('文件夹里已有同名文件，所以这份加了 (1)。');
+  expect(await said('A paper (2024).md')).not.toContain('同名');
+});
+
 test('图片没下全：说清楚，不当成完全成功', async () => {
   const ui = await open({ reply: () => ({ ok: true, filename: 'a.md', imagesFailed: 2 }) });
   await ui.click('save');
   expect(ui.$('outcome').className).toContain('is-warn');
   expect(ui.text('outcome')).toContain('2');
-  expect(ui.text('again')).toBe('重新取一遍，另存一份'); // 再按一次能补上的才这么说
+  expect(ui.text('again')).toBe('重新取内容，另存一份'); // 再按一次能补上的才这么说
 });
 
 test('正文少了几节：保存时照实说，给出 PDF；提问时可以连 PDF 一起打开', async () => {
@@ -165,16 +171,16 @@ describe('一起问的另一篇没有网页版', () => {
     expect(ui.text('problem')).toMatch(/已复制，但 2 篇里有 1 篇不完整.*扫描版/);
     expect(ui.$('problem').querySelector('.btn').textContent).toBe('打开 DeepSeek 和 PDF');
     ({ ui } = await lost('pdf_network'));
-    expect(ui.$('problem').querySelector('.btn').textContent).toBe('重新取一遍');
+    expect(ui.$('problem').querySelector('.btn').textContent).toBe('重新取内容，再复制');
   });
 });
 
-test('复制：写进剪贴板，按钮上告诉多少 token；BibTeX 断网时用页面信息拼', async () => {
+test('复制：写进剪贴板，按钮上告诉多少字；BibTeX 断网时用页面信息拼', async () => {
   const ui = await open({ reply: () => ({ ok: true, markdown: '# 论文正文' }) });
   await ui.click('copy');
   const { writeText } = navigator.clipboard;
   expect(writeText).toHaveBeenLastCalledWith('# 论文正文');
-  expect(ui.text('copy')).toMatch(/已复制.*token/);
+  expect(ui.text('copy')).toMatch(/已复制 · 约 [\d.]+ (万)?字/);
   global.fetch = async () => { throw new Error('offline'); };
   await ui.click('bibtex');
   expect(writeText.mock.calls.at(-1)[0]).toContain('@misc{arxiv240100001');
@@ -214,11 +220,11 @@ describe('失败', () => {
     expect(ui.asked().map((m) => m.mode)).toEqual(['markdown', 'markdown']);
   });
 
-  test('转换 PDF 旁边写明什么时候用；没填 Key 时先说要填', async () => {
+  test('转换 PDF 旁边写明什么时候用；没填密钥时先说要申请', async () => {
     const beside = (ui) => ui.$('parse').nextSibling.textContent;
-    expect(beside(await open())).toBe(zh.popup_parse_when_key);
+    expect(beside(await open())).toBe(zh.popup_parse_when_key.replace('{provider}', 'PaddleOCR'));
     const ui = await open({ sync: { pdfProvider: 'mineru' }, local: { providerKeys: { mineru: 'fixture' } } });
-    expect([ui.$('parse').textContent, beside(ui)]).toEqual(['用 MinerU 转换 PDF', zh.popup_parse_when]);
+    expect([ui.$('parse').textContent, beside(ui)]).toEqual(['识别 PDF，公式更全', zh.popup_parse_when.replace('{provider}', 'MinerU')]);
   });
 
   test('没有 HTML 版：不说失败，主按钮换成解析 PDF，旁边能下载 PDF', async () => {
@@ -350,7 +356,7 @@ describe('论文正在下载', () => {
     await ui.click('save');
     expect(label(ui)).toBe('正在下载 0.5 / 2.0 MB');
     expect(width(ui)).toBe('0.25 1');
-    expect(ui.text('where')).toBe('可以关掉弹窗，会继续存取消');
+    expect(ui.text('where')).toBe('可以关掉这个小窗，会继续存取消');
     expect(ui.text('waiting')).toBe(null);
     await ui.changed('session', 'paperLoads', {});
     expect(label(ui)).toBe('正在转换…');
@@ -405,11 +411,11 @@ describe('论文正在下载', () => {
     expect(ui.text('copy')).toBe('复制中 0.5/2.0 MB');
     expect(ui.$('copy').getAttribute('aria-busy')).toBe('true');
     expect(ui.$('preview').hasAttribute('aria-busy')).toBe(false);
-    expect(ui.text('where')).toBe('关掉弹窗会停下');
+    expect(ui.text('where')).toBe('关掉这个小窗会停下');
     ui = await open(pending());
     await ui.click(ui.document.querySelector('[data-ask="core"]'));
     await ui.changed('session', 'paperLoads', load(5e5));
-    expect(ui.document.querySelector('.ask-hint').textContent).toBe('下载 0.5/2.0 MB。关掉弹窗会停下，问题会留着');
+    expect(ui.document.querySelector('.ask-hint').textContent).toBe('下载 0.5/2.0 MB。关掉这个小窗会停下，问题会留着');
     expect(ui.document.querySelector('.ask-after').hidden).toBe(false);
     expect(ui.$('where').inert).toBe(true); // 说的是导出，现在不能点
     const rows = [...ui.document.querySelectorAll('[data-ask]')];

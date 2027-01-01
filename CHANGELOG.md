@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Plainer words throughout: lengths are given in words instead of tokens, the steps say where to drag the PDF, “Re-read page and copy” and “Error details” say what they do, and a second copy explains its “(1)”.
 - Batch export: click a saved file to show it in its folder (a note in your notes folder opens in a tab). A file that was moved or deleted says so and can be exported again, papers saved before are announced before they make a second copy, and “Add open paper tabs” skips them.
 - After a save the popup offers “Show in folder”, which was missing here, and gives the name the file really got, such as “Title (1).md” for a second copy.
 - Asking about a PDF picks the right sections more often: author lists are no longer taken for headings, subheadings such as “3.3 fMRI-NF …” are recognised, references laid out below a two-column page stay under References with one line per reference, and an abstract without a heading counts as the abstract.
