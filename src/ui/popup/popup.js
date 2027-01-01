@@ -47,6 +47,7 @@ async function main() {
     downloadId: res.downloadId,
     title: res.fromPdf ? tr.pdf_text_saved : undefined,
     tone: res.imagesFailed || res.incomplete ? 'warn' : 'good',
+    lost: Boolean(res.imagesFailed), // 少了几节是 HTML 版本身没有，再取也一样
     notes: [...lackingText(res, tr), res.imagesFailed && s('imagesFailed', { failed: res.imagesFailed })].filter(Boolean),
     actions: res.fromPdf ? [{ id: 'parse-instead', label: named(tr.pdf_text_parse), run: () => parsePdf(app) }] : res.incomplete ? [{ id: 'open-pdf', label: tr.open_pdf, href: pdfAddress(app.tab.url) }] : [],
   });

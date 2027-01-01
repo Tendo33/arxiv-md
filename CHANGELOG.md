@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- After a save that lost something, the button beside the result says whether another try can bring it: “Try again for the rest” when it can, “Save another copy” when it would only make a second file. The option “Obsidian properties” is now “Obsidian tags at top”, which says what it adds and where.
 - Batch export: the retry button counts and retries only the papers a retry can help. For the others (a scan, a damaged or missing PDF) each row says why and links to the PDF and the paper page. The progress bar shows what was saved in green and what was not in red, and papers that were not saved come first once the batch is over.
 - After a question about several tabs, the popup says how many of them are incomplete, and the buttons for exporting, copying and picking parts say that they are about this tab only.
 - “PDF to Markdown” (“Parse the PDF into Markdown” in the context menu) is now “Convert PDF with PaddleOCR” (or MinerU), and the popup says beside it when to use it: if the export lacks formulas or tables. Without a key it says that one is needed. It no longer reads like a second “Export Markdown”.
