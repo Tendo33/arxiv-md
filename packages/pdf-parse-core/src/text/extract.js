@@ -4,8 +4,9 @@ import { unicodeOf } from './symbols.js';
 
 export const MAX_FAST_PAGES = 300;
 
-// TeX 的粗体：NimbusRomNo9L-Medi、CMBX10、*-Bd；其他：Bold / Black / Heavy / Semibold / Demi
-const BOLD_FONT = /bold|black|heavy|semibold|demi|-medi\b|medium|cmbx|\bbx\d|-bd\b|,bd\b/i;
+// TeX 的粗体：NimbusRomNo9L-Medi、CMBX10、*-Bd；其他：Bold / Black / Heavy / Semibold / Demi。
+// 期刊的：HelveticaNeueLTStd-BdCn（BMJ）、MuseoSans-700（Frontiers）、AdvOT5d4a5f24.B（Wiley）
+export const BOLD_FONT = /bold|black|heavy|semibold|demi|-medi\b|medium|cmbx|\bbx\d|[-,]bd(?:cn|ex)?o?\b|-[6-9]00(?:italic)?$|\.BI?$/i;
 
 const inkOf = (items) => items.reduce((n, it) => n + it.str.replace(/\s/g, '').length, 0);
 

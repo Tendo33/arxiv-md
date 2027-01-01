@@ -22,6 +22,10 @@ const BARRED_NUMBER = /^((?:\d+\.)*\d+)\s*\|\s*(?=\p{L})/u;
 const LETTERED_HEADING = /^((?:[A-Z]|S\d+)(?:\.\d+)*)\.?\s+([A-Z](?:[^.!?]|\.(?=\d)){3,100})\.?$/; // 附录：A.1 …
 const KNOWN_HEADING = /^(abstract|introduction|background|results?|discussion|conclusions?|methods?|materials and methods|methods and materials|experimental( section| procedures)?|acknowledge?ments?|funding|author contributions|competing interests|conflicts? of interest|data availability|code availability|supplementary (information|material)|references?|bibliography)$/i;
 
+/** 摘要里的小标题，后面接着写正文。带冒号的不看是什么词；不带的（BMJ）要是这些词 */
+const ABSTRACT_LEAD = /^(abstract|introduction|background|context|importance|rationale|(aims?|objectives?|purposes?|goals?)( and [a-z]+)?|(background|study) and [a-z]+|(study )?design(,? (and )?[a-z]+)*|settings?( and [a-z]+)?|participants?( and [a-z]+)?|patients( and [a-z]+)?|interventions?|(primary and secondary |main |primary )?outcomes?( and measures| measures?)?|(materials? and )?methods?( and [a-z]+)?|results?|findings|discussion|conclusions?( and [a-z]+)?|interpretation|ethics and dissemination|(clinical )?trial registration( number)?|(prospero |study )?registration( number)?|protocol version|keywords?)$/i;
+const isAbstractLead = (s) => Boolean(s.lead) && !CAPTION.test(s.lead) && (/\p{L}:$/u.test(s.lead) || (s.page <= 1 && ABSTRACT_LEAD.test(s.lead)));
+
 /** 正文之后的小节：和一级标题同级，字号小也不归到结论、讨论下面 */
 const BACK_HEADING = /^(declarations?|additional information|supporting information|supplementary (information|materials?)|abbreviations|publisher[’']s note|author disclaimer|(data|code)( and (data|code|materials?))? availability( statement)?|availability of data and materials?|authors?[’']? contributions?|ethics( approval)?( statement)?|ethics approval and consent to participate|ethical approval|consent( for publication| to participate)?|(institutional review board|informed consent|transparency) statement|(declaration of )?(competing|conflicting) interests?|disclosures?|funding( information| statement)?)$/i;
 /** 作者名单：名字后面带单位编号，用逗号、& 或间隔号隔开 */
@@ -52,26 +56,40 @@ function mostly(parts, of) {
   return [...by].sort((a, b) => b[1] - a[1] || (b[0] > a[0] ? 1 : -1))[0];
 }
 
-/** 首页左边一条窄边栏（引用格式、收稿日期）、右边是正文的版面（PLOS、Frontiers）：正文的左边线。没有就是 0 */
-function sideEdge(items, width) {
+/** 首页左边一条窄边栏（引用格式、收稿日期）、右边是正文的版面（PLOS、Frontiers）：正文的左边线。没有就是 0。
+ * 边栏右边又分两栏的（BMJ Open 首页），还有右栏的左边线 */
+function sideEdge(items, width, first) {
   const starts = new Map();
   for (const it of items) if (it.str.trim()) { const x = Math.round(it.x); starts.set(x, (starts.get(x) || 0) + 1); }
   const near = (x) => (starts.get(x - 1) || 0) + (starts.get(x) || 0) + (starts.get(x + 1) || 0);
   const [edge] = [...starts.keys()].filter((x) => x > width * 0.2 && x < width * 0.42 && near(x) >= 12).sort((a, b) => near(b) - near(a) || a - b);
-  if (!edge) return 0;
+  if (!edge) return { edge: 0, split: 0 };
   const text = items.filter((it) => it.str.trim());
   const beside = text.filter((it) => it.x + (it.w || 0) < edge - 3).length;
   const across = text.filter((it) => it.x < edge - 5 && it.x + (it.w || 0) > edge + 5).length;
   const wide = text.filter((it) => Math.abs(it.x - edge) < 2 && it.w > width * 0.4).length;
-  return beside >= 8 && wide >= 8 && across < beside * 0.5 ? edge : 0;
+  if (beside < 8 || across >= beside * 0.5) return { edge: 0, split: 0 };
+  if (wide >= 8) return { edge, split: 0 };
+  if (!first) return { edge: 0, split: 0 };
+  const split = [...starts.keys()].filter((x) => x > width * 0.5 && x < width * 0.72 && near(x) >= 8).sort((a, b) => a - b)
+    .find((x) => text.filter((it) => it.x < x - 5 && it.x + (it.w || 0) > x + 5).length < near(x) * 0.5) || 0;
+  return { edge: split && edge, split };
 }
 
 /** 一行开头的粗体小标题（「Contributions We propose…」）：后面接着正文。整行粗体的不算 */
 function boldLead(parts) {
-  let n = 0;
-  while (n < parts.length && (parts[n].bold || !parts[n].str.trim())) n += 1;
-  const text = parts.slice(0, n).map((p) => p.str).join('').replace(/\s+/g, ' ').trim();
-  return n < parts.length && text.length <= 80 && looksLikeHeading(text) ? text : '';
+  const lead = (own) => {
+    let n = 0;
+    while (n < parts.length && (own(parts[n]) || !parts[n].str.trim())) n += 1;
+    const text = parts.slice(0, n).map((p) => p.str).join('').replace(/\s+/g, ' ').trim().replace(/::$/, ':');
+    return n < parts.length && text.length <= 80 && looksLikeHeading(text.replace(/:$/, '')) ? text : '';
+  };
+  const bold = lead((p) => p.bold);
+  if (bold) return bold;
+  // 字体名看不出粗细（AdvTT2c8ce45a）：「Methods:」和后面的字不是同一种字体
+  const font = parts.find((p) => p.str.trim())?.font;
+  const other = font ? lead((p) => p.font === font) : '';
+  return /:$/.test(other) && ABSTRACT_LEAD.test(other.slice(0, -1)) ? other : '';
 }
 
 /** 同一页的片段 → 一行一行（不分栏） */
@@ -106,7 +124,7 @@ export function segmentsOfPage(page) {
   const mid = (page.width || 0) / 2;
   const items = (page.items || []).filter((it) => it && typeof it.str === 'string' && it.str.length && it.size > 0);
   const lines = linesOf(items);
-  const edge = sideEdge(items, page.width || 0);
+  const { edge, split } = sideEdge(items, page.width || 0, page.number === 1);
   const segs = [];
   for (const line of lines) {
     const its = line.items.sort((a, b) => a.x - b.x);
@@ -115,7 +133,7 @@ export function segmentsOfPage(page) {
       const gap = cur ? it.x - cur.x1 : 0;
       const em = cur ? Math.max(cur.size, it.size) : 0;
       const acrossMiddle = cur && mid && cur.x1 <= mid + em && it.x >= mid - em && gap > em;
-      if (!cur || gap > em * 2.5 || acrossMiddle || (edge && Math.abs(it.x - edge) < 2 && gap > em * 0.8)) {
+      if (!cur || gap > em * 2.5 || acrossMiddle || (edge && Math.abs(it.x - edge) < 2 && gap > em * 0.8) || (split && it.x > split - 2 && cur.x1 < split && gap > em * 0.8)) {
         if (cur) segs.push(cur);
         cur = { x0: it.x, x1: it.x + (it.w || 0), y: line.y, size: it.size, parts: [it], chars: 0, boldChars: 0 };
       } else {
@@ -145,7 +163,7 @@ export function segmentsOfPage(page) {
     const [font, n] = mostly(s.parts, (p) => p.font || '');
     s.font = n >= s.chars * 0.9 ? font : '';
     s.boldStart = !s.bold && Boolean(s.parts.find((p) => p.str.trim())?.bold);
-    s.lead = s.bold ? '' : boldLead(s.parts);
+    s.lead = boldLead(s.parts);
     // 判断用 text，写出来用 shown（带上标、下标）
     s.shown = scripted(s.parts, s);
     s.formula = scripted(s.parts, { size: s.size, y: s.y, formula: true });
@@ -154,6 +172,7 @@ export function segmentsOfPage(page) {
   }
   const kept = segs.filter((s) => s.text);
   kept.edge = edge;
+  kept.split = split;
   return kept;
 }
 
@@ -168,12 +187,35 @@ export function orderSegments(segs, width) {
     const across = segs.filter((s) => !main(s) && s.x1 > segs.edge + 5).sort(down);
     const ordered = [];
     let top = Infinity;
+    // 边栏右边还分两栏：先左后右，横跨两栏的行把它们隔开
+    const inColumns = (list) => {
+      if (!segs.split) return list;
+      const out = [];
+      let band = [];
+      const flush = () => {
+        const text = [...band.filter((s) => s.x0 < segs.split - 3), ...band.filter((s) => s.x0 >= segs.split - 3)];
+        // 右栏顶上的方框（「Strengths and limitations of this study」，缩进一点）：挪到引言前面，不插在一句话中间
+        const from = text.findIndex((s) => s.x0 >= segs.split - 3);
+        const end = text.findIndex((s, i) => i > from && s.x0 < segs.split + 4);
+        if (from > 0 && text[from].x0 > segs.split + 4 && text[from].bold) {
+          const box = text.splice(from, (end < 0 ? text.length : end) - from);
+          for (const s of box) Object.assign(s, { box: true, text: s.text.replace(/^⇒/, '•'), shown: s.shown.replace(/^⇒/, '•') });
+          const intro = text.findIndex((s) => /^introduction$/i.test(s.text));
+          text.splice(intro < 0 ? text.length : intro, 0, ...box);
+        }
+        out.push(...text);
+        band = [];
+      };
+      for (const s of list) if (s.x0 < segs.split - 3 && s.x1 > segs.split + 5) { flush(); out.push(s); } else band.push(s);
+      flush();
+      return out;
+    };
     for (const y of [...across.map((s) => s.y), -Infinity]) {
       const band = segs.filter((s) => s.y < top && s.y > y && !across.includes(s)).sort(down);
-      ordered.push(...band.filter(main), ...band.filter((s) => !main(s)), ...across.filter((s) => s.y === y && !ordered.includes(s)));
+      ordered.push(...inColumns(band.filter(main)), ...band.filter((s) => !main(s)), ...across.filter((s) => s.y === y && !ordered.includes(s)));
       top = y;
     }
-    return { segs: ordered, twoCol: false };
+    return { segs: ordered, twoCol: false, edge: segs.edge, split: segs.split };
   }
   const mid = width / 2;
   const spans = (s) => s.x0 < mid - width * 0.03 && s.x1 > mid + width * 0.03;
@@ -244,6 +286,7 @@ export function bodySize(segs) {
 }
 
 function headingLevel(s, body, sizes) {
+  if (s.box) return 3;
   const num = s.text.match(NUMBERED_HEADING);
   if (num) return Math.min(4, 1 + num[1].split('.').length);
   const appendix = s.text.match(LETTERED_HEADING);
@@ -279,6 +322,7 @@ function isHeading(s, body, prev, next, width) {
   const t = s.text;
   if (t.length > HEADING_MAX_CHARS || /[,;]$/.test(t)) return false;
   if (CAPTION.test(t) || !looksLikeHeading(t) || (s.page === 0 && isNames(t))) return false;
+  if (s.box) return s.bold;
   const bigger = s.size >= body * 1.12;
   const standalone = (!sameColumn(prev, s, width) || prev.y - s.y > s.size * 1.6) && (!sameColumn(next, s, width) || s.y - next.y > s.size * 1.3);
   if (bigger) return true;
@@ -344,7 +388,7 @@ const ITEM = /^(\(?[ivx]{1,4}\)|\(?\d{1,2}[.)]|\([a-z]\))\s/;
 
 /** 每一栏正文的左边线、右边线，和正文的行距：认首行缩进、段落间距用 */
 function columnsOf(segs, pages, body) {
-  const side = (s) => { const mid = pages[s.page].width / 2; return !pages[s.page].twoCol ? 'one' : s.x0 >= mid * 0.94 ? 'right' : s.x1 <= mid * 1.06 ? 'left' : 'one'; };
+  const side = (s) => { const { split, edge } = pages[s.page]; if (split) return s.x0 >= split - 3 ? 'right' : s.x0 >= edge - 3 ? 'left' : 'side'; const mid = pages[s.page].width / 2; return !pages[s.page].twoCol ? 'one' : s.x0 >= mid * 0.94 ? 'right' : s.x1 <= mid * 1.06 ? 'left' : 'one'; };
   const cols = new Map();
   const gaps = new Map();
   let last = null;
@@ -431,7 +475,7 @@ export function layoutPdfText(given) {
   const rawPages = readable(given);
   const read = (p, i) => {
     const ordered = inReadingOrder(segmentsOfPage(p), p.width);
-    return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
+    return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, edge: ordered.edge, split: ordered.split, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
   };
   const pages = rawPages.map(read);
   // 表格先挑出来，剩下的再按正文读；表格跟在自己的表注后面
@@ -576,7 +620,7 @@ export function layoutPdfText(given) {
     }
     const gap = para && para.last.page === s.page ? para.last.y - s.y : 0;
     const { left, right } = edge(s);
-    const isBody = Math.abs(s.size - body) <= 0.6;
+    const isBody = Math.abs(s.size - body) <= 0.6 || Boolean(s.box);
     const moved = para && para.last.col !== s.col;
     const bullet = BULLET.test(s.text);
     // 首行缩进：比左边线缩进一到四个字，下一行又回到左边线
@@ -594,7 +638,8 @@ export function layoutPdfText(given) {
       || (moved && ended && short && /^[\p{Lu}“"]/u.test(s.text))
       || (!moved && ended && gap > leading * 1.2 * Math.max(1, s.size / body)));
     const newPara = !para || caption || starts || (para.type === 'caption' && para.last.page !== s.page) || (para.last.page === s.page && gap > Math.max(para.last.size, s.size) * 1.75)
-      || Math.abs(round(para.last.size) - round(s.size)) >= 1.5;
+      || Math.abs(round(para.last.size) - round(s.size)) >= 1.5
+      || (para.type === 'paragraph' && ended && (isAbstractLead(s) || (s.lead && pages[s.page].split))); // BMJ 的摘要每段都以粗体小标题开头
     if (newPara) {
       flush();
       const type = caption ? 'caption' : isBody && (bullet || ITEM.test(s.text)) ? 'item' : 'paragraph';
