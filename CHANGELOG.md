@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Withdrawn papers are marked: the popup says so before you export, and the note opens with a line giving the author's reason (plus `status: withdrawn` in the properties). Before, an earlier version was exported as if it still stood. An address with a version number (`…v1`) is checked against the latest version.
+- A number arXiv does not know is now named as such, instead of “no HTML version and the PDF could not be read”.
 - Text read out of a PDF now holds its tables as tables: they are rebuilt from where the words stand, sit under their caption and give their PDF page. Displayed formulas are kept in one piece and marked `[Formula, PDF p. N]`. Whole-page tables printed sideways, which used to be dropped without a word, are read too.
 - Plainer words throughout: lengths are given in words instead of tokens, the steps say where to drag the PDF, “Re-read page and copy” and “Error details” say what they do, and a second copy explains its “(1)”.
 - Batch export: click a saved file to show it in its folder (a note in your notes folder opens in a tab). A file that was moved or deleted says so and can be exported again, papers saved before are announced before they make a second copy, and “Add open paper tabs” skips them.

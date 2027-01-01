@@ -4,9 +4,9 @@ import { flush, openPage, src } from './helpers/page';
 
 const zh = translations.zh;
 
-async function open({ reply = () => ({ ok: true, filename: 'a.md' }), ...options } = {}) {
+async function open({ reply = () => ({ ok: true, filename: 'a.md' }), facts = {}, ...options } = {}) {
   jest.resetModules();
-  const sendMessage = jest.fn(async (_id, message) => reply(message));
+  const sendMessage = jest.fn(async (_id, message) => (message.type === 'PAGE_FACTS' ? facts : reply(message)));
   const page = openPage(src('ui/popup/popup.html'), { ...options, chrome: { ...options.chrome, tabs: { sendMessage, ...options.chrome?.tabs } } });
   require('../src/ui/popup/popup.js');
   await flush();
@@ -20,6 +20,24 @@ test('论文页：标题、编号和一个主按钮；次要操作都在', async
   expect(label(ui)).toMatch(/导出 Markdown/);
   for (const id of ['copy', 'preview', 'bibtex', 'pdf', 'parse', 'batch', 'images', 'obsidian', 'settings']) expect(ui.$(id)).toBeTruthy();
   expect(ui.$('save').querySelector('kbd').textContent).toContain('Alt+Shift+M');
+});
+
+test('作者已撤回：打开就说，结果里不再重复；别的页面在结果里说', async () => {
+  const withdrawn = { reason: 'Withdrawn by the author' };
+  const abs = await open({ facts: { withdrawn }, reply: () => ({ ok: true, markdown: '# A', withdrawn }) });
+  expect(abs.text('notice')).toContain('作者已撤回这篇论文');
+  await abs.click('copy');
+  expect(abs.text('problem')).toBe(null);
+  const pdf = await open({ chrome: { tabs: { query: async () => [{ id: 1, url: 'https://arxiv.org/pdf/2401.00001', title: '2401.00001', status: 'complete' }], sendMessage: async () => ({ ok: true, markdown: '# A', withdrawn }) } } });
+  expect(pdf.text('notice')).toBe(null);
+  await pdf.click('copy');
+  expect(pdf.text('problem')).toContain('这篇论文已撤稿');
+});
+
+test('编号不存在：说清楚，不给保存', async () => {
+  const ui = await open({ chrome: { tabs: { query: async () => [{ id: 1, url: 'https://arxiv.org/abs/2612.99999', title: '[2612.99999] Article not found', status: 'complete' }] } } });
+  expect(ui.text('note')).toContain('arXiv 上没有这篇论文');
+  expect(ui.text('save')).toBe(null);
 });
 
 test('保存：一次点击，结果就在按钮的位置，带文件名', async () => {

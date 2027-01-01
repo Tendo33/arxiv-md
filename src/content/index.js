@@ -1,6 +1,6 @@
 // Content Script
 
-import metadataExtractor from '@core/metadata-extractor';
+import metadataExtractor, { withdrawnOnPage } from '@core/metadata-extractor';
 import { paperTabTitle } from '@core/bibtex';
 import logger from '@utils/logger';
 import { isCanceledDownload, isContextInvalidated, isNoMarkdown, statusCardErrorText } from '@core/status-error';
@@ -8,8 +8,8 @@ import { REGEX, STOP_COPY } from '@config/constants';
 import { PDF_PROVIDER_LABELS } from '@config/pdf-providers';
 import storage, { browserDefaultLanguage } from '@utils/storage';
 import { translations } from '@config/locales';
-import { pdfAddress } from '@core/pdf-address';
-import { bareNote, fixFor, isTransient, lackingText } from '@core/pdf-text';
+import { isMissingPaper, pdfAddress } from '@core/pdf-address';
+import { bareNote, fixFor, isTransient, lackingText, withdrawnNotes } from '@core/pdf-text';
 import { mountStrip } from './page-buttons';
 import { CANCEL_EXPORT, STOP_READING, canceledError, isCanceled, orStopped, reading, stopReading } from '@utils/cancel';
 import { copyTextLater } from '@utils/clipboard';
@@ -36,11 +36,13 @@ const doing = new Set(); // 转换和下载 PDF 可以同时进行
 
 // 检查是否在 arXiv 页面
 const isArxivAbsPage = REGEX.ARXIV_ABS_PAGE.test(window.location.href);
+/** arXiv 没有这个编号：页面上没有论文，不放按钮 */
+const isMissing = isMissingPaper(document.title);
 const isArxivPdfPage = REGEX.ARXIV_PDF_PAGE.test(window.location.href);
 // 官方 HTML 版（/html/<id>）：只有右下角的悬浮按钮，元数据和 PDF 页一样从 abs 页取
 const isArxivHtmlPage = REGEX.ARXIV_HTML_PAGE.test(window.location.href);
 
-if (!isArxivAbsPage && !isArxivPdfPage && !isArxivHtmlPage) {
+if (isMissing || (!isArxivAbsPage && !isArxivPdfPage && !isArxivHtmlPage)) {
   logger.warn('Not an arXiv page, exiting');
 } else {
   init().catch((error) => logger.error('Init failed:', error));
@@ -75,6 +77,10 @@ async function init() {
       }
       handleConversionTrigger(message.mode || 'markdown', message.exportOptions || null);
       break;
+
+    case 'PAGE_FACTS': // 弹窗打开时问：这篇是不是已经撤回
+      sendResponse(isArxivAbsPage ? withdrawnOnPage(document) : {});
+      return false;
 
     case STOP_READING:
       stopReading(message.read);
@@ -234,10 +240,10 @@ function tellConversion(response, { quiet, retry }) {
     return;
   }
   const data = response?.data || {};
-  if (quiet) notifyOutcome({ ok: true, filename: data.filename, markdown: data.markdown || '', incomplete: !!data.incomplete, integrity: data.integrity || null, fromPdf: data.fromPdf || null });
+  if (quiet) notifyOutcome({ ok: true, filename: data.filename, markdown: data.markdown || '', incomplete: !!data.incomplete, integrity: data.integrity || null, fromPdf: data.fromPdf || null, withdrawn: data.withdrawn || null });
   else if (data.pending) showPending(t.content_download_pending, data.downloadId);
   else if (data.background) showSubmitted(data.provider);
-  else if (data.filename) showResult({ filename: data.filename, markdown: data.markdown || '', integrity: data.incomplete ? data.integrity : null, imagesFailed: data.imagesFailed, fromPdf: data.fromPdf, onParse: () => handleConversionTrigger('mineru') });
+  else if (data.filename) showResult({ filename: data.filename, markdown: data.markdown || '', integrity: data.incomplete ? data.integrity : null, imagesFailed: data.imagesFailed, fromPdf: data.fromPdf, withdrawn: data.withdrawn, onParse: () => handleConversionTrigger('mineru') });
   else showSuccess(savedName(response));
 }
 
@@ -269,7 +275,7 @@ async function copyOnPage() {
     await copyTextLater(async () => { page = await orStopped(readPage(stop.signal), stop.signal); return page.markdown; });
     const [lacking] = lackingText(page, t);
     say(lacking ? { tone: 'warn', title: fixFor(page, pdfAddress(window.location.href), t).title || t.content_copy_done, text: lacking, actions: [{ label: t.open_pdf, run: () => { window.open(pdfAddress(window.location.href), '_blank', 'noopener'); } }] }
-      : { tone: 'good', title: t.content_copy_done });
+      : { tone: 'good', title: t.content_copy_done, text: withdrawnNotes(page, t)[0] });
   } catch (error) {
     if (isCanceled(error)) showStopped(true);
     else say({ tone: 'bad', ...toCard(error.said || t.content_copy_blocked), stay: true });
@@ -288,7 +294,7 @@ function askAi() {
       if (files?.length && unread) return { markdown: unread }; // PDF 由用户拖进去
       unread = '';
       const page = await readPage(signal);
-      return { markdown: page.markdown, lacking: lackingText(page, t), fix: fixFor(page, address, t, true) };
+      return { markdown: page.markdown, lacking: lackingText(page, t), notes: withdrawnNotes(page, t), fix: fixFor(page, address, t, true) };
     },
     show: say,
     fail(error, again, { site } = {}) {

@@ -302,6 +302,7 @@ export function buildFrontMatter(meta = {}, options = {}) {
       `source: ${meta.source || 'arxiv'}`,
       authors,
       year ? `year: ${year}` : '',
+      meta.withdrawn ? 'status: withdrawn' : '',
     ];
     if (meta.url) {
       lines.push(`url: ${escapeYamlString(meta.url)}`);
@@ -330,6 +331,7 @@ export function buildFrontMatter(meta = {}, options = {}) {
   if (url) lines.push(`url: ${yamlQuote(url)}`);
   if (authors) lines.push(authors);
   if (year) lines.push(`year: ${year}`);
+  if (meta.withdrawn) lines.push('status: withdrawn');
   lines.push('source: "arxiv"');
   lines.push(`saved_at: ${yamlQuote(savedAt)}`);
   if (tags.length > 0) {

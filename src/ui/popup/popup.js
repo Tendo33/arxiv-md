@@ -13,13 +13,20 @@ import { applyThemePreference, estimateMarkdownStats } from '@core/export-option
 import { paperListUrl } from '@core/paper-list';
 import { sizeText, watchPaperLoad } from '@core/paper-loads';
 import { pdfAddress } from '@core/pdf-address';
-import { bareNote, fixFor, isTransient, lackingText, pdfFailText, pdfParseText } from '@core/pdf-text';
+import { bareNote, fixFor, isTransient, lackingText, pdfFailText, pdfParseText, withdrawnNotes } from '@core/pdf-text';
 import { isCanceledDownload, isNoMarkdown, statusCardErrorText } from '@core/status-error';
 import { h, sentence } from '@utils/ui-dom';
 import { pageContext } from './page-context';
 import { createTaskList } from './task-list';
 
 const BIBTEX_TIMEOUT_MS = 4000;
+const FACTS_TIMEOUT_MS = 300;
+
+/** 摘要页上写没写已撤回：只看页面，不联网。页面正忙没有回应时不等它，弹窗照常打开 */
+const pageFacts = (tabId) => Promise.race([
+  chrome.tabs.sendMessage(tabId, { type: 'PAGE_FACTS' }).catch(() => null),
+  new Promise((resolve) => { setTimeout(resolve, FACTS_TIMEOUT_MS, null); }),
+]);
 
 async function main() {
   const [lang, { themePreference }] = await Promise.all([storage.getLanguage(), chrome.storage.sync.get({ themePreference: 'auto' })]);
@@ -48,7 +55,7 @@ async function main() {
     title: res.fromPdf ? tr.pdf_text_saved : undefined,
     tone: res.imagesFailed || res.incomplete ? 'warn' : 'good',
     lost: Boolean(res.imagesFailed), // 少了几节是 HTML 版本身没有，再取也一样
-    notes: [...lackingText(res, tr), res.imagesFailed && s('imagesFailed', { failed: res.imagesFailed })].filter(Boolean),
+    notes: [...withdrawnNotes(res, tr, app.page?.withdrawn), ...lackingText(res, tr), res.imagesFailed && s('imagesFailed', { failed: res.imagesFailed })].filter(Boolean),
     actions: res.fromPdf ? [{ id: 'parse-instead', label: named(tr.pdf_text_parse), run: () => parsePdf(app) }] : res.incomplete ? [{ id: 'open-pdf', label: tr.open_pdf, href: pdfAddress(app.tab.url) }] : [],
   });
 
@@ -138,9 +145,12 @@ async function main() {
       const ctx = pageContext(tab);
       if (ctx.supported) {
         if (ctx.loading) return { kind: 'none', type: ctx.kind, title: tr.popup_dis_loading, wait: true };
+        if (ctx.missing) return { kind: 'none', type: ctx.kind, title: tr.popup_missing_title, text: tr.popup_missing_desc.replace('{id}', ctx.arxivId) };
         // 摘要页打开时已经下好了；PDF 页、阅读页在打开弹窗时先开始，不等点按钮
         if (ctx.kind !== 'abs') chrome.runtime.sendMessage({ type: 'CHECK_AR5IV', data: ctx.arxivId }).catch(() => {});
-        return { ...ctx, kind: 'note', type: ctx.kind, facts: [[{ code: `arXiv:${ctx.arxivId}` }, tr[`popup_badge_${ctx.kind}`]]] };
+        const { withdrawn } = (ctx.kind === 'abs' && await pageFacts(tab.id)) || {};
+        const notice = withdrawn && { tone: 'warn', title: tr.withdrawn_title, text: tr.withdrawn_text };
+        return { ...ctx, withdrawn: Boolean(withdrawn), notice, kind: 'note', type: ctx.kind, facts: [[{ code: `arXiv:${ctx.arxivId}` }, tr[`popup_badge_${ctx.kind}`]]] };
       }
       const list = paperListUrl(tab?.url);
       // 列表页和搜索页上没有「当前论文」，换成从这一页里挑
@@ -169,7 +179,7 @@ async function main() {
         return { ok: true, markdown: bareNote({ title: res.title || app.page.title, url: app.tab.url }), filename: '', tone: 'warn', notes: [`${tr.pdf_failed}${lang === 'zh' ? '：' : ': '}${pdfFailText(res.pdfError, tr)}`], fix: { again: isTransient(res.pdfError), what: 'pdf', urls: [address] } };
       }
       if (!res?.ok || !res.markdown) return failed(res, app, undefined, app.other ? undefined : again);
-      return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: lackingText(res, tr), fix: fixFor(res, pdfAddress(app.tab.url), tr, Boolean(app.asking)) };
+      return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: [...withdrawnNotes(res, tr, !app.other && app.page?.withdrawn), ...lackingText(res, tr)], ...(lackingText(res, tr).length ? {} : { tone: 'info' }), fix: fixFor(res, pdfAddress(app.tab.url), tr, Boolean(app.asking)) };
     },
     /** 论文页还没把这一篇交给后台时，由它自己停 */
     cancel: (app) => chrome.tabs.sendMessage(app.tab.id, { type: CANCEL_EXPORT }),

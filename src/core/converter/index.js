@@ -236,6 +236,7 @@ class MainConverter {
       filename,
       markdown: result.markdown,
       ...(fromPdf ? { fromPdf } : {}),
+      ...(paperInfo.withdrawn ? { withdrawn: paperInfo.withdrawn } : {}),
       ...(incomplete ? {
         incomplete: true,
         integrity: {
@@ -312,6 +313,7 @@ class MainConverter {
       filename: generateFilename({ title, authors, year, arxivId }, 'md', exportOptions),
       markdown: pdfTextNote(text, { paperInfo, pdfUrl, includeMetadata, exportOptions }),
       fromPdf: { pages: text.pages, read: text.read },
+      ...(paperInfo.withdrawn ? { withdrawn: paperInfo.withdrawn } : {}),
     };
   }
 

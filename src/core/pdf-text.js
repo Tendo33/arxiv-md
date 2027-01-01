@@ -1,6 +1,9 @@
 // 论文没有网页版、改用 PDF 里的文字时，弹窗、页面和预览页怎么说。
 
 /** 正文缺了什么 */
+/** 论文已被作者撤回：笔记里写了，界面上也说一声。shown：弹窗打开时已经说过 */
+export const withdrawnNotes = ({ withdrawn }, t, shown = false) => (withdrawn && !shown ? [t.withdrawn_saved] : []);
+
 export function lackingText({ incomplete, fromPdf }, t) {
   if (fromPdf) return [t[fromPdf.read < fromPdf.pages ? 'pdf_text_part' : 'pdf_text_note'].replace('{pages}', fromPdf.pages).replace('{read}', fromPdf.read)];
   return incomplete ? [t.popup_copied_incomplete] : [];

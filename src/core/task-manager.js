@@ -73,6 +73,7 @@ class TaskManager {
         authors: paperInfo.authors,
         year: paperInfo.year,
         pdfUrl: paperInfo.pdfUrl,
+        ...(paperInfo.withdrawn ? { withdrawn: paperInfo.withdrawn } : {}),
       },
       createdAt: Date.now(),
       updatedAt: Date.now(),

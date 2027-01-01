@@ -3,6 +3,7 @@
 import { extractArxivId } from './arxiv-ids';
 import logger from '@utils/logger';
 import { parseArxivAtom, yearFromArxivId } from './arxiv-api';
+import { withdrawnFrom } from './withdrawn';
 
 /**
  * 元数据提取器 - 从 arXiv 页面提取论文信息
@@ -64,6 +65,7 @@ class MetadataExtractor {
         subjects,
         pdfUrl,
         pageType: 'abstract',
+        ...withdrawnOnPage(doc),
       };
 
       logger.info('Extracted metadata:', metadata);
@@ -87,7 +89,7 @@ class MetadataExtractor {
       const xmlText = fetchXml
         ? await fetchXml(arxivId)
         : await fetchArxivApiXmlViaBackground(arxivId);
-      return parseArxivAtom(xmlText);
+      return parseArxivAtom(xmlText, arxivId);
     } catch (error) {
       logger.error('Failed to fetch metadata from API:', error);
       return this._getMinimalMetadata(arxivId);
@@ -137,6 +139,15 @@ class MetadataExtractor {
       isMinimal: true,
     };
   }
+}
+
+/** 摘要页上写着「This paper has been withdrawn by …」，或投稿记录里有一版标着 (withdrawn)；原因在备注里 */
+export function withdrawnOnPage(doc) {
+  const text = (selector) => doc.querySelector(selector)?.textContent || '';
+  const error = Array.from(doc.querySelectorAll('#abs .error, .leftcolumn .error'), (x) => x.textContent).find((x) => withdrawnFrom(x));
+  const listed = Array.from(doc.querySelectorAll('.submission-history em')).some((x) => /^\W*withdrawn\W*$/i.test(x.textContent));
+  const withdrawn = withdrawnFrom(text('td.comments'), text('.abstract.mathjax').replace(/^\s*Abstract:/, ''), error) || (listed ? { reason: '' } : null);
+  return withdrawn ? { withdrawn } : {};
 }
 
 /** 通过后台 Service Worker 读取 arXiv API XML */
