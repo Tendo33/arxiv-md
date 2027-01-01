@@ -73,7 +73,16 @@ async function run(lang, pdf, check) {
     await strip.locator('#markdown').waitFor({ timeout: 15000 });
     await strip.locator('.about:not(:empty)').waitFor({ timeout: 15000 });
     assert.match(await strip.locator('.about').textContent(), /PDF 里的文字|text of its PDF/);
-    await check({ strip, opened: () => sw.evaluate(() => globalThis.e2eOpened), files: () => sw.evaluate(async () => (await chrome.downloads.search({})).length) });
+    await check({
+      strip,
+      async preview() {
+        const tab = await sw.evaluate(async (url) => (await chrome.tabs.query({})).find((x) => x.url === url)?.id, page.url());
+        const view = await ctx.newPage();
+        await view.goto(`${new URL(sw.url()).origin}/preview.html?tab=${tab}&url=${encodeURIComponent(page.url())}`);
+        return view;
+      },
+      opened: () => sw.evaluate(() => globalThis.e2eOpened), files: () => sw.evaluate(async () => (await chrome.downloads.search({})).length),
+    });
   } finally {
     await ctx.close();
     fs.rmSync(prof, { recursive: true, force: true });
@@ -83,7 +92,7 @@ async function run(lang, pdf, check) {
 
 (async () => {
   for (const lang of ['zh', 'en']) {
-    await run(lang, makePdf(40), async ({ strip, opened, files }) => {
+    await run(lang, makePdf(40), async ({ strip, preview, opened, files }) => {
       const ask = strip.locator('[data-ask="core"]');
       const settled = strip.locator('.card:not([data-tone="working"])');
       // 读到一半取消：什么也没复制，还能再问
@@ -106,6 +115,14 @@ async function run(lang, pdf, check) {
       await strip.locator('.card[data-tone="good"]', { hasText: lang === 'zh' ? '已保存 PDF 里的文字' : 'Saved the text of the PDF' }).waitFor({ timeout: 60000 });
       assert.match(await strip.locator('.card').textContent(), /\.md.*40/);
       assert.equal(await files(), 1, `${lang}：没有存下 Markdown`);
+      // 预览页：PDF 的文字不算缺，旁边列出要问公式、图表时怎么带上 PDF；选了问题就能一起打开
+      const view = await preview();
+      await view.locator('#status.is-info .steps li').first().waitFor({ timeout: 60000 });
+      assert.equal(await view.locator('#status .steps li').count(), 3);
+      assert.match(await view.locator('#open-files').textContent(), lang === 'zh' ? /^打开 PDF$/ : /^Open the PDF$/);
+      await view.locator('[data-ask="core"]').click();
+      await view.locator('#open-files', { hasText: lang === 'zh' ? '复制并打开 Claude 和 PDF' : 'Copy and open Claude and the PDF' }).waitFor({ timeout: 5000 });
+      await view.close();
     });
   }
   await run('zh', makePdf(0), async ({ strip, opened, files }) => {
