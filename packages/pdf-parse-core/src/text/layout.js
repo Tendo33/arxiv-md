@@ -406,7 +406,7 @@ function isHeading(s, body, prev, next, width, leading) {
 const WORD = /[A-Za-z\u00c0-\u024f]+(?:-[A-Za-z\u00c0-\u024f]+)*/g;
 // 两半都是单词，合起来也是一个单词的（under-standing、how-ever）：不当成复合词
 // 前半是这些词，后半又是一个词：本来就有连字符（high-density、real-time）。「long-itudinal」「real-istic」不算
-const HEADS = /^(self|high|low|long|short|well|full|real|half|double|dual|single|mixed|cross|one|two|three|four|five|six|seven|eight|nine|first|second|third|fourth|early|late|large|small|middle|life|time)$/;
+const HEADS = /^(self|high|low|long|short|well|full|real|half|double|dual|single|mixed|cross|one|two|three|four|five|six|seven|eight|nine|first|second|third|fourth|open|closed|early|late|large|small|middle|life|time)$/;
 const SUFFIX = /^(itud|isti|iz|is(e|ing|ation)|light|ness|coming|hand|evity|way|land|fall|point|line|some|hood|span|side|ary|arily|ate|sion|style|teen|(est|ers?|ly|en|ity|ism|let|ish|ful|th|ties|ty)$)/;
 // 后半是这些词：前半不管是什么词，都带连字符（exercise-induced、peer-reviewed）
 const TAILS = /^(based|related|induced|dependent|independent|specific|associated|reviewed|mediated|controlled|driven|led|cente?red|oriented|treated|derived|guided|adjusted|matched|reported|rated|rich|poor|positive|negative|making|sectional|throughput|effective|effectiveness|efficacy|informed|weighted|blind|blinded|scale|like|friendly|sharing|protected|free|analy(sis|ses|tic)|shaped|minded|activated|regulated|threatening|appropriate|owned|conscious|presenting)$/;

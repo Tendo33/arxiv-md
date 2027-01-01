@@ -4,6 +4,7 @@
 import { baseOf, columnsOf, end, isCount, joinCell, median, runsOf, textOf } from './cells.js';
 import { ruledTable } from './ruled.js';
 import { scripted, unmarked } from './scripts.js';
+import { withoutBullets, wrappedRows } from './wrapped.js';
 
 export const TABLE_CAPTION = /^(?:(?:extended data|supplementary|supplemental) )?table\s+(?:[A-Z]?\.?\d+(?:\.\d+)?[A-Za-z]?|[IVX]+)(?![\w-])\s*([.:|]|$)?/i;
 const ANY_CAPTION = /^(?:(?:extended data|supplementary|supplemental) )?(?:table|fig(?:ure)?\.?)\s+[A-Z]?\d+/i;
@@ -63,6 +64,9 @@ function lastColumn(lines, isRight) {
 /** 表头上面横跨几列的那一行（「Dev Set」）：不靠左边，只有几个字 */
 const overhead = (line, { x0, x1 }) => line.runs[0].x0 > x0 + (x1 - x0) * 0.25 && wordsIn(textOf(line.items)) < 8;
 
+/** 隔得远，可每一格都从上面那几列的左边写起：上面那一行有一格特别长 */
+const sameColumns = (line, got) => line.runs.length > 3 && line.runs.filter((r) => got.some((l) => l.runs.some((o) => Math.abs(o.x0 - r.x0) < 1))).length >= line.runs.length * 0.8;
+
 /** 从表注往一个方向走，收下连着的表格行 */
 function grow(lines, from, step, area) {
   const got = [];
@@ -90,7 +94,7 @@ function grow(lines, from, step, area) {
       y = line.y;
       continue;
     }
-    if (kind === 'prose' || gap > Math.max(line.size * 2.6, median(gaps) * 2.4)) break;
+    if (kind === 'prose' || (gap > Math.max(line.size * 2.6, median(gaps) * 2.4) && !(gap < line.size * 5 && sameColumns(line, got)))) break;
     gaps.push(gap);
     y = line.y;
     if (kind === 'row') { got.push(...held, line); held = []; } else { held.push(line); if (held.length > 8) break; }
@@ -215,33 +219,41 @@ function joinUnfinished(rows) {
   return out;
 }
 
-/** given：已经知道的列，空着的也留着 */
-function gridOf(lines, given = null) {
-  const cols = given || columnsOf(lines);
-  if (cols.length < 2 || cols.length > 30) return null;
-  const size = median(lines.map((l) => l.size));
+/** 每一行字在每一列里有哪些片段 */
+function placed(lines, cols) {
   const over = (a, c) => Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0);
   const place = (run) => {
     const hit = cols.map((c, i) => [over(run, c), i]).filter(([n]) => n > 0);
     if (hit.length) return hit;
     return [cols.map((c, i) => [Math.max(c.x0 - run.x1, run.x0 - c.x1), i]).sort((a, b) => a[0] - b[0])[0]];
   };
-  const rows = lines.map((l) => {
+  return lines.map((l) => {
     const cells = cols.map(() => []);
-    const base = baseOf(l.items);
     for (const whole of l.runs) for (const run of runsOf({ items: whole.items.flatMap((it) => splitHeader(it, cols)) })) {
       const hit = place(run);
       const pieces = run.items.map((it) => ({ it, at: place({ x0: it.x, x1: end(it) }) }));
       if (hit.length > 1 && pieces.every((p) => p.at.length === 1) && new Set(pieces.map((p) => p.at[0][1])).size === hit.length) for (const p of pieces) cells[p.at[0][1]].push(p.it);
       else cells[hit[0][1]].push(...run.items); // 横跨几列的表头写在最左边那一列
     }
-    return { y: l.y, cells: cells.map((c) => scripted([...c].sort((a, b) => a.x - b.x), base)) };
+    return cells;
   });
-  const joined = joinUnfinished(joinWrapped(rows, size).map((r) => r.cells).filter((r) => r.some(Boolean)));
+}
+
+/** given：已经知道的列，空着的也留着 */
+function gridOf(lines, given = null) {
+  const found = given || columnsOf(lines);
+  if (found.length < 2 || found.length > 30) return null;
+  const size = median(lines.map((l) => l.size));
+  const merged = withoutBullets(found, lines);
+  const wrapped = merged.length > 1 && wrappedRows(placed(lines, merged), size);
+  const cols = wrapped ? merged : found;
+  const textRow = (l, cells) => { const base = baseOf(l.items); return { y: l.y, cells: cells.map((c) => scripted([...c].sort((a, b) => a.x - b.x), base)) }; };
+  const rows = wrapped ? [] : placed(lines, cols).map((cells, i) => textRow(lines[i], cells));
+  const joined = wrapped || joinUnfinished(joinWrapped(rows, size).map((r) => r.cells).filter((r) => r.some(Boolean)));
   const used = cols.map((_, i) => Boolean(given) || joined.some((r) => r[i]));
   const table = joined.map((r) => r.filter((_, i) => used[i]));
   const several = table.filter((r) => r.filter(Boolean).length > 1).length;
-  return table.length >= 2 && several >= 2 && several >= table.length * 0.4 ? table : null;
+  return table.length >= 2 && several >= 2 && several >= table.length * 0.4 ? Object.assign(table, { wrapped: Boolean(wrapped) }) : null;
 }
 
 /** 至少一半的格子有字的行：折行的碎片和小标题不算 */
@@ -336,7 +348,7 @@ export function findTables(pages, { linesOf, body, font, isMargin = () => false 
         return t && withoutProse(p, side, t) === t ? { ...t, rows: t.table.length } : null; // 圈进了正文：没画底线，借了页脚的线
       };
       // 线一行一条的听线的；只画了表头和底的，线说明不了哪里分行，照旧按字距，找不到才用线圈出来的那一块
-      const side = (name) => { const t = ruled(name); const o = most(name); if (t?.drawn && !(t.headOnly && o.rows > t.rows + 2)) return t; if (o.rows < 2 || !t) return t || o; const wide = gridOf(o.lines)?.[0].length || 0; if (t.headOnly) return o; const cutShort = name === 'below' && wide <= t.table[0].length && fullRows(t.table) > fullRows(gridOf(o.lines) || []) * 1.3 + 1; if (cutShort) return { ...t, rows: o.rows }; return wide && (t.weak || wide > t.table[0].length) ? o : t; }; // 按字距读过了头、分不出列，或者读到一半就断了：听线的。往上找时线会把隔壁那张表一起圈进来，不算
+      const side = (name) => { const t = ruled(name); const o = most(name); if (t?.drawn && !(t.headOnly && o.rows > t.rows + 2)) return t; if (o.rows < 2 || !t) return t || o; const grid = gridOf(o.lines); const wide = grid?.[0].length || 0; if (t.headOnly || (grid?.wrapped && o.lines.length > t.lines.length * 0.6 && wide >= t.table[0].length - 1 && fullRows(grid) >= fullRows(t.table) * 0.9)) return o; const cutShort = name === 'below' && wide <= t.table[0].length && fullRows(t.table) > fullRows(gridOf(o.lines) || []) * 1.3 + 1; if (cutShort) return { ...t, rows: o.rows }; return wide && (t.weak || wide > t.table[0].length) ? o : t; }; // 按字距读过了头、分不出列，或者读到一半就断了：听线的。往上找时线会把隔壁那张表一起圈进来，不算
       found.push({ page, caption, below: side('below'), above: side('above') });
     }
   });
