@@ -124,6 +124,8 @@ function severalRows(lines, cols) {
   const filled = lines.map((l) => { const cells = cols.map(() => []); for (const r of l.runs) cells[columnAt(cols, r.x0, r.x1)].push(...r.items); return cells.map((c) => textOf(c)); });
   const number = (c) => isCount(c) || /^[\d.,%\s]+$/.test(c);
   const values = cols.some((_, k) => filled.slice(1).some((c, i) => c[k] && filled[i][k] && number(c[k]) && number(filled[i][k])));
+  const later = filled.slice(1).flat().filter(Boolean);
+  if (!values && later.filter((c) => /^\p{Ll}/u.test(c)).length >= later.length * 0.35) return false; // 好几列都是折了行的长句子
   return values || (filled.length > 2 && filled.filter((c) => c.filter(Boolean).length >= Math.max(2, cols.length * 0.75)).length > filled.length * 0.6);
 }
 
@@ -167,6 +169,29 @@ function apart(lines, cols) {
   return out;
 }
 
+/**
+ * 两条线之间其实是几行（「Before」「After」、「Female」「Male」），组名和 p 值写在中间、管着这几行：
+ * grouped：只认一个组名、每行又有自己的名字的。
+ * 有两列叠着数，或者一列叠着数、旁边一列在同样的高度写着各自的名字。折行的字、中间的字归第一行；看不出来的返回 null
+ */
+function stacked(lines, cols, grouped = false) {
+  if (lines.length < 2 || lines.length > 16) return null;
+  const at = lines.map((l) => bandRows([l], [], cols)[0] || cols.map(() => ''));
+  const number = (c) => /^[-−–<>]?\d[\d.,]*\s*(%|\(|$)/.test(c);
+  const columns = cols.map((_, k) => at.map((r, i) => (number(r[k]) ? i : -1)).filter((i) => i >= 0));
+  const main = columns.filter((c) => c.length > 1).sort((a, b) => b.length - a.length)[0];
+  if (!main) return null;
+  const own = (k) => at.every((r, i) => Boolean(r[k]) === main.includes(i)) && main.every((m) => !/^[\p{Ll}(]/u.test(at[m][k]));
+  const named = cols.some((_, k) => own(k) && main.every((m) => !number(at[m][k]))) && !own(0) && (at.some((r, i) => r[0] && !main.includes(i)) || (at.some((r) => r[0]) && at.filter((r) => r[0]).length < main.length));
+  const numbers = main.length <= 3 && columns.filter((c) => c.join() === main.join()).length >= 2;
+  if (!named && !numbers) return null;
+  if (grouped && !(named && at.filter((r) => r[0]).length === 1)) return null;
+  return main.map((n, i) => cols.map((_, k) => {
+    if (own(k)) return at[n][k];
+    return i ? '' : at.reduce((text, r) => joinCell(text, r[k]), '');
+  }));
+}
+
 /** @returns {{ weak: boolean, table: string[][], lines: object[] } | null} */
 export function ruledTable(p, caption, side, deps) {
   if (!p.rules?.length) return null;
@@ -184,12 +209,14 @@ export function ruledTable(p, caption, side, deps) {
     cuts: levels.filter((c) => !c.full && c.y < full[i].y - 2 && c.y > l.y + 2),
   })).filter((b) => b.lines.length);
   const body = bands.slice(1);
-  const mixed = body.filter((b) => b.lines.length > 1 && !b.cuts.length && severalRows(b.lines, cols)).length;
+  const mixed = body.filter((b) => b.lines.length > 1 && !b.cuts.length && severalRows(b.lines, cols) && !stacked(b.lines, cols, true)).length; // 一组名字管着几行的，线照样分了组
   const pieces = (b) => (drawn && !b.cuts.length ? apart(b.lines, cols) : [b.lines]);
   const cut = (b) => b.cuts.length > 0 && b.cuts.length >= b.lines.length * 0.2; // 格子之间的短线够密：一行一条
   const byLine = body.reduce((n, b) => n + b.cuts.length + 1, 0) < 3 || mixed > body.length * 0.25; // 线只分了几大段，不是一行一条
   const table = bands.flatMap((b, i) => {
     if (i === 0 && bands.length > 1) return headRows(b, cols);
+    const rows = !byLine && !b.cuts.length && stacked(b.lines, cols);
+    if (rows) return rows;
     if (b.cuts.length && boxedCells(b.lines, b.cuts, cols)) return deps.gridOf(b.lines, cols) || bandRows(b.lines, b.cuts, cols);
     if (!byLine && !(b.lines.length > 1 && !b.cuts.length && severalRows(b.lines, cols))) return pieces(b).flatMap((list) => bandRows(list, b.cuts, cols));
     if (cut(b)) return bandRows(b.lines, b.cuts, cols);
@@ -199,5 +226,5 @@ export function ruledTable(p, caption, side, deps) {
   const width = Math.max(...table.map((r) => r.length));
   const several = table.filter((r) => r.filter(Boolean).length > 1).length;
   if (table.length < 2 || several < 2 || (!drawn && several < table.length * 0.4)) return null;
-  return { weak: byLine && !drawn, drawn: Boolean(drawn), table: table.map((r) => [...r, ...Array(width - r.length).fill('')]), lines };
+  return { weak: byLine && !drawn, headOnly: bands.length === 1, drawn: Boolean(drawn), table: table.map((r) => [...r, ...Array(width - r.length).fill('')]), lines };
 }

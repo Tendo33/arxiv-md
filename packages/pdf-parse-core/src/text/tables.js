@@ -181,8 +181,9 @@ function joinWrapped(rows, size) {
   const close = (i) => gaps[i - 1] <= Math.max(tight * 1.2, size * 1.05);
   const filled = (r) => r.cells.filter(Boolean).length;
   const close1 = rows.filter((r, i) => i && close(i));
+  const own = rows.filter((r, i) => i && close(i) && gaps[i - 1] > size * 0.8 && numbersUnder(r.cells, rows[i - 1].cells)).length; // 上下都是数：各是一行，只是行距不太匀
   // 行与行之间明显比行内松，挨着的那些又大多缺第一列：整张表都是多行的单元格
-  const wrapped = close1.length >= rows.length * 0.4 && close1.length < (rows.length - 1) * 0.97 && close1.filter((r) => !r.cells[0]).length >= close1.length * 0.35;
+  const wrapped = own <= close1.length * 0.5 && close1.length >= rows.length * 0.4 && close1.length < (rows.length - 1) * 0.97 && close1.filter((r) => !r.cells[0]).length >= close1.length * 0.35;
   const uneven = gaps.filter((g) => g > Math.max(tight, size) * 1.12).length >= Math.max(2, gaps.length * 0.15); // 行距有松有紧
   const out = [];
   rows.forEach((r, i) => {
@@ -190,11 +191,27 @@ function joinWrapped(rows, size) {
     const numbers = above && numbersUnder(r.cells, above.cells);
     const part = above && !numbers && close(i) && (wrapped || (!r.cells[0] && filled(r) < filled(above) && i > 1 && r.cells.some((c) => /^[\p{Ll}(]/u.test(c)) && !r.cells.some((c) => /^[-−–]?[\d.]+%?$/.test(unmarked(c))))
       || (r.cells[0] && filled(r) === 1 && /^[\p{Ll}(]/u.test(r.cells[0]) && filled(above) > 1));
-    if (numbers && uneven && close(i) && above.cells[0] && /^\p{Ll}/u.test(r.cells[0])) { // 数是新的一行，第一格还在写上面那个名字
+    if (numbers && uneven && close(i) && gaps[i - 1] <= size * 1.5 && above.cells[0] && /^\p{Ll}/u.test(r.cells[0])) { // 数是新的一行，第一格还在写上面那个名字；隔得比一行字还开的不算（「entity[T.Gemma 2]」是名字）
       above.cells[0] = joinCell(above.cells[0], r.cells[0]);
       out.push({ ...r, cells: ['', ...r.cells.slice(1)] });
     } else if (part) above.cells = above.cells.map((c, k) => joinCell(c, r.cells[k])); else out.push({ ...r });
   });
+  return out;
+}
+
+/** 「875/1307 (66.9%) vs.」下面才是「325/454 (71.6%)」：这一行好几格都没说完，下一行又没有名字，是同一行 */
+const UNFINISHED = /(?:\s(?:vs\.?|versus|and|or|of|to|with|the|plus)|[±+/=])$/i;
+const HALF_RANGE = /\d(?:,|\s?[–—]|\sto)$/; // 「0.41,」下面只有「1.45」：一个区间折了行
+function joinUnfinished(rows) {
+  const out = [];
+  for (const r of rows) {
+    const above = out.at(-1);
+    const values = above ? above.slice(1).filter(Boolean) : [];
+    const open = values.filter((c) => UNFINISHED.test(c)).length;
+    const halves = above && r.some(Boolean) && r.every((c, k) => !c || (k > 0 && HALF_RANGE.test(above[k]) && /^[-−–]?\d/.test(c)));
+    const on = halves || (open >= 2 && open >= values.length * 0.5 && !r[0] && r.every((c, k) => !c || above[k]));
+    if (on) out[out.length - 1] = above.map((c, k) => joinCell(c, r[k])); else out.push(r);
+  }
   return out;
 }
 
@@ -220,16 +237,25 @@ function gridOf(lines, given = null) {
     }
     return { y: l.y, cells: cells.map((c) => scripted([...c].sort((a, b) => a.x - b.x), base)) };
   });
-  const joined = joinWrapped(rows, size).map((r) => r.cells).filter((r) => r.some(Boolean));
+  const joined = joinUnfinished(joinWrapped(rows, size).map((r) => r.cells).filter((r) => r.some(Boolean)));
   const used = cols.map((_, i) => Boolean(given) || joined.some((r) => r[i]));
   const table = joined.map((r) => r.filter((_, i) => used[i]));
   const several = table.filter((r) => r.filter(Boolean).length > 1).length;
   return table.length >= 2 && several >= 2 && several >= table.length * 0.4 ? table : null;
 }
 
+/** 至少一半的格子有字的行：折行的碎片和小标题不算 */
+const fullRows = (rows) => rows.filter((r) => r.filter(Boolean).length >= Math.max(2, r.length / 2)).length;
+
 /** 前 n 行按列合成一行，去掉空白：同一个表头，这一页折成两行、那一页写在一行，也算一样 */
 const headKey = (rows, n) => rows[0].map((_, k) => rows.slice(0, n).map((r) => r[k] || '').join('')).join('\u0001').replace(/\s+/g, '').toLowerCase();
 const HEAD_ROWS = [3, 2, 1];
+
+/** 表格写到页边时把页眉页脚也读了进来：从外头去掉。读的时候留着它，挨着页脚的小标题才不会被当成表格外的字 */
+function offMargin(got, isMargin) {
+  const lines = got.lines.filter((l) => !isMargin(l));
+  return lines.length === got.lines.length ? got : { ...got, lines, rows: Math.min(got.rows, lines.length) };
+}
 
 /**
  * 表格写到页底、下一页接着写，又没有再印一遍表注：从下一页最上面一行读起，左右边和列数都对得上才接。
@@ -292,7 +318,8 @@ export function findTables(pages, { linesOf, body, font, isMargin = () => false 
         const i = lines.findIndex((l) => Math.abs(l.y - caption.y) < l.size * 0.5);
         if (i < 0) continue;
         const from = { i, y: lines[i].y };
-        options.push({ below: withoutProse(p, 'below', grow(lines, from, 1, shown)), above: withoutProse(p, 'above', grow(lines, from, -1, shown)) });
+        const grown = (name, step) => withoutProse(p, name, offMargin(grow(lines, from, step, shown), (l) => isMargin(p, l)));
+        options.push({ below: grown('below', 1), above: grown('above', -1) });
       }
       // 表注只占半栏：旁边那半也得是表格，才当成横跨两栏的表；是正文、是另一张表的，只在这一栏里找
       const across = (o) => {
@@ -309,7 +336,7 @@ export function findTables(pages, { linesOf, body, font, isMargin = () => false 
         return t && withoutProse(p, side, t) === t ? { ...t, rows: t.table.length } : null; // 圈进了正文：没画底线，借了页脚的线
       };
       // 线一行一条的听线的；只画了表头和底的，线说明不了哪里分行，照旧按字距，找不到才用线圈出来的那一块
-      const side = (name) => { const t = ruled(name); if (t?.drawn) return t; const o = most(name); if (o.rows < 2 || !t) return t || o; const wide = gridOf(o.lines)?.[0].length || 0; return wide && (t.weak || wide > t.table[0].length) ? o : t; }; // 按字距读过了头、分不出列：听线的
+      const side = (name) => { const t = ruled(name); const o = most(name); if (t?.drawn && !(t.headOnly && o.rows > t.rows + 2)) return t; if (o.rows < 2 || !t) return t || o; const wide = gridOf(o.lines)?.[0].length || 0; if (t.headOnly) return o; const cutShort = name === 'below' && wide <= t.table[0].length && fullRows(t.table) > fullRows(gridOf(o.lines) || []) * 1.3 + 1; if (cutShort) return { ...t, rows: o.rows }; return wide && (t.weak || wide > t.table[0].length) ? o : t; }; // 按字距读过了头、分不出列，或者读到一半就断了：听线的。往上找时线会把隔壁那张表一起圈进来，不算
       found.push({ page, caption, below: side('below'), above: side('above') });
     }
   });

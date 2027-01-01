@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Text read from a PDF: fewer tables with their rows mixed up. Groups with their name halfway between the rows (“Gender”: Female, Male; before and after) used to be squeezed into one row, so a number no longer matched its name. Tables that stopped halfway are read to their end, a cell that goes on in the next line (“875/1307 vs.”, “0.41,”) stays one cell, and page footers no longer end up as table rows.
 - Text read from a PDF: more of the section headings are found, so the outline is closer to the paper's own. Headings over two or three lines, numbered ones on the same line as their text (“2.2.1 …”, PLOS) and the statements after the text (author contributions, data availability; BMJ, MDPI) used to end up inside a paragraph. The statements no longer count as part of the conclusion.
 - Preview page: one click keeps a single section. Point at a row in the outline and its length turns into “Only”; a second click brings everything back. Works for answers and list items too, and from the keyboard.
 - Text read from a PDF: references keep their numbers (“[12] Li E, …”), so a citation in the text can be matched to its entry; they used to be a list without numbers. In lists sorted by name every reference is its own entry, where a whole column could end up as one paragraph (Wiley, Frontiers). Reference lists from BMJ journals are split the same way.
