@@ -136,6 +136,22 @@ const PAGES = {
     await preview.waitForTimeout(500);
     const width = await preview.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.ok(width[0] <= width[1], `390px 宽时横向滚动：${width}`);
+    // 宽表格：宽窗口里用上旁边的空白，窄窗口里标明还能滑，第一列不动。这篇的表不宽，把列复制几份
+    const box = preview.locator('article .wide').first();
+    await box.evaluate((el) => { for (const row of el.querySelector('table').rows) { const cells = [...row.cells].slice(1); for (let i = 0; i < 7; i += 1) row.append(...cells.map((cell) => cell.cloneNode(true))); } });
+    await preview.setViewportSize({ width: 2400, height: 844 });
+    await preview.waitForTimeout(500);
+    await preview.waitForFunction(() => document.querySelector('article .wide').matches('.wider:not(.slides)'), undefined, { timeout: 5000 });
+    const cut = await box.evaluate((el) => el.querySelector('table').getBoundingClientRect().right - el.closest('section').getBoundingClientRect().right);
+    assert.ok(cut <= 2, `宽窗口里表格仍被切掉 ${cut}px`);
+    await preview.setViewportSize({ width: 390, height: 844 });
+    await preview.waitForFunction(() => document.querySelector('article .wide').matches('.slides.more-after[tabindex="0"]'), undefined, { timeout: 5000 });
+    const names = () => box.evaluate((el) => el.querySelector('.pinned').getBoundingClientRect().left);
+    const before = await names();
+    await box.focus();
+    await preview.keyboard.press('ArrowRight');
+    await preview.waitForFunction(() => document.querySelector('article .wide').matches('.more-before'), undefined, { timeout: 5000 });
+    assert.ok(Math.abs(await names() - before) <= 1, '滑动后第一列没有留在原处');
     assert.deepEqual(errors, []);
 
     // 不开弹窗，在页面上问：指一下按钮就列出问题，点一个就复制好并打开网站；Esc 收起

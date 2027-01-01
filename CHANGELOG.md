@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Preview page: a table wider than the text uses the empty margin beside it, then slightly smaller type. One that still does not fit fades at the side where more columns wait, keeps its first column in view, and slides with the arrow keys. Before, the columns on the right were cut off without a sign.
 - On the preview page a group that covers several columns is written once above them, as in the paper. The saved note keeps the full name in every column, for the AI.
 - A title across the whole table (“Panel A: …”) stands above the table, so the names of the columns are the header. Blank rows that only add space are left out; they used to separate a group from the columns under it.
 - Tables in PDFs lose and mix up less. Columns on the right no longer fall out of a table that spans both columns of the page; a p value written once for several rows has its own column instead of sticking to the number beside it; cells marked with a box no longer squeeze the other columns into one cell; two-column tables of participants and quotes are tables. Running text below a table, or on the page after it, no longer ends up inside the table.
