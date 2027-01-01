@@ -12,11 +12,13 @@ const root = path.resolve(__dirname, '..');
 const dist = process.env.E2E_DIST || path.join(root, 'dist');
 const { chromium } = createRequire(path.join(process.env.E2E_PLAYWRIGHT_DIR || root, 'package.json'))('playwright');
 const PAPER = 'https://arxiv.org/html/2305.18290';
+const SECOND = 'https://arxiv.org/html/2401.00002';
 const AUTHOR = 'https://arxiv.org/a/doe_j_1';
 const LIST = 'https://arxiv.org/list/cs.CL/new';
 const entry = (n) => `<dt><a href="/abs/2612.${n}">arXiv:2612.${n}</a> [<a href="/pdf/2612.${n}">pdf</a>, <a href="https://arxiv.org/html/2612.${n}v1">html</a>]</dt><dd><div class="list-title mathjax">Title: Paper ${n}</div><div class="list-authors">Jane Doe</div></dd>`;
 const PAGES = {
   [PAPER]: fs.readFileSync(path.join(root, 'tests/fixtures/papers/2305.18290.html'), 'utf8'),
+  [SECOND]: fs.readFileSync(path.join(root, 'tests/fixtures/papers/2305.18290.html'), 'utf8'),
   [AUTHOR]: `<dl><div class="mathjax">${entry(10001)}</div><div class="mathjax">${entry(10002)}</div></dl>`,
   [LIST]: `<dl>${Array.from({ length: 130 }, (_, i) => entry(20001 + i)).join('')}</dl>`,
 };
@@ -61,6 +63,33 @@ const PAGES = {
     assert.match(await batch.textContent('#pickAdd'), /room for 0/);
     await batch.evaluate(() => chrome.runtime.sendMessage({ type: 'BATCH', op: 'pause' }));
 
+    // 有没存成的：按钮只数值得重试的，其余的给出入口（不点重试，不去请求 arXiv）
+    const failures = await ctx.newPage();
+    await failures.goto(`${base}/batch.html`);
+    await failures.evaluate(() => chrome.storage.local.set({ batchExport: { status: 'idle', reason: '', folder: '', items: [
+      { id: '2401.00001', title: 'Saved', state: 'done', path: 'a.md' }, { id: '2401.00002', title: 'Busy', state: 'failed', code: 'SOURCE_BUSY' }, { id: '2401.00003', title: 'Scan', state: 'failed', code: 'pdf_no_text' }] } }));
+    await failures.waitForSelector('#list .ways a');
+    assert.equal(await failures.textContent('#retry'), 'Retry 1');
+    assert.ok(await failures.isVisible('#hopeless'));
+    assert.equal(await failures.locator('#list .ways a').first().getAttribute('href'), 'https://arxiv.org/pdf/2401.00003');
+    assert.deepEqual(await failures.locator('#list li').evaluateAll((rows) => rows.map((li) => li.dataset.state)), ['failed', 'failed', 'done']);
+    // 存好的文件点得开；真的删掉以后说明不在了
+    const fileId = await sw.evaluate(() => chrome.downloads.download({ url: 'data:text/markdown,hello', filename: 'e2e-open.md' }));
+    await failures.waitForFunction(async (id) => (await chrome.downloads.search({ id }))[0]?.state === 'complete', fileId, { timeout: 10000 });
+    await failures.evaluate((id) => {
+      chrome.downloads.show = (x) => { window.shown = x; };
+      return chrome.storage.local.set({ batchExport: { status: 'idle', reason: '', folder: '', items: [{ id: '2401.00001', title: 'Saved', state: 'done', path: 'e2e-open.md', target: 'download', downloadId: id }] } });
+    }, fileId);
+    await failures.click('#list .file');
+    assert.equal(await failures.evaluate(() => window.shown), fileId);
+    assert.ok(await failures.isVisible('#show'));
+    await sw.evaluate((id) => chrome.downloads.removeFile(id), fileId);
+    await failures.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await failures.waitForSelector('#list .gone', { timeout: 10000 });
+    assert.match(await failures.textContent('#list .gone'), /e2e-open\.md was moved or deleted/);
+    await failures.evaluate(() => chrome.runtime.sendMessage({ type: 'BATCH', op: 'clear' }));
+    await failures.close();
+
     const paper = await ctx.newPage();
     await paper.goto(PAPER);
     await paper.waitForTimeout(1500);
@@ -76,6 +105,26 @@ const PAGES = {
     await preview.waitForFunction((n) => [...document.querySelectorAll('article > section')].slice(1).filter((s) => s.childElementCount > 1).length === n, total, { timeout: 20000 });
     assert.equal(await preview.locator('.katex-error').count(), 0);
     assert.ok(await preview.locator('article math').count() > 5);
+    // 按问题挑：勾好要带的部分，复制出去的是「问题 + 节选 + 没带上什么」
+    const redo = preview.locator('[data-ask="redo"]');
+    await redo.click();
+    assert.equal(await redo.getAttribute('aria-pressed'), 'true');
+    const asked = await preview.locator('nav li input:checked').count();
+    assert.ok(asked > 1 && asked < total, `按问题勾了 ${asked}/${total}`);
+    assert.equal(await preview.textContent('#copy'), 'Copy and open ChatGPT');
+    // 读剪贴板会弹授权框，没人点就一直等：改成记下写进去的内容
+    await preview.evaluate(() => { const write = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (text) => { window.copiedText = text; return write(text); }; });
+    await preview.click('#ask-site');
+    await preview.click('[data-site="none"]'); // 只复制，不打开网站
+    assert.equal(await preview.textContent('#copy'), 'Copy for AI');
+    await preview.click('#copy');
+    await preview.waitForSelector('#status.is-good', { timeout: 10000 });
+    const pasted = await preview.evaluate(() => window.copiedText);
+    assert.match(pasted, /^I want to reproduce this\..*\n\n---\n/);
+    assert.match(pasted, /This is an excerpt\. Left out: .*References/);
+    await redo.click(); // 再点一次就取消，全部勾回来
+    assert.equal(await preview.locator('nav li input:checked').count(), total);
+    assert.equal(await preview.textContent('#copy'), 'Copy');
     const everything = preview.locator('nav .tools button').last();
     await everything.click(); // None
     assert.match(await preview.textContent('#summary'), new RegExp(`0 of ${total}|0/${total}`));
@@ -88,6 +137,60 @@ const PAGES = {
     const width = await preview.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.ok(width[0] <= width[1], `390px 宽时横向滚动：${width}`);
     assert.deepEqual(errors, []);
+
+    // 不开弹窗，在页面上问：指一下按钮就列出问题，点一个就复制好并打开网站；Esc 收起
+    await paper.bringToFront();
+    const corner = (q) => paper.locator(`#arxiv-md-page-button ${q}`);
+    await corner('.ball').hover();
+    await corner('[data-act="ask"]').hover();
+    await corner('[data-ask="core"]').waitFor({ state: 'visible', timeout: 5000 });
+    await sw.evaluate(() => chrome.storage.local.set({ askSite: 'claude' })); // 前面选过「只复制」，记住了；页面上已经画好的也要跟着换
+    await sw.evaluate(() => { globalThis.realCreate = chrome.tabs.create; globalThis.opened = []; chrome.tabs.create = async (tab) => { globalThis.opened.push(tab.url); return {}; }; }); // 只记下要打开哪里，不真的访问
+    await corner('[data-ask="core"]').click();
+    // 备好之前就写明会打开哪个网站；很快备好时这张卡片可能已经换掉
+    const during = await corner('.card').textContent();
+    assert.match(during, /Then paste it into Claude|Question and text copied/);
+    await corner('.card:not([data-tone="working"])').waitFor({ timeout: 60000 });
+    assert.match(await corner('.card').textContent(), /Question and text copied/);
+    assert.deepEqual(await sw.evaluate(() => globalThis.opened), ['https://claude.ai/new']);
+    await sw.evaluate(async () => { chrome.tabs.create = globalThis.realCreate; await chrome.storage.local.set({ askSite: 'none' }); }); // 后面的弹窗也不要真的打开网站
+
+    // 弹窗：连同另一个标签页里的论文一起问，合成一份、编好号
+    const second = await ctx.newPage();
+    await second.goto(SECOND);
+    await second.waitForTimeout(1500);
+    const popup = await ctx.newPage();
+    await popup.addInitScript((active) => {
+      const query = chrome.tabs.query.bind(chrome.tabs); // 弹窗在这里是普通标签页，当前页要指给它
+      chrome.tabs.query = async (q) => (q.active ? [active] : query(q));
+      window.close = () => {};
+      for (const name of ['write', 'writeText']) {
+        const write = navigator.clipboard[name].bind(navigator.clipboard);
+        navigator.clipboard[name] = async (what) => { window.copiedText = typeof what === 'string' ? what : await (await what[0].getType('text/plain')).text(); return write(what); };
+      }
+    }, { id: tab, index: 0, url: PAPER, title: 'DPO', status: 'complete' });
+    await popup.goto(`${base}/popup.html`);
+    await popup.check('#together', { timeout: 10000 });
+    assert.match(await popup.textContent('.ask-many'), /Also ask about: /);
+    await popup.click('[data-ask="compare"]');
+    await popup.waitForFunction(() => window.copiedText, null, { timeout: 60000 });
+    const together = await popup.evaluate(() => window.copiedText);
+    assert.deepEqual(together.match(/^===== Text \d of \d/gm), ['===== Text 1 of 2', '===== Text 2 of 2']);
+    assert.match(together, /^Compare these papers/);
+    // 自己写了一半就关了弹窗：再打开还在，论文页上圆按钮的面板里也在
+    await popup.reload();
+    await popup.fill('#question', 'How many samples were used?', { timeout: 10000 });
+    await popup.waitForTimeout(300);
+    await popup.reload();
+    await popup.waitForFunction(() => document.querySelector('#question')?.value, null, { timeout: 10000 });
+    assert.equal(await popup.inputValue('#question'), 'How many samples were used?');
+    await paper.bringToFront();
+    await paper.mouse.move(5, 5);
+    await corner('.ball').hover();
+    await corner('[data-act="ask"]').hover();
+    await corner('#question').waitFor({ state: 'visible', timeout: 5000 });
+    await paper.waitForTimeout(300);
+    assert.equal(await corner('#question').inputValue(), 'How many samples were used?');
     console.log('e2e pick: PASS');
     code = 0;
   } catch (e) {

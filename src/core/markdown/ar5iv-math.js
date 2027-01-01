@@ -1,12 +1,55 @@
 import logger from '../../utils/logger.js';
+import { DRAWING_CLASS } from './paper-drawings.js';
 
 const MATHML_CLEANUP_SELECTOR = 'semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation,apply,csymbol,ci,cn';
 const MATHML_ARTIFACT_SELECTOR = 'math,semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation';
 const FONT_SIZE_RE = /\\(?:footnotesize|scriptsize|tiny|small|normalsize|large|Large|LARGE|huge|Huge|bigskip|medskip|smallskip)(?:\s+|(?=\\)|(?=[^a-zA-Z]))/g;
-const FONT_CMD_RE = /\\(?:bm|boldsymbol|mathbf|mathbb|mathcal|mathrm|mathit|mathsf|mathtt|mathfrak|boxed)\s*\{([^{}]*)\}/;
-const FONT_CMD_GLOBAL_RE = /\\(?:bm|boldsymbol|mathbf|mathbb|mathcal|mathrm|mathit|mathsf|mathtt|mathfrak|boxed)\s*\{([^{}]*)\}/g;
+const FONT_CMD_RE = /\\(?:bm|boldsymbol|mathbf|mathbb|mathcal|mathrm|mathit|mathsf|mathtt|mathfrak|boxed|operatorname\*?)\s*\{([^{}]*)\}/;
+const FONT_CMD_GLOBAL_RE = /\\(?:bm|boldsymbol|mathbf|mathbb|mathcal|mathrm|mathit|mathsf|mathtt|mathfrak|boxed|operatorname\*?)\s*\{([^{}]*)\}/g;
+
+// 标准 LaTeX 就有的函数名，KaTeX 和 MathJax 都认，页面上也显示成同名文字
+const KNOWN_NAMES = new Set((
+  'arccos arcsin arctan arctg arcctg arg argmax argmin bmod ch cos cosec cosh cot cotg coth csc ctg cth deg det diag dim exp '
+  + 'gcd hom inf injlim ker lg lim liminf limsup ln log max min mod plim pmod pod Pr projlim rank sec sgn sh sign sin sinh sup '
+  + 'tan tanh tg th tr Tr varinjlim varliminf varlimsup varprojlim'
+).split(' '));
+
+/**
+ * 作者自己定义的命令（\codim、\val、\ssc）在 Obsidian 里不存在，整条公式会报错。
+ * 页面的 MathML 里有它显示出来的字，照着换成 \operatorname{…}：先认同名的（\val → val），
+ * 再认只差前缀的（\ssc → sc）；后一种要求这个字在源码里别处没写过，免得认错。
+ */
+export function nameCustomCommands(latex, mathEl) {
+  const commands = new Set(Array.from(latex.matchAll(/\\\\|\\([a-zA-Z]{2,})/g), (m) => m[1]).filter((name) => name && !KNOWN_NAMES.has(name)));
+  if (!commands.size) return latex;
+  const shown = new Map();
+  mathEl.querySelectorAll('mi').forEach((mi) => {
+    const text = mi.textContent.trim();
+    if (!/^[a-zA-Z]{2,}$/.test(text) || KNOWN_NAMES.has(text)) return;
+    const under = /^munder(over)?$/i.test(mi.parentElement?.tagName || '') && mi.parentElement.firstElementChild === mi;
+    shown.set(text, under || shown.get(text) || false);
+  });
+  if (!shown.size) return latex;
+  const names = new Map();
+  shown.forEach((under, text) => {
+    if (commands.has(text)) { names.set(text, [text, under]); return; }
+    if (new RegExp(`(?<![\\\\a-zA-Z])${text}(?![a-zA-Z])`).test(latex)) return;
+    const close = Array.from(commands).filter((name) => name.endsWith(text) && name.length - text.length === 1);
+    if (close.length === 1) names.set(close[0], [text, under]);
+  });
+  if (!names.size) return latex;
+  return latex.replace(/([_^]\s*)?(\\\\|\\([a-zA-Z]{2,}))/g, (match, script, _, name) => {
+    if (!names.has(name)) return match;
+    const [text, under] = names.get(name);
+    const out = `\\operatorname${under ? '*' : ''}{${text}}`;
+    return script ? `${script}{${out}}` : out;
+  });
+}
 
 export function isBlockFormula(mathEl, latex) {
+  // 图上的标注：和别的标注排在一行里
+  if (mathEl.closest(`.${DRAWING_CLASS}`)) return false;
+
   // 1. 显式 display="block" 属性
   const displayAttr = mathEl.getAttribute('display');
   if (displayAttr === 'block') return true;
@@ -68,10 +111,10 @@ export function preprocessMathElements(doc) {
     const alttext = mathEl.getAttribute('alttext');
 
     if (alttext) {
-      let latex = alttext.trim();
+      let latex = nameCustomCommands(alttext.trim(), mathEl);
       const isBlock = isBlockFormula(mathEl, latex);
 
-      if (isBlock && latex.startsWith('\\displaystyle')) {
+      if (latex.startsWith('\\displaystyle') && (isBlock || mathEl.closest(`.${DRAWING_CLASS}`))) {
         latex = latex.replace(/^\\displaystyle\s*/, '');
       }
 
@@ -84,10 +127,10 @@ export function preprocessMathElements(doc) {
         'annotation[encoding="application/x-tex"]',
       );
       if (annotation && annotation.textContent) {
-        let latex = annotation.textContent.trim();
+        let latex = nameCustomCommands(annotation.textContent.trim(), mathEl);
         const isBlock = isBlockFormula(mathEl, latex);
 
-        if (isBlock && latex.startsWith('\\displaystyle')) {
+        if (latex.startsWith('\\displaystyle') && (isBlock || mathEl.closest(`.${DRAWING_CLASS}`))) {
           latex = latex.replace(/^\\displaystyle\s*/, '');
         }
 
@@ -212,6 +255,9 @@ export function cleanLatexFormula(latex) {
   // dsfont / bbm 宏包的双线体（指示函数 \mathds{1}），KaTeX 和 MathJax 都不认
   result = result.replace(/\\math(?:ds|bbm)(?![a-zA-Z])/g, '\\mathbb');
 
+  // units 宏包的斜分数，KaTeX 和 MathJax 都不认
+  result = result.replace(/\\nicefrac(?![a-zA-Z])\s*(?:\[[^\]]*\])?/g, '\\tfrac');
+
   // 6b. KaTeX 不支持的文本命令 / 交叉引用
   result = result.replace(/\\textsc\b/g, '\\text');
   result = result.replace(/\\textnormal(?![a-zA-Z])/g, '\\text');
@@ -230,6 +276,7 @@ export function cleanLatexFormula(latex) {
   // LaTeXML 自己的章节号命令，和 KaTeX、MathJax 不认的 \qed
   result = result.replace(/\\lx@sectionsign(?![a-zA-Z@])\s*/g, '\\S ');
   result = result.replace(/\\qed(?![a-zA-Z])/g, '\\square');
+  result = result.replace(/\\(?:lx@inpgf@)?ignorespaces(?![a-zA-Z@])\s*/g, '');
   result = convertPlainTexArrays(result);
 
   // 6c. \text{3$\times$3} 这类文本组里的行内 $...$ 会破坏 Markdown 公式定界符，拆成 }…\text{
@@ -251,12 +298,16 @@ export function restoreMathPlaceholders(markdown, mathMap) {
   if (!mathMap || mathMap.size === 0) return markdown;
   // 单次扫描：一条正则匹配全部占位符再查表，替代逐个 new RegExp 全文替换（O(N·L) → O(L)）
   const rendered = new Map();
-  return markdown.replace(
-    /MATH(BLOCK|INLINE)START\d+MATH\1END/g,
-    (ph) => {
+  // 紧挨着的行内公式之间补一个空格：$a$$b$$c$ 里的 $$b$$ 会被当成独立公式，前后两条跟着坏掉
+  return markdown.replace(/(MATHINLINESTART\d+MATHINLINEEND)(?=MATHINLINESTART)/g, '$1 ').replace(
+    /MATHINLINESTART\d+MATHINLINEEND(?:\d+(?:,\d{3}(?!\d))*(?:\.\d+)?)?|MATHBLOCKSTART\d+MATHBLOCKEND/g,
+    (found) => {
+      // 结束的 $ 后面紧跟数字时，Obsidian 不认它是公式（32$\times$32）：把数字并进公式，成为 32$\times32$
+      const [, ph, digits] = /^(.*END)([\d.,]*)$/.exec(found);
+      if (digits && mathMap.has(ph)) return `$${cleanLatexFormula(mathMap.get(ph).latex).trim()}${digits.replace(/,/g, '{,}')}$`;
       if (rendered.has(ph)) return rendered.get(ph);
       const value = mathMap.get(ph);
-      if (!value) return ph;
+      if (!value) return found;
       const latex = cleanLatexFormula(value.latex).trim();
       // 函数替换保留字面 $，字符串替换会把 $$ 当成一个 $
       const out = value.isBlock ? `$$${latex}$$` : `$${latex}$`;

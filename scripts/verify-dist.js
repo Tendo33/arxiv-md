@@ -21,7 +21,7 @@ if (!fs.existsSync(manifestPath)) {
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const errors = verifyBackground(manifest, target);
 if (target === 'chrome' && Array.isArray(manifest.permissions) && manifest.permissions.includes('offscreen')) {
-  for (const rel of ['offscreen.html', 'offscreen.js']) {
+  for (const rel of ['offscreen.html', 'offscreen.js', 'pdf-text.js']) {
     if (!fs.existsSync(path.join(dist, rel))) errors.push(`Chrome 产物声明了 offscreen 权限，但缺少 ${rel}`);
   }
 }

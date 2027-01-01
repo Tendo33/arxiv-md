@@ -3,7 +3,7 @@ import { translations } from '../src/config/locales';
 const { zh } = translations;
 
 test('进行态统一「正在…」，动词用「导出」', () => {
-  expect(zh.content_progress_checking).toBe('正在查找 HTML 版本…');
+  expect(zh.content_progress_checking).toBe('正在找论文正文…');
   expect(zh.content_progress_parsing).toBe('{provider} 正在解析…');
 });
 test('zh 文案里没有「X中…」进行态', () => {

@@ -47,6 +47,7 @@ export function openPage(html, { url = 'https://arxiv.org/abs/2401.00001', sync 
     innerWidth: 1280, innerHeight: 800, addEventListener: () => {}, removeEventListener: () => {},
   });
   Object.defineProperty(global, 'navigator', { configurable: true, value: { userAgent, onLine: true, language: 'zh-CN', clipboard: { writeText: jest.fn(async () => {}) } } });
+  const watching = new Set();
   global.chrome = {
     commands: { getAll: async () => [{ name: 'convert-current-paper', shortcut: 'Alt+Shift+M' }] },
     downloads: { show: jest.fn(), download: jest.fn() },
@@ -54,11 +55,12 @@ export function openPage(html, { url = 'https://arxiv.org/abs/2401.00001', sync 
     ...chrome,
     tabs: { query: async () => [{ id: 1, url, title: 'T', status: 'complete' }], sendMessage: jest.fn(async () => ({ received: true })), create: jest.fn(), update: jest.fn(async () => {}), reload: jest.fn(async () => {}), onUpdated: { addListener() {} }, ...chrome.tabs },
     runtime: { getManifest: () => ({ version: '1.0' }), getURL: (p) => `chrome-extension://x/${p}`, sendMessage: jest.fn(async () => ({ success: true, tasks: [] })), onMessage: { addListener: () => {} }, lastError: null, ...chrome.runtime },
-    storage: { sync: storageArea({ language: 'zh', ...sync }), local: storageArea(local), session: storageArea({}), onChanged: { addListener: () => {}, removeListener: () => {} } },
+    storage: { sync: storageArea({ language: 'zh', ...sync }), local: storageArea(local), session: storageArea({}), onChanged: { addListener: (f) => watching.add(f), removeListener: (f) => watching.delete(f) } },
   };
   const $ = (id) => document.getElementById(id);
   return {
     window, document, $,
+    changed: async (area, key, newValue) => { for (const f of watching) f({ [key]: { newValue } }, area); await flush(); },
     click: async (id) => { const el = typeof id === 'string' ? $(id) : id; el.dispatchEvent(new window.Event('click', { bubbles: true })); await flush(); },
     text: (id) => ($(id) && !$(id).closest('[hidden]') ? $(id).textContent : null),
   };

@@ -8,6 +8,7 @@ import ar5ivConverter from './converter/ar5iv-converter';
 import { arxivApiUrl, parseArxivAtom, yearFromArxivId } from './arxiv-api';
 import { buildFrontMatter, generateFilename } from './export-options';
 import { buildArxivBibtex } from '@core/bibtex';
+import { withdrawnLine } from './withdrawn';
 
 /**
  * Build a fallback Markdown document from metadata + abstract when a paper has no HTML version.
@@ -28,12 +29,14 @@ export function buildAbstractFallbackMarkdown(meta = {}, exportOptions = {}) {
       year,
       url,
       categories: meta.categories,
+      withdrawn: meta.withdrawn,
     }, exportOptions)
     : '';
   const authorLine = authors.length ? `**Authors:** ${authors.join(', ')}\n\n` : '';
   const linkLine = url ? `**arXiv:** [${arxivId}](${url}) · [PDF](https://arxiv.org/pdf/${arxivId}.pdf)\n\n` : '';
   const abstractBody = meta.abstract ? `## Abstract\n\n${meta.abstract}\n` : '';
-  const baseContent = `${fm}# ${title}\n\n${authorLine}${linkLine}${abstractBody}`;
+  const gone = meta.withdrawn ? `${withdrawnLine(meta.withdrawn, arxivId)}\n\n` : '';
+  const baseContent = `${fm}# ${title}\n\n${gone}${authorLine}${linkLine}${abstractBody}`;
   const content = exportOptions.appendBibtex
     ? `${baseContent.trimEnd()}\n\n## BibTeX\n\n\`\`\`bibtex\n${buildArxivBibtex({ arxivId, title, authors, year }).trim()}\n\`\`\`\n`
     : baseContent;
@@ -59,8 +62,8 @@ async function fetchPaperInfo(arxivId, fetchImpl) {
   try {
     const response = await fetchWithTimeout(arxivApiUrl(arxivId), {}, { fetchImpl });
     if (!response.ok) throw new Error(`arXiv API returned ${response.status}`);
-    const { title, authors, year, abstract, subjects } = parseArxivAtom(await response.text());
-    return { ...known, title, authors, year: year || known.year, abstract, subjects };
+    const { title, authors, year, abstract, subjects, withdrawn } = parseArxivAtom(await response.text(), arxivId);
+    return { ...known, title, authors, year: year || known.year, abstract, subjects, ...(withdrawn ? { withdrawn } : {}) };
   } catch (error) {
     // 元数据只是补充，正文仍可能拿得到
     logger.warn(`arXiv API metadata unavailable for ${arxivId}:`, error?.message || error);
@@ -83,7 +86,7 @@ export async function exportArxivPaper({ arxivId, options = {}, requireHtml = fa
       fetchImpl,
     });
   } catch (error) {
-    if (requireHtml || (!paperInfo.title && !paperInfo.abstract)) throw error;
+    if (requireHtml || (!paperInfo.title && !paperInfo.abstract)) throw Object.assign(error, { paperInfo }); // 题录已经查到，改读 PDF 时用得上
     logger.info(`No usable HTML for ${arxivId}, returning the abstract:`, error?.message || error);
     return buildAbstractFallbackMarkdown(paperInfo, options);
   }

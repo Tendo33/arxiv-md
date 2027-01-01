@@ -63,18 +63,6 @@ export function estimateMarkdownStats(markdown) {
   return { chars, words, estimatedTokens, readingMinutes };
 }
 
-/**
- * Format an estimated token count into a compact label (e.g. "~4.2k tokens").
- * @param {number} tokens
- * @returns {string}
- */
-export function formatTokenCount(tokens) {
-  const n = Number(tokens) || 0;
-  if (n >= 10000) return `~${Math.round(n / 1000)}k tokens`;
-  if (n >= 1000) return `~${(n / 1000).toFixed(1).replace(/\.0$/, '')}k tokens`;
-  return `~${n} tokens`;
-}
-
 const CITEKEY_STOP_WORDS = new Set([
   'a', 'an', 'the', 'of', 'on', 'in', 'for', 'to', 'and', 'or', 'by', 'with', 'from', 'at', 'as', 'into', 'via', 'using', 'towards', 'toward',
 ]);
@@ -314,6 +302,7 @@ export function buildFrontMatter(meta = {}, options = {}) {
       `source: ${meta.source || 'arxiv'}`,
       authors,
       year ? `year: ${year}` : '',
+      meta.withdrawn ? 'status: withdrawn' : '',
     ];
     if (meta.url) {
       lines.push(`url: ${escapeYamlString(meta.url)}`);
@@ -342,6 +331,7 @@ export function buildFrontMatter(meta = {}, options = {}) {
   if (url) lines.push(`url: ${yamlQuote(url)}`);
   if (authors) lines.push(authors);
   if (year) lines.push(`year: ${year}`);
+  if (meta.withdrawn) lines.push('status: withdrawn');
   lines.push('source: "arxiv"');
   lines.push(`saved_at: ${yamlQuote(savedAt)}`);
   if (tags.length > 0) {

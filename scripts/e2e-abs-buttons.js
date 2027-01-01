@@ -2,6 +2,7 @@
 // 摘要页按钮 e2e：干净 profile 加载 dist，把 arxiv.org/abs/2401.00001 路由到离线 fixture，其余请求一律拦下。
 // 1. 点按钮、出进度和结果时，按钮不移位，320 宽也不横向滚动。
 // 2. 设成「总是解析 PDF」并填了 Key 时，点一下就建任务：不打开新页面，也不再确认一次。
+// 3. 作者撤回的论文：页面认得出来，复制出去的笔记开头写明。
 // 运行：E2E_PLAYWRIGHT_DIR=… CHROME_PATH=… xvfb-run -a node scripts/e2e-abs-buttons.js
 const assert = require('assert/strict');
 const fs = require('fs');
@@ -14,6 +15,8 @@ const dist = process.env.E2E_DIST || path.join(root, 'dist');
 const { chromium } = createRequire(path.join(process.env.E2E_PLAYWRIGHT_DIR || root, 'package.json'))('playwright');
 const ABS = 'https://arxiv.org/abs/2401.00001';
 const FIXTURE = fs.readFileSync(path.join(root, 'tests/fixtures/abs/abs-2401.00001.html'), 'utf8');
+
+const PAPER = `<article class="ltx_document"><h1 class="ltx_title ltx_title_document">Withdrawn work</h1><section class="ltx_section"><h2 class="ltx_title">1 Intro</h2><div class="ltx_para"><p class="ltx_p">${'The body of the earlier version. '.repeat(40)}</p></div></section></article>`;
 
 async function run(lang, storage, check) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-e2e-abs-'));
@@ -56,6 +59,26 @@ async function run(lang, storage, check) {
         const over = await page.evaluate(() => { const strip = document.getElementById('arxiv-md-strip').shadowRoot.querySelector('.strip'); return strip.scrollWidth - strip.clientWidth; });
         assert.ok(over <= 0, `${lang}@${width}：按钮超出 ${over}px`);
       }
+    });
+    // 正文一直下不来：能取消，说清没有保存，按钮马上能再用
+    await run(lang, {}, async ({ ctx, sw, page }) => {
+      await ctx.route(/\/html\/|ar5iv/, () => {});
+      await page.click('#arxiv-md-strip #markdown');
+      await page.locator('#arxiv-md-strip .card .cancel').click({ timeout: 15000 });
+      await page.locator('#arxiv-md-strip .card:not([data-tone="working"])').waitFor({ timeout: 3000 });
+      assert.match(await page.locator('#arxiv-md-strip .card').textContent(), /已取消，没有保存|Canceled, nothing was saved/);
+      assert.equal(await page.locator('#arxiv-md-strip #markdown').isEnabled(), true);
+      assert.equal((await sw.evaluate(() => chrome.downloads.search({}))).length, 0);
+    });
+    await run(lang, {}, async ({ ctx, sw, page }) => {
+      await ctx.route(ABS, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: FIXTURE.replace('<div id="abs">', (m) => `${m}<span class="error">This paper has been withdrawn by A B</span>`) }));
+      await ctx.route(/\/html\/2401\.00001/, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: PAPER }));
+      await page.reload();
+      await page.locator('#arxiv-md-strip #markdown').waitFor({ timeout: 15000 });
+      const send = (message) => sw.evaluate(async ([url, m]) => chrome.tabs.sendMessage((await chrome.tabs.query({})).find((x) => x.url === url).id, m), [ABS, message]);
+      assert.equal((await send({ type: 'PAGE_FACTS' })).withdrawn.reason, 'This paper has been withdrawn by A B');
+      const copied = await send({ type: 'TRIGGER_CONVERSION', mode: 'copy', reply: true });
+      assert.match(copied.markdown || JSON.stringify(copied), /status: withdrawn[\s\S]*# Withdrawn work\n\n> \*\*Withdrawn \/ 已撤回\*\*/);
     });
     for (const provider of ['paddleocr', 'mineru']) {
       await run(lang, { sync: { conversionMode: 'always', pdfProvider: provider }, local: { providerKeys: { [provider]: 'fixture-not-a-real-key' } } }, async ({ ctx, sw, page }) => {

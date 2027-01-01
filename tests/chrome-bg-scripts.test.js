@@ -71,6 +71,7 @@ test('verify-dist CLI：Chrome 产物带 scripts 时以 1 退出，Firefox 源�
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifestForTarget(src, 'chrome')));
   fs.writeFileSync(path.join(dir, 'offscreen.html'), '<!doctype html>');
   fs.writeFileSync(path.join(dir, 'offscreen.js'), '// ok');
+  fs.writeFileSync(path.join(dir, 'pdf-text.js'), '// ok');
   r = run();
   expect(r.status).toBe(0);
   expect(r.stdout).toMatch(/verify:dist 通过（target: chrome）/);

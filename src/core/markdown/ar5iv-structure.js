@@ -264,23 +264,25 @@ function mergeEquationRows(table, mathMap) {
     const parts = [];
     let number = null;
     let span = 1;
+    let blank = false; // 左边那格是空的：接着上一行往下写（对齐在等号处）
 
     tr.querySelectorAll('td, th').forEach((cell) => {
       if (cell.classList.contains('ltx_eqn_eqno') || cell.querySelector('.ltx_tag_equation, .ltx_tag_equationgroup')) {
         const tag = cell.querySelector('.ltx_tag_equation, .ltx_tag_equationgroup') || cell;
         const m = /\(([^)]+)\)/.exec(tag.textContent);
-        if (m) number = m[1];
+        if (m) number = m[1].replace(MATH_PLACEHOLDER_RE, (key) => `$${mathMap.get(key)?.latex.trim() ?? ''}$`); // 编号可以是符号：(⋆)
         span = parseInt(cell.getAttribute('rowspan') || '1', 10) || 1;
         return;
       }
       const ids = cell.textContent.match(MATH_PLACEHOLDER_RE) || [];
+      if (!ids.length && !parts.length && cell.classList.contains('ltx_td') && !cell.textContent.trim()) blank = true;
       ids.forEach((key) => {
         const entry = mathMap.get(key);
         if (entry && entry.latex.trim()) parts.push(entry.latex.trim());
       });
     });
 
-    if (parts.length) rows.push({ parts, number, span });
+    if (parts.length) rows.push({ parts, number, span, blank });
   });
 
   if (!rows.length) return null;
@@ -294,7 +296,13 @@ function mergeEquationRows(table, mathMap) {
       if (rows[i + j].number) break;
       group.push(rows[i + j]);
     }
-    formulas.push(buildEquationLatex(group, head.number));
+    // 一步步推下来的式子每行一个 <tbody>，续行合进同一条公式；一条公式只能有一个编号，再遇到编号就另起
+    let { number } = head;
+    for (let next = rows[i + group.length]; !head.blank && next?.blank && !(number && next.number); next = rows[i + group.length]) {
+      group.push(next);
+      number = number || next.number;
+    }
+    formulas.push(buildEquationLatex(group, number));
     i += group.length;
   }
 
@@ -315,6 +323,7 @@ function buildEquationLatex(group, number) {
   }
 
   const lines = group.map((row) => {
+    if (row.blank && !group[0].blank) return `& ${row.parts.join(' ')}`;
     if (row.parts.length === 1) return row.parts[0];
     const [lhs, ...rest] = row.parts;
     const rhs = rest.join('\\quad ');

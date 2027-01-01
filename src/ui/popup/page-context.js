@@ -1,9 +1,9 @@
 // Round 3 C-2：从当前标签页 URL/标题推断 popup 的上下文卡片（纯函数，便于测试）
-const PAGE = /^https:\/\/arxiv\.org\/(abs|pdf|html)\/([^?#]+?)(?:\.pdf)?\/?(?:[?#].*)?$/i;
+import { isMissingPaper, PAPER_PAGE } from '@core/pdf-address';
 
 export function pageContext(tab) {
   const url = (tab && tab.url) || '';
-  const m = url.match(PAGE);
+  const m = url.match(PAPER_PAGE);
   if (!m) return { supported: false };
   const kind = m[1].toLowerCase();
   const arxivId = decodeURIComponent(m[2]);
@@ -11,7 +11,7 @@ export function pageContext(tab) {
   // abs 页内容脚本会把标题改成论文名；原生标题形如 "[1706.03762] Attention Is All You Need"
   title = title.replace(/^\[[^\]]+\]\s*/, '');
   if (!title || title === arxivId || /^arxiv\.org\//i.test(title) || /\.pdf$/i.test(title)) title = `arXiv:${arxivId}`;
-  return { supported: true, kind, arxivId, title, loading: tab.status === 'loading' };
+  return { supported: true, kind, arxivId, title, missing: isMissingPaper(title), loading: tab.status === 'loading' };
 }
 
 /** 最近导出：按时间倒序，默认 3 条 */

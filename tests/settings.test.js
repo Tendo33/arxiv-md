@@ -123,7 +123,7 @@ describe('PDF 服务和 Key', () => {
     await ui.click('test-providerKey');
     await later();
     expect(global.fetch.mock.calls[0][1].method).toBe('GET');
-    expect(ui.$('note-providerKey').textContent).toMatch(/与 Key 或额度无关/);
+    expect(ui.$('note-providerKey').textContent).toMatch(/与密钥或额度无关/);
     expect(ui.$('note-providerKey').textContent).not.toMatch(/403|PROVIDER|\{/);
   });
   test('取 Key、两家的隐私说明都在新标签页打开', async () => {

@@ -3,6 +3,7 @@
  * 队列存在 chrome.storage.local，页面关掉、后台被浏览器停掉再起来都能接着做。
  */
 import logger from '@utils/logger';
+import { isHopeless } from '@core/pdf-text';
 import { BATCH_KEY, MAX_BATCH, BATCH_ALARM, REQUEST_GAP_MS } from '@config/constants';
 
 export { BATCH_KEY, MAX_BATCH, BATCH_ALARM, REQUEST_GAP_MS };
@@ -123,7 +124,8 @@ export function createBatchQueue({ area, alarms, exportOne, sleep = wait }) {
     start: (target) => start((b) => ({ ...b, target: target || b.target })),
     /** 正在转换的那一篇会做完 */
     pause: () => change((b) => ({ ...b, status: b.status === 'running' ? 'paused' : b.status, reason: 'user' })),
-    retryFailed: (target) => start((b) => ({ ...b, target: target || b.target, items: b.items.map((x) => (x.state === 'failed' ? { ...x, state: 'waiting', code: '' } : x)) })),
+    /** 只重试有可能好的；重试也没用的留在列表里，写着别的办法 */
+    retryFailed: (target) => start((b) => ({ ...b, target: target || b.target, items: b.items.map((x) => (x.state === 'failed' && !isHopeless(x.code) ? { ...x, state: 'waiting', code: '' } : x)) })),
     remove: (id) => change((b) => ({ ...b, items: b.items.filter((x) => x.id !== id || x.state === 'running') })),
     clear: () => change((b) => ({ ...EMPTY, items: b.items.filter((x) => x.state === 'running') })),
     /** 后台启动时调用：上次没做完的那一篇重做，其余继续 */

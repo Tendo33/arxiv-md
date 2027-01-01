@@ -8,6 +8,7 @@ import { convertAr5ivDocument } from '../markdown/markdown-convert.js';
 import { buildArxivBibtex } from '../bibtex.js';
 import { assertSavableMarkdown } from '@pdf-core/output/pre-save';
 import { buildFrontMatter } from '../export-options.js';
+import { markWithdrawn } from '../withdrawn.js';
 import { assessIntegrity, measureMarkdown, measureSource } from './integrity.js';
 
 /** 去掉页面外壳，取出标题、摘要预览和正文 HTML */
@@ -114,7 +115,7 @@ function htmlToMarkdown(content, assetPageUrl) {
 
 /**
  * @param {{ html: string, arxivId: string, source: string, pageUrl: string,
- *   paperInfo?: { title?: string, authors?: string[]|string, year?: string|number, url?: string, categories?: string[] },
+ *   paperInfo?: { title?: string, authors?: string[]|string, year?: string|number, url?: string, categories?: string[], withdrawn?: { reason: string } },
  *   includeMetadata?: boolean, exportOptions?: object }} input
  * @returns {{ markdown: string, title: string, excerpt: string, integrity: object, authors: string[]|string }}
  */
@@ -126,7 +127,7 @@ export function convertPaperHtml({ html, arxivId, source, pageUrl, paperInfo = {
   const integrity = assessIntegrity(cleaned.integritySource, measureMarkdown(body));
   const title = cleaned.title || paperInfo.title || '';
   const authors = paperInfo.authors?.length ? paperInfo.authors : authorsFromHtml(html);
-  const parts = [body];
+  const parts = [markWithdrawn(body, paperInfo.withdrawn, arxivId)];
   if (includeMetadata) {
     parts[0] = `${buildFrontMatter({
       title,
@@ -136,7 +137,8 @@ export function convertPaperHtml({ html, arxivId, source, pageUrl, paperInfo = {
       year: paperInfo.year,
       url: paperInfo.url || `https://arxiv.org/abs/${arxivId}`,
       categories: paperInfo.categories,
-    }, exportOptions || {})}${body}`;
+      withdrawn: paperInfo.withdrawn,
+    }, exportOptions || {})}${parts[0]}`;
   }
   if (exportOptions?.appendBibtex) {
     parts[0] = parts[0].trimEnd();

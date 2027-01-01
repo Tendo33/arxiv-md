@@ -42,8 +42,8 @@ describe('C-3 右键菜单', () => {
   test('R4-15：当前后端没配 Key 时不显示 PDF 解析项；配好后显示后端名，id 仍是 page-mineru', () => {
     expect(buildMenuItems('en', { hasToken: false }).find((i) => i.id === MENU.MINERU)).toBeUndefined();
     expect(MENU.MINERU).toBe('page-mineru');
-    expect(buildMenuItems('en', { hasToken: true, provider: 'paddleocr' }).find((i) => i.id === MENU.MINERU).title).toBe('Parse the PDF into Markdown (PaddleOCR)');
-    expect(buildMenuItems('zh', { hasToken: true, provider: 'mineru' }).find((i) => i.id === MENU.MINERU).title).toBe('解析 PDF 为 Markdown（MinerU）');
+    expect(buildMenuItems('en', { hasToken: true, provider: 'paddleocr' }).find((i) => i.id === MENU.MINERU).title).toBe('Convert PDF with PaddleOCR');
+    expect(buildMenuItems('zh', { hasToken: true, provider: 'mineru' }).find((i) => i.id === MENU.MINERU).title).toBe('用 MinerU 转换 PDF');
   });
 
   test('R4-15：rebuild 按当前后端的 Key 决定是否显示', async () => {
@@ -56,7 +56,7 @@ describe('C-3 右键菜单', () => {
     expect(c.created.map((i) => i.id)).toEqual([MENU.PAGE, MENU.LINK]);
     active = { id: 'paddleocr', hasKey: true };
     await m.refresh();
-    expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Parse the PDF into Markdown (PaddleOCR)');
+    expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Convert PDF with PaddleOCR');
   });
 
   test('切换语言 / 填 Token 后重建，文案跟着变', async () => {
@@ -69,7 +69,7 @@ describe('C-3 右键菜单', () => {
     await m.refresh();
     expect(c.created).toHaveLength(3);
     expect(c.created.map((i) => i.title)).toContain('Export linked arXiv paper as Markdown');
-    expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Parse the PDF into Markdown (MinerU)');
+    expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Convert PDF with MinerU');
   });
 
   test('点击页面项向该标签页发 TRIGGER_CONVERSION 并亮徽标', () => {

@@ -8,8 +8,8 @@ const { normalizeTarget, manifestForTarget, assertEnvTargetNotEmpty } = require(
 // AR-09：background.js 是扩展后台脚本，从本地包加载，不走网络，webpack 默认 244 KiB 的
 // "web performance" 告警对它没有意义（主要是 HTML→Markdown 转换 + PDF 解析内核）。
 // 只把这一个已知大包移出默认检查，其余入口仍按默认 244 KiB 告警；
-// background.js 另设 900 KiB 预算，超出照样告警，防止它悄悄继续变大。
-const BACKGROUND_BUDGET = 900 * 1024;
+// background.js 另设 500 KiB 预算，超出照样告警，防止它悄悄继续变大。
+const BACKGROUND_BUDGET = 500 * 1024;
 class BackgroundBudgetPlugin {
   apply(compiler) {
     compiler.hooks.thisCompilation.tap("BackgroundBudgetPlugin", (compilation) => {
@@ -39,7 +39,7 @@ module.exports = (env, argv) => {
       batch: "./src/ui/batch/batch.js",
       welcome: "./src/ui/welcome/welcome.js",
       preview: "./src/ui/preview/preview.js",
-      ...(target === "chrome" ? { offscreen: "./src/offscreen/offscreen.js" } : {}),
+      ...(target === "chrome" ? { offscreen: "./src/offscreen/offscreen.js", "pdf-text": "./src/offscreen/pdf-text.js" } : {}),
     },
     output: {
       path: path.resolve(__dirname, target === "firefox" ? "dist-firefox" : "dist"),
@@ -51,12 +51,8 @@ module.exports = (env, argv) => {
         {
           test: /\.js$/,
           exclude: /node_modules/,
-          use: {
-            loader: "babel-loader",
-            options: {
-              presets: ["@babel/preset-env"],
-            },
-          },
+          // 目标浏览器写在 .babelrc，和 manifest.json 的最低版本一致。这里再写 options 会盖掉它，全部翻成 ES5，体积多出五成
+          use: { loader: "babel-loader" },
         },
       ],
     },
@@ -71,7 +67,7 @@ module.exports = (env, argv) => {
       // AR-09：只排除 background.js（另有 BackgroundBudgetPlugin 预算），其余 .js 和 .css 仍受默认 244 KiB 限制
       // preview.js 带 KaTeX 和 markdown-it，同样从本地加载、只在用户打开预览时用到
       // （rp2b：CSS 恢复计入，与 webpack 默认 assetFilter 一致）
-      assetFilter: (f) => /\.(js|css)$/.test(f) && f !== "background.js" && f !== "preview.js",
+      assetFilter: (f) => /\.(js|css)$/.test(f) && f !== "background.js" && f !== "preview.js" && f !== "pdf-text.js", // pdf-text.js 带 pdf.js，只在读 PDF 时装进来
     },
     plugins: [
       new BackgroundBudgetPlugin(),
@@ -113,6 +109,8 @@ module.exports = (env, argv) => {
         "@utils": path.resolve(__dirname, "src/utils"),
         "@config": path.resolve(__dirname, "src/config"),
         "@background": path.resolve(__dirname, "src/background"),
+        // linkedom 只在读 <style>.sheet 时才用它解析 CSS，转换从不读；不打进包
+        "cssomnom/parse": false,
         "@pdf-core": path.resolve(__dirname, "packages/pdf-parse-core/src"),
       },
       fallback: {

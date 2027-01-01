@@ -9,6 +9,7 @@ import { buildMineruLayout } from '@pdf-core/output/mineru-layout';
 import { assertSavableMarkdown } from '@pdf-core/output/pre-save';
 import { TASK_STATUS } from '@config/constants';
 import { sleep as sleepReal, withTimeout as raceTimeout } from '@utils/async';
+import { markWithdrawn } from '@core/withdrawn';
 import { pdfUrlOf } from './pdf-url';
 
 export const SYNC_PROVIDER_TIMEOUT_MS = 60 * 1000;
@@ -51,8 +52,9 @@ export function createParseTaskRunner(deps) {
     return e;
   }
 
-  async function deliver(task, provider, fetched) {
+  async function deliver(task, provider, result) {
     const p = task.paperInfo || {};
+    const fetched = p.withdrawn && result.markdown ? { ...result, markdown: markWithdrawn(result.markdown, p.withdrawn, p.arxivId) } : result;
     const meta = { title: p.title, authors: p.authors, year: p.year, arxivId: p.arxivId };
     if (fetched.zipUrl && !shouldNormalize(provider, options)) {
       const saved = await deliverZip(fetched.zipUrl, makeFilename(meta, 'zip'));

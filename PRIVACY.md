@@ -53,13 +53,19 @@ This data is local to the browser profile that created it.
 
 **Export progress and results** (page address, title, saved file name, error code; never the article text) are kept on your device for the 20 most recent pages, so the popup can show them after it is reopened.
 
+**A question that has not been asked yet** (its words, the paper ID or address, and which other open papers were to come along) is kept in the browser's memory (`chrome.storage.session`) so you can go on after closing the popup, signing in or reloading the page. It is never written to disk by the extension, and is forgotten once asked, after 30 minutes, or when the browser closes.
+
 **Batch export** keeps its list (paper IDs, titles, saved file names, error codes) on your device so it can continue after an interruption. It stays until you clear the list. Adding open tabs reads only the addresses and titles of your arxiv.org tabs, when you open the batch page.
 
 **Save images locally**: when it is on, the extension downloads the figures of the paper you export from arXiv / ar5iv, without cookies.
 
+**Papers you just opened**: on an abstract page the extension checks whether arXiv has an HTML version. It keeps that page in the browser's cache on your device, so exporting or asking about the paper does not download it again. On arXiv's HTML pages it takes the copy your browser already has. At most 12 papers are kept, and none is used after two hours; expired copies are removed when the next one is stored.
+
 **Preview**: the preview page shows the paper you opened it from. Your browser loads its figures from arXiv / ar5iv. Nothing is stored, and closing the tab discards it.
 
 **Save to Obsidian** (shown only after you enter a vault name) writes the paper's Markdown to your device clipboard and opens an `obsidian://` link that contains the vault name, folder and note name. The link is handled by the Obsidian app on your device; the extension sends nothing to a server for this.
+
+**Ask an AI.** When you choose a question under “Ask an AI”, the question and the text go to your device clipboard and the AI site you selected opens in a new tab. The extension sends nothing to that site and puts none of the text in its address; pasting and sending are up to you. To offer asking about several papers at once, the popup reads the addresses and titles of the papers open in the same window; it reads their text only after you tick that box and choose a question. Your choice of site is stored on this device.
 
 Copying BibTeX writes that citation to your device clipboard. The extension requests it from arXiv and does not send it to a project server.
 

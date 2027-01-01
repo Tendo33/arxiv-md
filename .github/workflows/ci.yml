@@ -46,6 +46,7 @@ jobs:
   # 与 build 并行独立编译 Chrome 产物，缓存 Playwright 二进制并通过 ldd 动态跳过冗余 apt 安装。
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       PLAYWRIGHT_VERSION: 1.65.0
       E2E_SCRIPTS: |
@@ -54,6 +55,7 @@ jobs:
         scripts/e2e-abs-buttons.js
         scripts/e2e-keepalive.js
         scripts/e2e-pick.js
+        scripts/e2e-pdf-text.js
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

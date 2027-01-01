@@ -1,6 +1,8 @@
 // 主转换器
 
 import ar5ivConverter from './ar5iv-converter';
+import { paperFetch } from '../paper-cache';
+import { paperLoads } from '../paper-loads';
 import { HTML_FAILURE } from '@core/html-paper';
 import { assertSavableMarkdown, isEmptyResultError } from '@pdf-core/output/pre-save';
 import storage from '@utils/storage';
@@ -20,7 +22,9 @@ import {
 } from '@utils/chrome-downloads';
 import { incompleteNotification, resolveNotifyLanguage } from './incomplete-notification';
 import { converterNotification } from './converter-notifications';
+import { pdfTextNote } from './pdf-text-note';
 import { deliverNote } from '@background/deliver';
+import { isCanceled } from '@utils/cancel';
 import { saveErrorText } from '@utils/save-panel';
 
 // 通知语言跟随扩展设置；取不到时交给 converterNotification 的默认规则，不能让通知拖垮转换
@@ -103,9 +107,21 @@ function pdfDownloadFailure(error) {
   };
 }
 
+const pdfUrlOf = ({ pdfUrl, arxivId }) => (typeof pdfUrl === 'string' && /^https:\/\/(?:export\.)?arxiv\.org\/pdf\//i.test(pdfUrl) ? pdfUrl : `${API.ARXIV_PDF}/${arxivId}.pdf`);
+const bareId = (id) => String(id).replace(/v\d+$/, '');
+
 class MainConverter {
   constructor() {
     this._parseTaskStarter = null;
+    this._pdfReader = null;
+  }
+
+  /** 没有网页版时能不能改用 PDF 里的文字 */
+  get canReadPdf() { return Boolean(this._pdfReader?.available()); }
+
+  /** 读 PDF 文字的那一个，也由 background 注入；没有它（Firefox）时，没有网页版的论文只能下载或解析 PDF */
+  setPdfReader(reader) {
+    this._pdfReader = reader;
   }
 
   /** 由 background 启动时注入，避免 core 反向动态 import background 形成循环依赖 */
@@ -113,9 +129,9 @@ class MainConverter {
     this._parseTaskStarter = typeof fn === 'function' ? fn : null;
   }
 
-  async convert(paperInfo, onProgress = null, tabId = null) {
+  async convert(paperInfo, onProgress = null, tabId = null, control = undefined) {
     const { arxivId } = paperInfo;
-    // 复制 Markdown：只取 HTML 版正文，不下载文件、不提交 PDF 解析任务
+    // 复制 Markdown：只取正文，不下载文件、不提交 PDF 解析任务
     const copyOnly = !!paperInfo.copyOnly;
     logger.info('Starting conversion:', arxivId, copyOnly ? '(copy only)' : '');
 
@@ -130,6 +146,7 @@ class MainConverter {
 
     // popup「PDF 解析」按钮（C-2）带 forceMineru：当前后端有 Key 就直接走 PDF 解析
     if (!copyOnly && (mode === CONVERSION_MODE.ALWAYS_MINERU || paperInfo.forceMineru) && pdfReady) {
+      control?.commit(); // 提交以后在任务列表里管
       return this._convertWithMinerU(paperInfo, onProgress, tabId, provider);
     }
 
@@ -146,6 +163,7 @@ class MainConverter {
       includeMetadata,
       copyOnly,
       exportOptions,
+      control,
     );
   }
 
@@ -158,10 +176,12 @@ class MainConverter {
     includeMetadata,
     copyOnly = false,
     exportOptions = {},
+    control = undefined,
   ) {
     const { arxivId, title } = paperInfo;
     let result;
     let filename;
+    let fromPdf;
 
     // Tier 1: official arXiv HTML, then ar5iv
     try {
@@ -169,11 +189,15 @@ class MainConverter {
         onProgress({ tier: 'html', stage: 'checking', progress: 0 });
       logger.info('Tier 1: Trying HTML conversion...');
 
+      const stop = onProgress ? paperLoads.follow(arxivId, ({ done, total }) => {
+        if (done) onProgress({ tier: 'html', stage: 'downloading', done, total, bytesKnown: total > 0, progress: total ? (100 * done) / total : null });
+      }) : () => {};
       result = await ar5ivConverter.convert(arxivId, {
         includeMetadata,
         paperInfo,
         exportOptions,
-      });
+        fetchImpl: paperFetch,
+      }).finally(stop);
       // AR-02：空正文不算转换成功
       assertSavableMarkdown(result?.markdown, { provider: result?.metadata?.source || 'html' });
       const fileMeta = {
@@ -186,19 +210,22 @@ class MainConverter {
     } catch (ar5ivError) {
       logger.warn('Tier 1 failed:', ar5ivError.message);
 
-      const failed = async (errorCode, error) => {
-        // PDF / HTML 页没有状态卡，快捷键和悬浮按钮失败时用系统通知说明原因和下一步
-        if (paperInfo.notifyFailure) {
-          const key = { NO_HTML: 'no_html', EMPTY_HTML: 'no_html', SOURCE_BUSY: 'source_busy', NETWORK_OFFLINE: 'offline' }[errorCode] || 'convert_failed';
-          const n = converterNotification(key, {}, await notifyLang());
-          showNotification(n.title, n.message, 'basic');
+      const noHtml = isEmptyResultError(ar5ivError) ? HTML_FAILURE.EMPTY_HTML : HTML_FAILURE[ar5ivError.code];
+      let pdfError;
+      if (noHtml && noHtml !== HTML_FAILURE.SOURCE_BUSY && this.canReadPdf) {
+        try {
+          const note = await this.readPdf(paperInfo, { onProgress, includeMetadata, exportOptions, signal: control?.signal });
+          if (copyOnly) return note;
+          ({ filename, fromPdf } = note);
+          result = { markdown: note.markdown };
+        } catch (error) {
+          if (isCanceled(error)) throw error;
+          logger.warn('Reading the PDF failed:', error);
+          pdfError = error.code || 'pdf_parse';
         }
-        return { success: false, tier: CONVERSION_TIER.AR5IV_LOCAL, errorCode, error };
-      };
-      if (isNetworkError(ar5ivError)) return failed('NETWORK_OFFLINE', ERROR_MESSAGES.NETWORK_OFFLINE);
-      if (isEmptyResultError(ar5ivError)) return failed(HTML_FAILURE.EMPTY_HTML, ar5ivError.message);
-      // 没有 HTML 版时不替用户改存 PDF：交给界面说明原因，让用户选下载 PDF 或 PDF 解析
-      return failed(HTML_FAILURE[ar5ivError.code] || 'CONVERSION_FAILED', ar5ivError.message);
+      }
+
+      if (!fromPdf) return this._htmlFailure(ar5ivError, { paperInfo, pdfError, control });
     }
 
     // AF3-01：导出明显少于页面时仍然保存，但通知、徽标和页内提示都改为「可能不完整」
@@ -208,6 +235,8 @@ class MainConverter {
       tier: CONVERSION_TIER.AR5IV_LOCAL,
       filename,
       markdown: result.markdown,
+      ...(fromPdf ? { fromPdf } : {}),
+      ...(paperInfo.withdrawn ? { withdrawn: paperInfo.withdrawn } : {}),
       ...(incomplete ? {
         incomplete: true,
         integrity: {
@@ -220,8 +249,9 @@ class MainConverter {
 
     let saved;
     try {
-      saved = await deliverNote({ markdown: result.markdown, filename, target: paperInfo.target, onProgress: onProgress || undefined });
+      saved = await deliverNote({ markdown: result.markdown, filename, target: paperInfo.target, onProgress: onProgress || undefined, control });
     } catch (error) {
+      if (isCanceled(error)) throw error;
       logger.warn('Saving failed:', error);
       const known = saveErrorText('en', error.code);
       const failure = { success: false, errorCode: known ? error.code : paperInfo.target === 'mcp' ? 'mcp_failed' : 'save_failed', folder: error.details?.folder || '', error: error.message };
@@ -237,13 +267,54 @@ class MainConverter {
     const lang = await notifyLang();
     const n = incomplete
       ? incompleteNotification({ expected: result.integrity.source.headings, actual: result.integrity.exported.headings, filename: saved.path }, lang)
-      : converterNotification('done', {
+      : converterNotification(fromPdf ? 'pdf_text' : 'done', {
         filename: saved.path,
         source: result.metadata?.sourceLabel || (result.metadata?.source === 'arxiv-html' ? 'arXiv HTML' : 'ar5iv'),
       }, lang);
     showNotification(n.title, n.message, 'basic');
     logger.info('Saved:', saved.path);
     return { ...converted, filename: saved.path, target: saved.target, downloadId: saved.downloadId, images: saved.images, imagesFailed: saved.imagesFailed };
+  }
+
+  /** 没转成：说清原因；没有 HTML 版时不替用户改存 PDF，由界面让用户选 */
+  async _htmlFailure(htmlError, { paperInfo, pdfError, control }) {
+    const empty = isEmptyResultError(htmlError);
+    const [errorCode, error] = isNetworkError(htmlError) ? ['NETWORK_OFFLINE', ERROR_MESSAGES.NETWORK_OFFLINE]
+      : [empty ? HTML_FAILURE.EMPTY_HTML : HTML_FAILURE[htmlError.code] || 'CONVERSION_FAILED', htmlError.message];
+    // PDF / HTML 页没有状态卡，快捷键和悬浮按钮失败时用系统通知说明原因和下一步
+    if (paperInfo.notifyFailure && !control?.signal.aborted) {
+      const key = { NO_HTML: 'no_html', EMPTY_HTML: 'no_html', SOURCE_BUSY: 'source_busy', NETWORK_OFFLINE: 'offline' }[errorCode] || 'convert_failed';
+      const n = converterNotification(key, {}, await notifyLang());
+      showNotification(n.title, n.message, 'basic');
+    }
+    return { success: false, tier: CONVERSION_TIER.AR5IV_LOCAL, errorCode, error, ...(pdfError ? { pdfError, title: paperInfo.title } : {}) };
+  }
+
+  /** 论文没有网页版：读出 PDF 的文字，写明来历。不落盘 */
+  async readPdf(paperInfo, { onProgress, includeMetadata, exportOptions, signal }) {
+    const { arxivId, title, authors, year } = paperInfo;
+    const pdfUrl = pdfUrlOf(paperInfo);
+    let text;
+    try {
+      text = await this._pdfReader.read(pdfUrl, {
+        signal,
+        onProgress({ kind, done, total }) {
+          paperLoads.report(bareId(arxivId), kind === 'page' ? { done, total, unit: 'page' } : { done, total, unit: 'pdf' });
+          if (kind === 'page') onProgress?.({ tier: 'pdf-text', stage: 'pages', done, total });
+          else onProgress?.({ tier: 'pdf-text', stage: 'downloading', done, total, bytesKnown: total > 0, progress: total ? (100 * done) / total : null });
+        },
+      });
+    } finally {
+      paperLoads.report(bareId(arxivId), null);
+    }
+    return {
+      success: true,
+      tier: CONVERSION_TIER.AR5IV_LOCAL,
+      filename: generateFilename({ title, authors, year, arxivId }, 'md', exportOptions),
+      markdown: pdfTextNote(text, { paperInfo, pdfUrl, includeMetadata, exportOptions }),
+      fromPdf: { pages: text.pages, read: text.read },
+      ...(paperInfo.withdrawn ? { withdrawn: paperInfo.withdrawn } : {}),
+    };
   }
 
   async _convertWithMinerU(paperInfo, onProgress, tabId, providerId = null) {
@@ -376,9 +447,7 @@ class MainConverter {
       logger.debug('Generated filename:', filename);
 
       let downloadId;
-      const pdfUrl = typeof paperInfo.pdfUrl === 'string' && /^https:\/\/(?:export\.)?arxiv\.org\/pdf\//i.test(paperInfo.pdfUrl)
-        ? paperInfo.pdfUrl
-        : `${API.ARXIV_PDF}/${arxivId}.pdf`;
+      const pdfUrl = pdfUrlOf(paperInfo);
       try {
         downloadId = await downloadFile(pdfUrl, filename, { onLateComplete: lateSavedNotifier('pdf_saved', filename, tabId), onLateFailure: lateFailureNotifier(tabId), onProgress: downloadProgressToTab(tabId) });
       } catch (error) {

@@ -1,0 +1,601 @@
+// PDF 文字层 → Markdown（「快速解析」，不经过任何第三方服务）。纯函数，输入是 pdf.js 取出的文字片段：
+//   pages: [{ width, height, items: [{ str, x, y, w, size, bold, font }] }]   （y 从页面底部往上量，同 PDF 坐标）
+// 步骤：同一行的片段拼成行段（中间空得很开就拆成两段）→ 判断单栏 / 双栏，按阅读顺序排 → 去掉每页重复的页眉页脚和页码
+//   → 按字号、字体和编号认出标题 → 按行距和首行缩进分段、接上断词 → 图注、列表、参考文献单独处理
+//   → 被图、脚注、换页隔开的半段话接回去。
+// 表格按列还原（tables.js）；单独成行的公式只能保留成一行文字，写明在 PDF 第几页。要版面完整请用 PaddleOCR 解析。
+
+import { MATH_FONT, findFormulas } from './formulas.js';
+import { scripted } from './scripts.js';
+import { readable, shownOnly } from './symbols.js';
+import { findTables, tableMarkdown } from './tables.js';
+
+const HEADING_MAX_CHARS = 120;
+const REF_HEADING = /^(references?|bibliography|literature cited|works cited|参考文献)$/i;
+const CAPTION = /^(fig(?:ure)?\.?|table|extended data fig(?:ure)?\.?|supplementary fig(?:ure)?\.?)\s*((?:S|[A-Z]\.?)?\d+(?:\.\d+)*[A-Za-z]?|[IVX]+(?![A-Za-z]))\s*[.:|]?/i;
+/** 「Table 10 | …」「Figure 2: …」：一看就是图注，不管上一段说完没有 */
+const LABELED = /^(?:fig(?:ure)?\.?|table)\s*(?:S|[A-Z]\.?)?\d+(?:\.\d+)*\s*[:|]\s*\S/i;
+/** 「Table 2 shows …」刚好在行首：是一句话，不是表注 */
+const SENTENCE = /^\S+ \S+ (shows?|lists?|presents?|reports?|summari[sz]es|gives?|provides?|compares?|illustrates?|depicts?|displays?|contains?|demonstrates?|describes?|includes?|outlines?|indicates?|highlights?|details|and|is|are|in|we)\b/i;
+const NUMBERED_HEADING = /^((?:\d+\.)*\d+)\.?\s+((?:[A-Z]|[a-z]{1,2}[A-Z])(?:[^.!?]|\.(?=\d)){1,100})$/; // 「3.3 fMRI-NF …」「2.1 mRNA …」也算
+const LETTERED_HEADING = /^((?:[A-Z]|S\d+)(?:\.\d+)*)\.?\s+([A-Z](?:[^.!?]|\.(?=\d)){3,100})\.?$/; // 附录：A.1 …
+const KNOWN_HEADING = /^(abstract|introduction|background|results?|discussion|conclusions?|methods?|materials and methods|methods and materials|experimental( section| procedures)?|acknowledge?ments?|funding|author contributions|competing interests|conflicts? of interest|data availability|code availability|supplementary (information|material)|references?|bibliography)$/i;
+
+/** 正文之后的小节：和一级标题同级，字号小也不归到结论、讨论下面 */
+const BACK_HEADING = /^(declarations?|additional information|supporting information|supplementary (information|materials?)|abbreviations|publisher[’']s note|author disclaimer)$/i;
+/** 作者名单：名字后面带单位编号，用逗号、& 或间隔号隔开 */
+const NAMES = /\p{Ll}\d+(,\s?\d+)*[*∗†‡]*\s*(,|&|·|$)/u;
+const isNames = (text) => NAMES.test(text) && /[,&·]/.test(text) && !/^\d/.test(text) && !/\p{Ll}{3,} \p{Ll}{3,}/u.test(text);
+
+const REF_NUMBER = /^(\[\d+\]|\d+\.)\s/;
+const AFTER_REFS = /^(appendix|appendices|annex|supplement(ary|al)?|supporting information|附录|补充材料)(?![a-z])/i;
+
+const round = (n) => Math.round(n * 2) / 2;
+
+/** 像一句标题：以大写字母、数字或汉字开头，大半是字母，没有等号。公式行的字号常比正文大，不看这个就会当成标题 */
+export function looksLikeHeading(text) {
+  const t = text.replace(/^(\d+\.)*\d+\.?\s+(?=\p{L}{2})/u, '').replace(/\s/g, '');
+  const letters = (t.match(/\p{L}/gu) || []).length;
+  return /^([\p{Lu}\d§\u4e00-\u9fff]|\p{Ll}{1,2}\p{Lu}{2})/u.test(t) && (letters > 3 || /^(\p{Lu}+|[\u4e00-\u9fff]+|\p{Lu}\p{Ll}+)$/u.test(t)) && letters >= t.length * 0.6 && !/[=<>∫∑√∂±≤≥≈∈→^{}|]/.test(t) && /[A-Za-z\u00c0-\u024f\u0370-\u04ff]{3}|[\u4e00-\u9fff]{2}/.test(text);
+}
+
+const inked = (s) => s.replace(/\s/g, '').length;
+
+/** 字数最多的那个值：字号（行里夹着一个大号的求和、积分号时不算大字）、字体、基线（行里有上标时不算高） */
+function mostly(parts, of) {
+  const by = new Map();
+  for (const p of parts) by.set(of(p), (by.get(of(p)) || 0) + inked(p.str));
+  return [...by].sort((a, b) => b[1] - a[1] || (b[0] > a[0] ? 1 : -1))[0];
+}
+
+/** 首页左边一条窄边栏（引用格式、收稿日期）、右边是正文的版面（PLOS、Frontiers）：正文的左边线。没有就是 0 */
+function sideEdge(items, width) {
+  const starts = new Map();
+  for (const it of items) if (it.str.trim()) { const x = Math.round(it.x); starts.set(x, (starts.get(x) || 0) + 1); }
+  const near = (x) => (starts.get(x - 1) || 0) + (starts.get(x) || 0) + (starts.get(x + 1) || 0);
+  const [edge] = [...starts.keys()].filter((x) => x > width * 0.2 && x < width * 0.42 && near(x) >= 12).sort((a, b) => near(b) - near(a) || a - b);
+  if (!edge) return 0;
+  const text = items.filter((it) => it.str.trim());
+  const beside = text.filter((it) => it.x + (it.w || 0) < edge - 3).length;
+  const across = text.filter((it) => it.x < edge - 5 && it.x + (it.w || 0) > edge + 5).length;
+  const wide = text.filter((it) => Math.abs(it.x - edge) < 2 && it.w > width * 0.4).length;
+  return beside >= 8 && wide >= 8 && across < beside * 0.5 ? edge : 0;
+}
+
+/** 一行开头的粗体小标题（「Contributions We propose…」）：后面接着正文。整行粗体的不算 */
+function boldLead(parts) {
+  let n = 0;
+  while (n < parts.length && (parts[n].bold || !parts[n].str.trim())) n += 1;
+  const text = parts.slice(0, n).map((p) => p.str).join('').replace(/\s+/g, ' ').trim();
+  return n < parts.length && text.length <= 80 && looksLikeHeading(text) ? text : '';
+}
+
+/** 同一页的片段 → 一行一行（不分栏） */
+function linesOf(items) {
+  // 上标、下标、行内的小分数：先排好正常大小的字，再把小字放回离它最近的那一行，不然会自成一行，把一段话切开
+  const usual = items.length ? mostly(items, (it) => round(it.size))[0] : 0;
+  const small = (it) => it.size < usual * 0.8;
+  const sorted = items.filter((it) => !small(it)).sort((a, b) => (b.y - a.y) || (a.x - b.x));
+  const lines = [];
+  for (const it of sorted) {
+    const line = lines.find((l) => Math.abs(l.y - it.y) <= Math.max(l.size, it.size) * 0.45);
+    if (line) { line.items.push(it); line.size = Math.max(line.size, it.size); } else lines.push({ y: it.y, size: it.size, items: [it] });
+  }
+  const alone = [];
+  for (const it of items.filter(small).sort((a, b) => a.x - b.x)) {
+    const near = lines.filter((l) => l.size > it.size && Math.abs(l.y - it.y) <= l.size * 0.6 && l.items.some((o) => it.x - (o.x + (o.w || 0)) < l.size * 0.8 && o.x - (it.x + (it.w || 0)) < l.size * 0.8))
+      .sort((a, b) => Math.abs(a.y - it.y) - Math.abs(b.y - it.y))[0];
+    if (near) near.items.push(it); else alone.push(it);
+  }
+  for (const it of alone.sort((a, b) => (b.y - a.y) || (a.x - b.x))) {
+    const line = lines.find((l) => l.small && Math.abs(l.y - it.y) <= Math.max(l.size, it.size) * 0.45);
+    if (line) { line.items.push(it); line.size = Math.max(line.size, it.size); } else lines.push({ y: it.y, size: it.size, items: [it], small: true });
+  }
+  return lines;
+}
+
+/**
+ * 同一页的片段 → 行段：y 相近的放一行；行内两个片段之间空隙超过 2.5 个字宽就拆开。
+ * 双栏之间的空隙常常不到 2.5 个字宽（会议论文约 2 个字宽）：空隙跨过页面中线、又超过 1 个字宽时也拆开
+ */
+export function segmentsOfPage(page) {
+  const mid = (page.width || 0) / 2;
+  const items = (page.items || []).filter((it) => it && typeof it.str === 'string' && it.str.length && it.size > 0);
+  const lines = linesOf(items);
+  const edge = sideEdge(items, page.width || 0);
+  const segs = [];
+  for (const line of lines) {
+    const its = line.items.sort((a, b) => a.x - b.x);
+    let cur = null;
+    for (const it of its) {
+      const gap = cur ? it.x - cur.x1 : 0;
+      const em = cur ? Math.max(cur.size, it.size) : 0;
+      const acrossMiddle = cur && mid && cur.x1 <= mid + em && it.x >= mid - em && gap > em;
+      if (!cur || gap > em * 2.5 || acrossMiddle || (edge && Math.abs(it.x - edge) < 2 && gap > em * 0.8)) {
+        if (cur) segs.push(cur);
+        cur = { x0: it.x, x1: it.x + (it.w || 0), y: line.y, size: it.size, parts: [it], chars: 0, boldChars: 0 };
+      } else {
+        cur.x1 = Math.max(cur.x1, it.x + (it.w || 0));
+        cur.size = Math.max(cur.size, it.size);
+        cur.parts.push(it);
+      }
+    }
+    if (cur) segs.push(cur);
+  }
+  for (const s of segs) {
+    let text = '';
+    let prevEnd = null;
+    for (const p of s.parts) {
+      // 片段之间有空隙、两边又都没有空格时补一个空格
+      if (prevEnd !== null && p.x - prevEnd > p.size * 0.15 && !/\s$/.test(text) && !/^\s/.test(p.str)) text += ' ';
+      text += p.str;
+      prevEnd = p.x + (p.w || 0);
+      const n = p.str.replace(/\s/g, '').length;
+      s.chars += n;
+      if (p.bold) s.boldChars += n;
+    }
+    s.text = shownOnly(text).replace(/\s+/g, ' ').trim();
+    [s.size] = mostly(s.parts, (p) => round(p.size));
+    [s.y] = mostly(s.parts, (p) => p.y);
+    s.bold = s.chars > 0 && s.boldChars / s.chars > 0.6;
+    const [font, n] = mostly(s.parts, (p) => p.font || '');
+    s.font = n >= s.chars * 0.9 ? font : '';
+    s.boldStart = !s.bold && Boolean(s.parts.find((p) => p.str.trim())?.bold);
+    s.lead = s.bold ? '' : boldLead(s.parts);
+    // 判断用 text，写出来用 shown（带上标、下标）
+    s.shown = scripted(s.parts, s);
+    s.formula = scripted(s.parts, { size: s.size, y: s.y, formula: true });
+    s.math = s.parts.reduce((m, p) => m + (MATH_FONT.test(p.font || '') ? inked(p.str) : 0), 0) / Math.max(1, s.chars);
+    delete s.parts;
+  }
+  const kept = segs.filter((s) => s.text);
+  kept.edge = edge;
+  return kept;
+}
+
+/**
+ * 阅读顺序：双栏页面按「横跨两栏的行」切成若干带，每带先左栏后右栏；单栏页面从上到下。
+ * 双栏的判断：左右两半各有不少行段，横跨中线的行段很少。
+ */
+export function orderSegments(segs, width) {
+  if (segs.edge) { // 边栏放在这一带正文的后面
+    const main = (s) => s.x0 >= segs.edge - 3;
+    const down = (a, b) => (b.y - a.y) || (a.x0 - b.x0);
+    const across = segs.filter((s) => !main(s) && s.x1 > segs.edge + 5).sort(down);
+    const ordered = [];
+    let top = Infinity;
+    for (const y of [...across.map((s) => s.y), -Infinity]) {
+      const band = segs.filter((s) => s.y < top && s.y > y && !across.includes(s)).sort(down);
+      ordered.push(...band.filter(main), ...band.filter((s) => !main(s)), ...across.filter((s) => s.y === y && !ordered.includes(s)));
+      top = y;
+    }
+    return { segs: ordered, twoCol: false };
+  }
+  const mid = width / 2;
+  const spans = (s) => s.x0 < mid - width * 0.03 && s.x1 > mid + width * 0.03;
+  const left = segs.filter((s) => s.x1 <= mid + width * 0.03);
+  const right = segs.filter((s) => s.x0 >= mid - width * 0.03);
+  const spanning = segs.filter(spans);
+  const twoCol = left.length >= 5 && right.length >= 5 && spanning.length < (left.length + right.length) * 0.25;
+  const byY = (a, b) => (b.y - a.y) || (a.x0 - b.x0);
+  if (!twoCol) return { segs: segs.slice().sort(byY), twoCol };
+  const out = [];
+  let band = [];
+  const flush = () => {
+    out.push(...band.filter((s) => s.x0 < mid - width * 0.03 || s.x1 <= mid + width * 0.03).sort(byY));
+    out.push(...band.filter((s) => !(s.x0 < mid - width * 0.03 || s.x1 <= mid + width * 0.03)).sort(byY));
+    band = [];
+  };
+  for (const s of segs.slice().sort(byY)) {
+    if (spans(s)) { flush(); out.push(s); } else band.push(s);
+  }
+  flush();
+  return { segs: out, twoCol };
+}
+
+/**
+ * 参考文献排在双栏页面的下半截（Frontiers）：上半截先左后右读完，再读下半截。
+ * 看得出来的标志：右栏在「References」以下的字和第一条文献一样小，以上没有这么小的字
+ */
+function inReadingOrder(segs, width) {
+  const ordered = orderSegments(segs, width);
+  const head = ordered.twoCol && segs.find((s) => REF_HEADING.test(s.text) && s.x1 < width / 2);
+  const first = head && ordered.segs[ordered.segs.indexOf(head) + 1];
+  if (!first || first.size >= head.size) return ordered;
+  const right = segs.filter((s) => s.x0 >= width * 0.47);
+  const above = right.filter((s) => s.y > head.y + head.size);
+  const below = right.filter((s) => !above.includes(s));
+  const same = (s) => Math.abs(s.size - first.size) < 0.5;
+  if (above.filter((s) => !same(s)).length < above.length * 0.8 || !above.length || below.filter(same).length < Math.max(3, below.length * 0.7)) return ordered;
+  const part = (list) => orderSegments(list, width).segs;
+  return { segs: [...part(segs.filter((s) => s.y > head.y + head.size)), ...part(segs.filter((s) => s.y <= head.y + head.size))], twoCol: true };
+}
+
+/** 页眉页脚：页面最上 / 最下 8% 里、在至少 40% 的页面上重复出现（数字不计）的行段，以及单独的页码 */
+export function repeatedMarginLines(pages) {
+  if (pages.length < 3) return new Set();
+  const count = new Map();
+  for (const p of pages) {
+    const seen = new Set();
+    for (const s of p.segs) {
+      if (s.y < p.height * 0.92 && s.y > p.height * 0.08) continue;
+      const key = s.text.replace(/\d+/g, '#').toLowerCase();
+      if (!seen.has(key)) { seen.add(key); count.set(key, (count.get(key) || 0) + 1); }
+    }
+  }
+  return new Set([...count].filter(([, n]) => n >= Math.max(2, pages.length * 0.4)).map(([k]) => k));
+}
+
+/** 正文字号：按字数加权的众数 */
+export function bodySize(segs) {
+  const w = new Map();
+  for (const s of segs) w.set(round(s.size), (w.get(round(s.size)) || 0) + s.chars);
+  let best = 10;
+  let max = -1;
+  for (const [size, n] of w) if (n > max) { max = n; best = size; }
+  return best;
+}
+
+function headingLevel(s, body, sizes) {
+  const num = s.text.match(NUMBERED_HEADING);
+  if (num) return Math.min(4, 1 + num[1].split('.').length);
+  const appendix = s.text.match(LETTERED_HEADING);
+  if (appendix && s.bold) return Math.min(4, 1 + appendix[1].split('.').length);
+  // 不编号的常见节名（Abstract、References…）和一级编号节同级
+  const name = s.text.replace(/[:.]$/, '');
+  if (KNOWN_HEADING.test(name) || BACK_HEADING.test(name)) return 2;
+  const idx = sizes.findIndex((x) => x <= round(s.size));
+  return Math.min(4, 2 + Math.max(0, idx));
+}
+
+/** 同一栏里紧挨着的上一行 / 下一行（双栏页面上按阅读顺序的前一段可能在另一栏） */
+const sameColumn = (a, b, width) => a && b && a.page === b.page && Math.abs(a.x0 - b.x0) < width * 0.2;
+
+const family = (name) => name.split('-')[0];
+const ENDED = /[.?!:;)\]”"’]$/;
+
+/** 和正文差不多大、只换了字体的小标题：自成一行，上一段已经说完，下一行是正文 */
+function isStyledHeading(s, { body, font, styles }, prev, next, after, width) {
+  const t = s.text;
+  if (!font || !s.font || (s.page === 0 && isNames(t)) || s.font === font || s.size < body * 0.85 || t.length > 100 || /[.,;:]$/.test(t)) return false;
+  if (!s.bold && styles.get(styleOf(s)) < 2) return false;
+  const close = (a, b) => sameColumn(a, b, width) && a.y > b.y && a.y - b.y < s.size * 1.6 && styleOf(a) === styleOf(b);
+  if ((close(prev, s) && !prev.heading) || (close(s, next) && close(next, after))) return false; // 整段都是粗体（有的期刊的摘要）
+  if (next?.boldStart && !ENDED.test(t) && s.y - next.y < s.size * 1.6) return false; // 粗体的引语换了行，后面接着正文
+  if (!sameColumn(s, next, width) || s.y - next.y > s.size * 3 || s.y <= next.y) return false;
+  if (sameColumn(prev, s, width) && prev.y - s.y < s.size * 1.6 && prev.font === font && !ENDED.test(prev.text)) return false;
+  const text = next.font === font || (!next.font && !next.bold) || (!next.bold && family(next.font) === family(font)); // 列表有时用细一号的同一种字体
+  return (text && Math.abs(next.size - body) < 0.75 && /^[\p{Lu}\d“"(•]/u.test(next.text)) || (next.bold && next.size <= s.size && next.font !== font && looksLikeHeading(next.text));
+}
+
+function isHeading(s, body, prev, next, width) {
+  const t = s.text;
+  if (t.length > HEADING_MAX_CHARS || /[,;]$/.test(t)) return false;
+  if (CAPTION.test(t) || !looksLikeHeading(t) || (s.page === 0 && isNames(t))) return false;
+  const bigger = s.size >= body * 1.12;
+  const standalone = (!sameColumn(prev, s, width) || prev.y - s.y > s.size * 1.6) && (!sameColumn(next, s, width) || s.y - next.y > s.size * 1.3);
+  if (bigger) return true;
+  if (s.bold && LETTERED_HEADING.test(t) && t.length <= 90 && ((prev && prev.page === s.page && prev.y - s.y > s.size * 1.4) || !sameColumn(prev, s, width))) return true;
+  if (REF_HEADING.test(t) && next && /^(\[1\]|1\.)\s/.test(next.text)) return true; // 和正文一样大、紧挨着第一条
+  if (KNOWN_HEADING.test(t.replace(/^[\d.\s]+/, '').replace(/[:.]$/, ''))) return s.bold || standalone || s.size >= body * 1.05;
+  // 编号标题（「3.2. Identity Mapping」）：粗体、单独成行，或者字号略大于正文（会议论文的小节标题只大一号、字体名看不出粗体）
+  if (NUMBERED_HEADING.test(t) && (s.bold || standalone || s.size >= body * 1.05) && t.length <= 90) return true;
+  return false;
+}
+
+const WORD = /[A-Za-z\u00c0-\u024f]+(?:-[A-Za-z\u00c0-\u024f]+)*/g;
+// 两半都是单词，合起来也是一个单词的（under-standing、how-ever）：不当成复合词
+const GLUED = /^(under|over|some|any|every|with|there|where|here|through|out|how|what|when|never|none|else|other|more|like|mean|further|up|down|back|fore|after|inter|super|trans|counter)$/;
+
+/** 全文里没有被换行切开的单词各出现几次，以及哪些前缀后面常带连字符（pre-trained、non-linear） */
+function vocabularyOf(segs) {
+  const words = new Map();
+  const prefixes = new Map();
+  for (const s of segs) {
+    const text = s.text.replace(/\S+-$/, '').replace(/^\S+/, '');
+    for (const [w] of text.matchAll(WORD)) {
+      const word = w.toLowerCase();
+      if (words.has(word)) { words.set(word, words.get(word) + 1); continue; }
+      words.set(word, 1);
+      const parts = word.split('-');
+      if (parts.length > 1) { prefixes.set(parts[0], (prefixes.get(parts[0]) || 0) + 1); for (const p of parts) if (!words.has(p)) words.set(p, 1); }
+    }
+  }
+  return { words, prefixes };
+}
+
+/** 行尾的连字符是排版断开的，还是单词本来就有的（state-of-the-art）：看同一篇里别处怎么写，没有先例再看两半是不是单词 */
+function keepsHyphen(text, next, { words, prefixes }) {
+  const a = (text.slice(0, -1).match(/[A-Za-z\u00c0-\u024f-]+$/) || [''])[0].toLowerCase();
+  const b = (next.match(/^[A-Za-z\u00c0-\u024f]+(?:-[A-Za-z\u00c0-\u024f]+)*/) || [''])[0].toLowerCase();
+  const count = (w) => words.get(w) || 0;
+  const last = a.split('-').pop();
+  const first = b.split('-')[0];
+  const apart = count(`${a}-${b}`) + (a === last && b === first ? 0 : count(`${last}-${first}`));
+  const together = count(a + b) + (a === last && b === first ? 0 : count(last + first));
+  if (apart !== together) return apart > together;
+  if (!count(first) || first.length < 2) return false;
+  if (a !== last) return Boolean(count(last));
+  if ((prefixes.get(last) || 0) >= 2 || last === 'self') return true;
+  return last.length >= 4 && first.length >= 4 && count(last) > 0 && !GLUED.test(last);
+}
+
+/** 把上一行和这一行接起来：排版断开的单词去掉连字符，本来就有的留着 */
+function joinLine(text, next, vocabulary) {
+  if (/[A-Za-z\u00c0-\u024f]-$/.test(text) && /^[a-z\u00df-\u00ff]/.test(next)) return (keepsHyphen(text, next, vocabulary) ? text : text.slice(0, -1)) + next;
+  if (/[A-Za-z0-9]-$/.test(text) && /^[A-Z0-9]/.test(next)) return text + next; // Kolmogorov-Arnold、HDL-C
+  if (/\d–$/.test(text) && /^\d/.test(next)) return text + next; // 500–1000
+  if (/[A-Za-z0-9]\/$/.test(text) && /^[A-Za-z0-9]/.test(next)) return text + next; // 网址、min/week
+  return `${text} ${next}`;
+}
+
+const styleOf = (s) => `${round(s.size)}|${s.font}`;
+const BULLET = /^[•▪◦‣●∙]\s*/;
+const ITEM = /^(\(?[ivx]{1,4}\)|\(?\d{1,2}[.)]|\([a-z]\))\s/;
+
+/** 每一栏正文的左边线、右边线，和正文的行距：认首行缩进、段落间距用 */
+function columnsOf(segs, pages, body) {
+  const side = (s) => { const mid = pages[s.page].width / 2; return !pages[s.page].twoCol ? 'one' : s.x0 >= mid * 0.94 ? 'right' : s.x1 <= mid * 1.06 ? 'left' : 'one'; };
+  const cols = new Map();
+  const gaps = new Map();
+  let last = null;
+  for (const s of segs) {
+    s.col = `${s.page}|${side(s)}`;
+    if (Math.abs(s.size - body) > 0.6) { last = null; continue; }
+    if (!cols.has(s.col)) cols.set(s.col, { lefts: new Map(), right: 0 });
+    const c = cols.get(s.col);
+    const x = Math.round(s.x0);
+    c.lefts.set(x, (c.lefts.get(x) || 0) + 1);
+    c.right = Math.max(c.right, s.x1);
+    if (last && last.col === s.col && last.y > s.y) { const gap = round(last.y - s.y); gaps.set(gap, (gaps.get(gap) || 0) + 1); }
+    last = s;
+  }
+  for (const c of cols.values()) [c.left] = [...c.lefts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  const leading = [...gaps].filter(([g]) => g >= body * 0.9 && g <= body * 2).sort((a, b) => b[1] - a[1])[0]?.[0] || body * 1.2;
+  return { cols, leading };
+}
+
+const LOWER_START = /^\(?\p{Ll}|^\(\p{L}/u; // 下半句：小写开头，或者一个括号
+
+/**
+ * 半段话接回去：一段停在栏底、页底没说完，中间隔着图注、图里的小字、脚注，后面才是下半段。
+ * 隔着和正文一样大的东西（单独成行的公式）时不接，接了公式就跑到后面去了
+ */
+function rejoin(blocks, body, leading, join) {
+  const isBody = (b) => b.type === 'paragraph' && Math.abs(b.last.size - body) <= 0.6;
+  for (let i = 0; i < blocks.length; i++) {
+    const a = blocks[i];
+    if (!(isBody(a) || a.type === 'item') || /[.?!:]["”’)\]]?$/.test(a.text) || inked(a.text) < 20) continue;
+    let j = i + 1;
+    let caption = false;
+    while (j < blocks.length && j - i <= 40 && (blocks[j].type === 'caption' || (blocks[j].type === 'paragraph' && !isBody(blocks[j])))) { caption ||= blocks[j].type === 'caption'; j += 1; }
+    const split = /[a-z]-$/.test(a.text); // 单词断在半截：中间不管隔着什么短句（图里的字），都还没说完
+    if (split) while (j < blocks.length && j - i <= 40 && blocks[j].type !== 'heading' && !(isBody(blocks[j]) && /^\p{Ll}/u.test(blocks[j].text) && blocks[j].text.length > 40)) j += 1;
+    // 图里的字和正文一样大时，上面会停在图里。中间确实有图注、表注，又没有标题和长段正文，就越过去找以小写开头的下半句
+    if (!split && blocks[i + 1]?.type !== 'formula' && !(blocks[j] && isBody(blocks[j]) && blocks[j].text.length >= 40 && LOWER_START.test(blocks[j].text))) {
+      let k = i + 1;
+      let seen = false;
+      const inFigure = (x) => x.type !== 'heading' && x.type !== 'ref' && !(isBody(x) && (x.text.length >= 200 || (x.text.length >= 40 && /^\p{Ll}/u.test(x.text))));
+      while (k < blocks.length && k - i <= 20 && inFigure(blocks[k])) { seen ||= blocks[k].type === 'caption'; k += 1; }
+      if (seen && blocks[k - 1].type !== 'formula' && blocks[k] && isBody(blocks[k]) && /^\p{Ll}/u.test(blocks[k].text)) { j = k; caption = true; }
+    }
+    const between = blocks.slice(i + 1, j).reduce((n, x) => n + inked(x.text), 0);
+    const b = blocks[j];
+    if (!b || !isBody(b) || b.indented || b.first.page - a.last.page > (caption ? 5 : 2)) continue;
+    const moved = a.last.col !== b.first.col || b.first.y > a.last.y;
+    const stray = !moved && between <= 12 && /^\p{Ll}/u.test(b.text) && a.last.y - b.first.y < leading * 1.5; // 夹着一个零碎的数字
+    if (!moved && !caption && !stray) continue;
+    if (!/^\p{Ll}/u.test(b.text) && !(caption && LOWER_START.test(b.text) && b.text.length >= 40) && (!moved || b.text.length < 40 || a.short)) continue;
+    a.text = join(a.text, b.text);
+    a.last = b.last;
+    a.short = b.short;
+    blocks.splice(j, 1);
+    i -= 1;
+  }
+}
+
+function tablesOf(rawPages, pages) {
+  const segs = pages.flatMap((p) => p.segs);
+  const body = bodySize(segs);
+  const text = segs.filter((s) => Math.abs(s.size - body) <= 0.6 && s.font);
+  const font = text.length ? mostly(text.map((s) => ({ str: s.text, font: s.font })), (p) => p.font)[0] : '';
+  return findTables(pages.map((p, i) => ({ ...p, items: (rawPages[i].items || []).filter((it) => it?.str && it.size > 0) })), { linesOf, body, font });
+}
+
+/**
+ * @param {{width:number, height:number, number?:number, items:object[]}[]} given number：在 PDF 里是第几页（横排的部分单独成页，和原页同号）
+ * 第一页上的论文标题不输出（导出时用文章页的题录写标题）
+ * @returns {{ markdown:string, title:string, byline:string[], pages:number, chars:number, twoColumn:boolean, headings:number, refs:number }}
+ *   title、byline：第一页上没有输出的标题和作者、单位，没有题录可用时由调用方写回去
+ */
+export function layoutPdfText(given) {
+  const rawPages = readable(given);
+  const read = (p, i) => {
+    const ordered = inReadingOrder(segmentsOfPage(p), p.width);
+    return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
+  };
+  const pages = rawPages.map(read);
+  // 表格先挑出来，剩下的再按正文读；表格跟在自己的表注后面
+  const tables = tablesOf(rawPages, pages);
+  for (const i of new Set(tables.map((t) => t.page))) {
+    const mine = tables.filter((t) => t.page === i);
+    pages[i] = { ...read({ ...rawPages[i], items: rawPages[i].items.filter((it) => !mine.some((t) => t.items.has(it))) }, i), twoCol: pages[i].twoCol };
+    for (const t of mine) {
+      const s = pages[i].segs.find((o) => Math.abs(o.y - t.caption.y) < 2 && o.x0 === t.caption.x0);
+      if (s) s.table = t.rows;
+    }
+  }
+  const pageMark = (s) => `PDF p. ${pages[s.page].number}`;
+  const margin = repeatedMarginLines(pages);
+  const all = [];
+  // 每页最上或最下那一行都是一个数字：页码，不管印在多高的地方
+  const ends = pages.map((p) => { const ys = p.segs.map((s) => s.y); const at = (y) => p.segs.filter((s) => Math.abs(s.y - y) < 1); return [at(Math.min(...ys)), at(Math.max(...ys))].map((l) => (l.length === 1 && /^\d{1,4}$/.test(l[0].text) ? l[0] : null)); });
+  const numbered = [0, 1].map((n) => ends.filter((e) => e[n]).length >= Math.max(3, pages.length * 0.5));
+  const isNumber = (s) => [0, 1].some((n) => numbered[n] && ends[s.page][n] === s);
+  const known = (text) => { let rest = text.replace(/\d+/g, '#').toLowerCase(); for (const m of margin) if (m.length > 5) rest = rest.replace(m, ''); return !/[^\s#|·]/.test(rest); }; // 页脚的几截挨得近，连成了一行
+  for (const p of pages) {
+    for (const s of p.segs) {
+      const inMargin = s.y >= p.height * 0.92 || s.y <= p.height * 0.08;
+      if (inMargin && (margin.has(s.text.replace(/\d+/g, '#').toLowerCase()) || /^\d{1,4}$/.test(s.text) || known(s.text))) continue;
+      if (isNumber(s)) continue;
+      if (s.y <= p.height * 0.12 && s.text === String(s.page + 1)) continue; // 页码印得高一点
+      all.push(s);
+    }
+  }
+  const body = bodySize(all);
+  // 论文标题：第一页上半部分最大的字号（明显大于正文）。题录里已经有标题，这几行不输出，也不参与标题分级。
+  // 标题和摘要之间的作者、单位也不输出（题录里有作者）：第一页上、第一个「Abstract / Introduction」之前、非正文字号的行
+  const height0 = pages[0] ? pages[0].height : 0;
+  const top = all.filter((s) => s.page === 0 && s.y > height0 * 0.5);
+  const topMax = top.length ? Math.max(...top.map((s) => s.size)) : 0;
+  const titleSize = topMax > body * 1.3 ? topMax : 0;
+  const firstKnown = all.findIndex((s) => s.page === 0 && KNOWN_HEADING.test(s.text.replace(/^[\d.\s]+/, '').replace(/[:.]$/, '')));
+  // 有的期刊摘要前面没有「Abstract」：到第一行正文为止
+  const bylineEnd = firstKnown >= 0 ? firstKnown : all.findIndex((s) => s.page === 0 && Math.abs(s.size - body) < 0.5 && s.chars > 40);
+  const isTitle = (s) => s.page === 0 && titleSize > 0 && s.size >= titleSize - 0.5 && s.y > height0 * 0.5;
+  const isTitleLine = (s, i) => isTitle(s) || (s.page === 0 && (i < bylineEnd && s.y > height0 * 0.5 && Math.abs(round(s.size) - body) >= 0.5 && s.size < titleSize - 0.5));
+  const headingSizes = [...new Set(all.filter((s, i) => s.size >= body * 1.12 && !isTitleLine(s, i)).map((s) => round(s.size)))].sort((a, b) => b - a);
+
+  const { cols, leading } = columnsOf(all, pages, body);
+  const vocabulary = vocabularyOf(all);
+  const join = (a, b) => joinLine(a, b, vocabulary);
+  const text0 = all.filter((s) => Math.abs(s.size - body) <= 0.6 && s.font);
+  const font = text0.length ? mostly(text0.map((s) => ({ str: s.text, font: s.font })), (p) => p.font)[0] : '';
+  const styles = new Map();
+  for (const s of all) styles.set(styleOf(s), (styles.get(styleOf(s)) || 0) + 1);
+  const texts = new Map();
+  for (const s of all) texts.set(s.text, (texts.get(s.text) || 0) + 1);
+  const styled = []; // 只靠字体认出来的小标题：先出现的样式高一级
+  const edge = (s) => cols.get(s.col) || { left: s.x0, right: s.x1 };
+
+  const formulas = findFormulas(all, { cols, body, leading, skip: (s, i) => isTitleLine(s, i) || Boolean(s.table) || CAPTION.test(s.text) });
+
+  const blocks = [];
+  let para = null;
+  let inRefs = false;
+  // 没编号的参考文献：看第一条是首行顶格（后面几行缩进）还是首行缩进，后面每条照这个认；换栏换页时也按那一栏自己的左边线
+  let refs0 = null;
+  const refLines = (s) => all.filter((o) => o.col === s.col && Math.abs(o.size - s.size) < 0.5 && o.x0 > s.x0 - s.size * 5 && o.x0 < s.x0 + s.size * 5);
+  const newRef = (s) => {
+    const lines = refLines(s);
+    const base = Math.min(...lines.map((o) => o.x0));
+    const inset = (o) => o.x0 - base > s.size * 0.5;
+    return lines.some(inset) && inset(s) !== refs0.out && !/^(and|of|in|for|the|or|to|with)\s/.test(s.text);
+  };
+  const flush = () => { if (para) { blocks.push(para); para = null; } };
+  for (let i = 0; i < all.length; i++) {
+    const s = all[i];
+    const prev = all[i - 1];
+    const next = all[i + 1];
+    if (isTitleLine(s, i)) continue;
+    const formula = !inRefs && formulas.get(s);
+    if (formula) {
+      flush();
+      if (blocks.at(-1)?.formula !== formula) blocks.push({ type: 'formula', formula, text: formula.text, first: formula.first, last: formula.last });
+      continue;
+    }
+    const plain = isHeading(s, body, prev, next, pages[s.page].width);
+    const lastBlock = blocks[blocks.length - 1];
+    // 小标题的第二行：和第一行同字体、同字号，紧挨着
+    if (!para && lastBlock?.type === 'heading' && lastBlock.from && s.font && s.font !== font && styleOf(lastBlock.from) === styleOf(s) && lastBlock.from.col === s.col && lastBlock.from.y - s.y < s.size * 1.6 && lastBlock.from.y > s.y
+      && !NUMBERED_HEADING.test(s.text) && lastBlock.text.length + s.text.length < HEADING_MAX_CHARS && edge(s).right - lastBlock.from.x1 < (edge(s).right - edge(s).left) * 0.3) {
+      lastBlock.text = join(lastBlock.text, s.text);
+      lastBlock.from = s;
+      continue;
+    }
+    // 图里反复出现的标签字号也大；真标题不会同名出现三次
+    const again = texts.get(s.text) >= 4;
+    const label = texts.get(s.text) >= 3 && (/^reference$/i.test(s.text) || !KNOWN_HEADING.test(s.text.replace(/[:.]$/, '')));
+    const heading = !label && (plain || (!inRefs && !CAPTION.test(s.text) && looksLikeHeading(s.text) && isStyledHeading(s, { body, font, styles }, prev, next, all[i + 2], pages[s.page].width)));
+    if (heading && (!inRefs || s.bold || s.size >= body * 1.12 || AFTER_REFS.test(s.text))) { // 参考文献后面还可能有附录
+      // 跨行的大字号标题：和上一行同字号、紧挨着 → 接在一起
+      const last = blocks[blocks.length - 1];
+      if (!para && last && last.type === 'heading' && prev && Math.abs(prev.size - s.size) < 0.5 && prev.page === s.page && prev.y - s.y < s.size * 1.6 && s.size >= body * 1.12) {
+        last.text = join(last.text, s.text);
+        last.from = s;
+        continue;
+      }
+      flush();
+      const text = s.text.replace(/[:.]$/, '');
+      s.heading = true;
+      if (!plain && !styled.includes(styleOf(s))) styled.push(styleOf(s));
+      let level = plain || BACK_HEADING.test(text) ? headingLevel(s, body, headingSizes) : Math.min(4, 3 + styled.indexOf(styleOf(s)));
+      // 每个实验下面都有一个「Results」：是那一节里的小标题
+      const above = again && blocks.findLast((b) => b.type === 'heading' && !b.again);
+      if (above) level = Math.min(4, above.level + 1);
+      blocks.push({ type: 'heading', level, text, from: s, again });
+      inRefs = REF_HEADING.test(text.replace(/^[\d.\s]+/, ''));
+      continue;
+    }
+    if (inRefs) {
+      // 参考文献：「1.」「[1]」开头或者悬挂缩进的第一行开始新条目
+      if (!para && !refs0) refs0 = { numbered: REF_NUMBER.test(s.text), out: !next || next.col !== s.col || s.x0 <= next.x0 };
+      const startsRef = REF_NUMBER.test(s.text) || (para && !refs0.numbered && newRef(s));
+      if (!para || startsRef ) { flush(); para = { type: 'ref', text: s.shown, last: s }; } else { para.text = join(para.text, s.shown); para.last = s; }
+      continue;
+    }
+    const gap = para && para.last.page === s.page ? para.last.y - s.y : 0;
+    const { left, right } = edge(s);
+    const isBody = Math.abs(s.size - body) <= 0.6;
+    const moved = para && para.last.col !== s.col;
+    const bullet = BULLET.test(s.text);
+    // 首行缩进：比左边线缩进一到四个字，下一行又回到左边线
+    const indented = isBody && s.x0 - left > s.size * 0.6 && s.x0 - left < s.size * 4 && !(next && next.col === s.col && next.x0 > s.x0 - s.size * 0.5 && s.y - next.y < leading * 1.2);
+    const ended = para && ENDED.test(para.last.text);
+    // 正文里的「Table 1」刚好换到行首：和上一行同字体、同字号、正常行距，上一行又没说完
+    const running = para && para.type !== 'caption' && !LABELED.test(s.text) && !ended && styleOf(para.last) === styleOf(s) && (moved || gap < leading * 1.25);
+    const caption = Boolean(s.table) || (CAPTION.test(s.text) && !SENTENCE.test(s.text)) && !running && !/^\S+\s+\S+\s*[),;]/.test(s.text) && (!para || prev.y - s.y > s.size * 1.3 || prev.page !== s.page || moved);
+    const short = para && para.last.x1 < edge(para.last).right - s.size * 2;
+    const halfWord = para && /\p{Ll}-$/u.test(para.text) && /^\p{Ll}/u.test(s.text); // 单词断在行尾，这一行一定是接着的
+    const starts = para && para.type !== 'caption' && isBody && !caption && !halfWord && (bullet
+      || (ITEM.test(s.text) && ended && (short || moved || Math.abs(s.x0 - para.last.x0) > s.size * 0.3))
+      || (para.type === 'item' && !moved && (para.hang === undefined ? s.x0 < para.first.x0 - s.size * 0.3 : s.x0 < para.hang - s.size * 0.6))
+      || (indented && (moved || para.last.x0 - left < s.size * 0.5 || para.last.x1 < right - s.size * 2) && (ended || short || moved) && !/^\p{Ll}/u.test(s.text))
+      || (moved && ended && short && /^[\p{Lu}“"]/u.test(s.text))
+      || (!moved && ended && gap > leading * 1.2 * Math.max(1, s.size / body)));
+    const newPara = !para || caption || starts || (para.type === 'caption' && para.last.page !== s.page) || (para.last.page === s.page && gap > Math.max(para.last.size, s.size) * 1.75)
+      || Math.abs(round(para.last.size) - round(s.size)) >= 1.5;
+    if (newPara) {
+      flush();
+      const type = caption ? 'caption' : isBody && (bullet || ITEM.test(s.text)) ? 'item' : 'paragraph';
+      const text = type === 'paragraph' && s.lead ? `**${s.lead}** ${(s.shown.startsWith(s.lead) ? s.shown : s.text).slice(s.lead.length).trim()}` : s.shown;
+      para = { type, text, first: s, last: s, indented: indented || bullet, table: s.table };
+    } else {
+      if (para.type === 'item' && para.hang === undefined && !moved) para.hang = s.x0;
+      para.text = join(para.text, s.shown);
+      para.last = s;
+    }
+    para.short = s.x1 < right - s.size * 2;
+  }
+  flush();
+  rejoin(blocks, body, leading, join);
+
+  const md = [];
+  let refs = 0;
+  for (const b of blocks) {
+    if (b.type === 'heading') md.push(`${'#'.repeat(b.level)} ${b.text}`);
+    else if (b.type === 'caption') {
+      const m = b.text.match(CAPTION);
+      const name = m ? m[0].trim().replace(/\s*[.:|]$/, '') : '';
+      md.push(name ? `> **${name}** ${[/^(table|supplementary table|extended data table)/i.test(name) && `(${pageMark(b.first)})`, b.text.slice(m[0].length).trim()].filter(Boolean).join(' ')}`.trimEnd() : `> ${b.text} (${pageMark(b.first)})`);
+      if (b.table) md.push(tableMarkdown(b.table));
+    } else if (b.type === 'formula') md.push(`[Formula, ${pageMark(b.first)}] ${b.text}`);
+    else if (b.type === 'ref') {
+      refs += 1;
+      md.push(`- ${b.text.replace(/^(\[\d+\]|\d+\.)\s*/, '')}`);
+    } else if (b.type === 'item' && BULLET.test(b.text)) md.push(`- ${b.text.replace(BULLET, '')}`);
+    else md.push(b.text.replace(/^(#{1,6}\s)/, '\\$1')); // 论文里原样印着的「## …」不是标题
+  }
+  // 连续的列表项、参考文献条目之间不空行（Markdown 列表）
+  const markdown = md.join('\n\n').replace(/\n\n(?=- )/g, (m, off, str) => (str.slice(0, off).split('\n').pop().startsWith('- ') ? '\n' : m));
+  return {
+    markdown,
+    title: all.filter(isTitle).map((s) => s.text).join(' '),
+    byline: all.filter((s, i) => isTitleLine(s, i) && !isTitle(s)).map((s) => s.text),
+    pages: new Set(pages.map((p) => p.number)).size,
+    chars: all.reduce((n, s) => n + s.chars, 0) + tables.reduce((n, t) => n + inked(t.rows.flat().join('')), 0),
+    twoColumn: pages.filter((p) => p.twoCol).length > pages.length / 2,
+    headings: blocks.filter((b) => b.type === 'heading').length,
+    refs,
+  };
+}

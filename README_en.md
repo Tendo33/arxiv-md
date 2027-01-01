@@ -36,8 +36,8 @@
 
 ## Highlights
 
-- **Official HTML First, Graceful Fallback** — Adds **Save Markdown**, **Download PDF**, and **Copy BibTeX** buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and when neither exists tells you so and lets you download the PDF (named after the paper title) or parse it.
-- **Look Before You Save** — "Preview & pick" in the popup opens the rendered paper in a new tab. Untick the sections you don't need, watch the token count, then copy or save just that selection.
+- **Official HTML First, Graceful Fallback** — Adds **Save Markdown**, **Download PDF**, and **Copy BibTeX** buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and when neither exists saves the text of the PDF, read on your device, and says that formulas and tables may be incomplete (Chrome). Parse the PDF when you need the formulas. PDFs are named after the paper title.
+- **Look Before You Save** — "View & pick parts" in the popup opens the rendered paper in a new tab. Untick the sections you don't need, open anything left out to read it first, watch the token count, then copy or save just that selection.
 - **Math & Academic Structure Intact** — Keeps LaTeX as `$...$` / `$$...$$`, converts tables to GFM (merged-cell tables without math stay HTML), and turns in-text citations into `[^n]` footnotes that show the reference on hover. Supports optional YAML frontmatter (`title`, `arxiv_id`, `source`, `authors`, `year`) and one-click BibTeX copy.
 - **Copy Directly to AI or Notes** — "Copy Markdown" in both the toolbar popup and the post-export result card writes straight to your clipboard without downloading a file—ready for Obsidian, Logseq, Zotero, or an LLM prompt. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused on hover or focus). In the bottom right corner, where the card covers the text, a successful save always hides after 10 seconds.
 - **Save straight into your notes** — Pick your notes folder once in Settings; after that, **Save to …** writes the `.md` file and its images (in `images/`) there. If the browser withdraws access, one click in the popup restores it. Browsers that can't write to a folder, such as Firefox, can use **Save to Obsidian** instead (enter your vault name), with a ZIP download for images.
@@ -78,7 +78,7 @@ Open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and 
 | **Toolbar popup** | Export buttons, Copy Markdown, and the PDF parsing task list |
 | **Shortcut** | `Alt+Shift+M` (`Option+Shift+M` on macOS) exports the current paper from its abstract, PDF, or HTML page. If the popup shows "No shortcut set", click Set or open `chrome://extensions/shortcuts` |
 | **Context menu** | On a paper page: "Export paper as Markdown" and (once keyed) "Export with PDF parsing"; on an arXiv link: "Export linked arXiv paper as Markdown" |
-| **Floating button** | Bottom-right on `arxiv.org/pdf/*` and `arxiv.org/html/*`, and on abstract pages while the page buttons are out of view (no scrolling on phones). Can be turned off in Settings |
+| **Floating button** | Bottom-right on `arxiv.org/pdf/*` and `arxiv.org/html/*`, and on abstract pages while the page buttons are out of view (no scrolling on phones). Point at “Ask AI” for ready-made questions: one click copies the text and opens your AI site. Can be turned off in Settings |
 | **Listing pages** | Open the popup on an arXiv listing, search or author page and choose "Pick papers" to tick papers for batch export |
 
 > [!TIP]
@@ -187,7 +187,7 @@ Engineering docs: [Architecture](./docs/ARCHITECTURE.md) · [Development](./docs
 
 | Setting | Description |
 | --- | --- |
-| Export mode | `Standard` (recommended): official HTML → ar5iv; if neither exists you choose to download or parse the PDF; `PDF parsing`: always parse the PDF with the selected provider (needs its key) |
+| Export mode | `Standard` (recommended): official HTML → ar5iv → the text of the PDF (Chrome; formulas and tables may be incomplete); `PDF parsing`: always parse the PDF with the selected provider (needs its key) |
 | Notes folder / Obsidian vault | Pick a folder once and the `.md` and images are written there; where the browser can't, enter your vault name to create the note |
 | Save images locally | Save images with the note (on by default), or in a ZIP when downloading (off by default); copies keep online links |
 | Filename template | `{title} ({year})` by default |
@@ -227,7 +227,7 @@ Changes save automatically. "Restore defaults" resets options only; it keeps you
 <summary><strong>FAQ</strong></summary>
 
 **Why did I get a PDF instead of Markdown?**
-Neither arXiv nor ar5iv has an HTML version of that paper, so it can’t be converted directly. The popup says so and lets you download the PDF or parse it (with your own key); a PDF is never reported as a successful Markdown export.
+Neither arXiv nor ar5iv has an HTML version of that paper, so in Chrome the text of its PDF is read on your device and saved as Markdown. The note and the popup say that it comes from the PDF and that formulas and tables may be incomplete; for the full formulas, parse the PDF (with your own key). Scanned PDFs contain no text, and Firefox does not support this step: the popup then says why and lets you download or parse the PDF. A PDF is never reported as a successful Markdown export.
 
 **Are images downloaded?**
 Yes when you save to a notes folder: they go into `images/` next to the note. For downloads, turn on "Save images locally" to get a ZIP with the images. Copied Markdown always keeps the online arXiv / ar5iv links.

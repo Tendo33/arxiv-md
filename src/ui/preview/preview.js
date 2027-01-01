@@ -1,10 +1,12 @@
 // 先看再存：弹窗里点「先看内容，挑章节」打开；正文向原来的论文页要，和「复制 Markdown」是同一份
 import { translations } from '@config/locales';
-import { applyThemePreference, estimateMarkdownStats, formatTokenCount } from '@core/export-options';
+import { applyThemePreference, estimateMarkdownStats } from '@core/export-options';
 import { isNoMarkdown, statusCardErrorText } from '@core/status-error';
 import { createNoteRenderer } from '@utils/note-render';
 import { previewSource, renderPreview } from '@utils/preview-page';
 import { saveTarget, saveText } from '@utils/save-panel';
+import { pdfAddress } from '@core/pdf-address';
+import { fixFor, lackingText } from '@core/pdf-text';
 import storage from '@utils/storage';
 
 async function main() {
@@ -17,15 +19,15 @@ async function main() {
     root: document.getElementById('preview'),
     lang,
     icon: 'assets/icon-128.png',
+    kind: 'paper',
     render: createNoteRenderer(),
-    countTokens: (text) => estimateMarkdownStats(text).estimatedTokens,
-    formatTokens: formatTokenCount,
+    countWords: (text) => estimateMarkdownStats(text).words,
     async load() {
-      const { id } = await previewSource();
+      const { id, query } = await previewSource();
       const res = await chrome.tabs.sendMessage(id, { type: 'TRIGGER_CONVERSION', mode: 'copy', reply: true }).catch(() => ({ ok: false, error: tr.popup_err_unreachable }));
-      if (!res?.ok || !res.markdown) throw new Error(isNoMarkdown(res) ? tr.content_progress_no_markdown : statusCardErrorText(res || {}, tr) || res?.error);
+      if (!res?.ok || !res.markdown) throw new Error(isNoMarkdown(res) && !res.pdfError ? tr.content_progress_no_markdown : statusCardErrorText(res || {}, tr) || res?.error);
       filename = res.filename;
-      return { markdown: res.markdown, filename, warning: res.incomplete ? tr.popup_copied_incomplete : '' };
+      return { markdown: res.markdown, filename, warning: lackingText(res, tr).join(' '), fix: fixFor(res, pdfAddress(query.get('url')), tr) };
     },
     async target() {
       const [res, { vault, folder }] = await Promise.all([chrome.runtime.sendMessage({ type: 'mcpGetStatus' }).catch(() => null), storage.getObsidianTarget()]);

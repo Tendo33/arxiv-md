@@ -70,6 +70,28 @@ function createFakeChrome({ hasExisting = false, createError = null } = {}) {
 }
 
 describe('arxiv-md offscreen blob downloader', () => {
+  test('withDocument：别的活儿还在用隐藏页时不关，用完才关', async () => {
+    const Bus = createChannelBus();
+    const env = createFakeChrome();
+    const create = env.chrome.offscreen.createDocument;
+    const closed = jest.fn();
+    env.chrome.offscreen.closeDocument = async () => closed();
+    env.chrome.offscreen.createDocument = async (...args) => { await create(...args); new Bus('arxiv-md-download').postMessage({ type: 'ready' }); };
+    const downloader = createBlobDownloader({ chrome: env.chrome, BroadcastChannel: Bus, idleCloseMs: 5 });
+    const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    let finish;
+    const work = downloader.withDocument(() => new Promise((resolve) => { finish = resolve; }));
+    await wait(20);
+    await downloader.withDocument(async () => 'short');
+    await wait(20);
+    expect(closed).not.toHaveBeenCalled();
+    finish('read');
+    expect(await work).toBe('read');
+    await wait(20);
+    expect(closed).toHaveBeenCalledTimes(1);
+    downloader.dispose();
+  });
+
   test('saves deliverable via offscreen, revokes on complete, and closes idle doc', async () => {
     const Bus = createChannelBus();
     const env = createFakeChrome();

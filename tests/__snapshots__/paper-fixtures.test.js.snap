@@ -99,7 +99,7 @@ Based on the analysis above, many researchers have tried to adapt CL methods to 
 | $KR_{t}$ | Temporal knowledge retention. |
 | $KR_{s}$ | Spatial knowledge retention. |
 
-Tab. II illustrates our experimental settings. For our model, we set the first convolution layer in the Res-Net 18[^13] to 3$\\times$3 in experiments.
+Tab. II illustrates our experimental settings. For our model, we set the first convolution layer in the Res-Net 18[^13] to 3$\\times3$ in experiments.
 
 ![Fig. 1](https://arxiv.org/html/2312.16475v1/experiments.svg)
 
@@ -342,13 +342,13 @@ To optimize GPU usage, several optimizations must also be made to the handling o
 
 | Batch Size: | 64 | 128 | 256 |
 | --- | --- | --- | --- |
-| snnTorch-128 | 4543.3$\\pm$41.0 | 2313.2$\\pm$12.0 | 1212.03$\\pm$ 0.9 |
+| snnTorch-128 | 4543.3$\\pm41.0$ | 2313.2$\\pm12.0$ | 1212.03$\\pm$ 0.9 |
 | snnTorch-128 Compiled | 195.6 $\\pm$ 1.2 | 103.3 $\\pm$ 1.0 | 58.8 $\\pm$ 0.1 |
-| Spyx-128 (ours) | **69.3$\\pm$0.1** | **46.0$\\pm$0.1** | **35.5$\\pm$0.1** |
-| mlGeNN-128 | 215.7$\\pm$1.6 | 160.8$\\pm$1.6 | 123.5$\\pm$1.0 |
-| snnTorch-512 Compiled | 269.9$\\pm$6.0 | 137.5$\\pm$3.8 | 78.7$\\pm$0.6 |
-| Spyx-512 (ours) | **98.7$\\pm$0.2** | **80.2$\\pm$0.2** | **64.1$\\pm$0.2** |
-| mlGeNN-512 | 690.9$\\pm$84.9 | 418.4$\\pm$39.4 | 339.5$\\pm$23.7 |
+| Spyx-128 (ours) | **69.3$\\pm0.1$** | **46.0$\\pm0.1$** | **35.5$\\pm0.1$** |
+| mlGeNN-128 | 215.7$\\pm1.6$ | 160.8$\\pm1.6$ | 123.5$\\pm1.0$ |
+| snnTorch-512 Compiled | 269.9$\\pm6.0$ | 137.5$\\pm3.8$ | 78.7$\\pm0.6$ |
+| Spyx-512 (ours) | **98.7$\\pm0.2$** | **80.2$\\pm0.2$** | **64.1$\\pm0.2$** |
+| mlGeNN-512 | 690.9$\\pm84.9$ | 418.4$\\pm39.4$ | 339.5$\\pm23.7$ |
 
 ## References
 

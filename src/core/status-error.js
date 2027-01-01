@@ -1,6 +1,7 @@
 import logger from '@utils/logger';
 import { providerLabel } from '@config/pdf-providers';
 import { translations } from '@config/locales';
+import { pdfFailText } from './pdf-text';
 import { saveErrorText } from '@utils/save-panel';
 
 /**
@@ -23,6 +24,7 @@ export function statusCardErrorText(failure, t, context = 'Conversion failed', {
   if (body?.errorCode === 'NETWORK_OFFLINE' || failure?.errorCode === 'NETWORK_OFFLINE') return t.content_error_offline;
   const saving = saveErrorText(t === translations.zh ? 'zh' : 'en', body?.errorCode, body?.folder, { onPage: true });
   if (saving) return saving.join(t === translations.zh ? '。' : '. ');
+  if (body?.pdfError) return `${t.pdf_failed}${t === translations.zh ? '。' : '. '}${pdfFailText(body.pdfError, t)}`;
   const byCode = {
     NO_HTML: t.content_error_no_html,
     EMPTY_HTML: t.content_error_empty_html,

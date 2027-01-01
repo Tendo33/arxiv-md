@@ -110,7 +110,7 @@ describe('结果', () => {
     press(button(zh.popup_btn_pdf));
     expect(onPdf).toHaveBeenCalled();
     ui.showNoMarkdown('没有 HTML 版', { onPdf, onParse });
-    press(button(zh.popup_btn_mineru));
+    press(button('用 MinerU 转换 PDF'));
     expect(onParse).toHaveBeenCalled();
   });
   test('自己取消的下载：平常语气，不是失败', () => {
@@ -195,4 +195,18 @@ test('文件名只取最后一段', () => {
   expect(ui.savedName({ data: { filename: '/Users/me/Papers/a.md' } })).toBe('a.md');
   expect(ui.savedName({ filename: 'C:\\Papers\\a.md' })).toBe('a.md');
   expect(ui.savedName({})).toBe('');
+});
+
+test('下载论文：卡片写明大小，转圈和进度条不重画，读屏只念一次', () => {
+  ui.showWorking();
+  const at = (done) => ui.updateProgressUI({ stage: 'downloading', done, total: 2e6, bytesKnown: true, progress: done / 2e4 });
+  at(5e5);
+  const [mark, meter, said] = [card.root.querySelector('.mark'), card.root.querySelector('.meter'), card.live.textContent];
+  expect(text()).toContain('正在下载 0.5 / 2.0 MB');
+  at(1.5e6);
+  expect(text()).toContain('正在下载 1.5 / 2.0 MB');
+  expect(card.root.querySelector('.mark')).toBe(mark);
+  expect(card.root.querySelector('.meter')).toBe(meter);
+  expect(meter.getAttribute('aria-valuenow')).toBe('75');
+  expect(card.live.textContent).toBe(said);
 });

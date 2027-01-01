@@ -8,6 +8,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+- Formulas with `\nicefrac` display: it is written as `\tfrac`, which KaTeX and MathJax know. “32×32” displays in Obsidian, which does not take `32$\times$32` for a formula.
+- Text read out of a PDF keeps superscripts and subscripts: `R<sup>e</sup>`, `10<sup>−3</sup>` and `x<sub>i</sub>` instead of Re, 10−3 and xi, and footnote or reference numbers no longer stick to the word before them (`^` and `_` in displayed formulas). Words with the letters ff or fi stored under the font's own numbers are whole again (“effects”, not “e▯ects”). Tables in small type a little below their caption are no longer missed, headers run together over several columns are split, and sentences cut by figures or pages of tables are joined.
+- On the preview page, a text without sections no longer says that the sections it needs get ticked.
+- Papers from the 1990s written in plain TeX have sections again: lines such as “**1. Introduction**” and “*2.1. Bosonic Strings*” become headings, so picking sections and asking about parts work for them. A footnote no longer cuts the sentence it belongs to in two.
+- Pages with nothing to export no longer end at a dead end: an arXiv number that does not exist links to arXiv's search, and the last line stops saying that the right-click menu can export it.
+- On the preview page, the big button turns into “Copy again” once the AI site is open, and no longer opens another tab.
+- “No HTML version” is now “This paper only has a PDF”, and the popup shows the author's reason on a withdrawn paper. In the note, the Chinese word for withdrawn is now 已撤回 instead of 已撤稿, which means retracted by a journal.
+- Withdrawn papers are marked: the popup says so before you export, and the note opens with a line giving the author's reason (plus `status: withdrawn` in the properties). Before, an earlier version was exported as if it still stood. An address with a version number (`…v1`) is checked against the latest version.
+- A number arXiv does not know is now named as such, instead of “no HTML version and the PDF could not be read”.
+- Text read out of a PDF now holds its tables as tables: they are rebuilt from where the words stand, sit under their caption and give their PDF page. Displayed formulas are kept in one piece and marked `[Formula, PDF p. N]`. Whole-page tables printed sideways, which used to be dropped without a word, are read too.
+- Plainer words throughout: lengths are given in words instead of tokens, the steps say where to drag the PDF, “Re-read page and copy” and “Error details” say what they do, and a second copy explains its “(1)”.
+- Batch export: click a saved file to show it in its folder (a note in your notes folder opens in a tab). A file that was moved or deleted says so and can be exported again, papers saved before are announced before they make a second copy, and “Add open paper tabs” skips them.
+- After a save the popup offers “Show in folder”, which was missing here, and gives the name the file really got, such as “Title (1).md” for a second copy.
+- Asking about a PDF picks the right sections more often: author lists are no longer taken for headings, subheadings such as “3.3 fMRI-NF …” are recognised, references laid out below a two-column page stay under References with one line per reference, and an abstract without a heading counts as the abstract.
+- On the preview page, the big button now brings what the text lacks by itself: with a question chosen it reads “Copy and open ChatGPT and the PDF” (or the images), so the PDF is no longer easy to miss. Going with the text only is one click in the message below.
+- Text read out of a PDF keeps its shape: paragraphs start where the paper starts them and continue across pages, columns, figures and footnotes; bold subheadings are recognised again; hyphens that belong to a word (`pre-trained`, `state-of-the-art`) stay; a narrow sidebar on the first page no longer lands inside the abstract; bullets become lists; the appendix after the references is no longer swallowed by them.
+- When something is missing, the preview page lists what to do with the PDF or the images, as the popup does. With a question chosen, one click copies it and opens the AI site together with them, and the offer stays after copying. In a question about several tabs, the steps name the paper whose PDF is meant.
+- After a save that lost something, the button beside the result says whether another try can bring it: “Try again for the rest” when it can, “Save another copy” when it would only make a second file. The option “Obsidian properties” is now “Obsidian tags at top”, which says what it adds and where.
+- Batch export: the retry button counts and retries only the papers a retry can help. For the others (a scan, a damaged or missing PDF) each row says why and links to the PDF and the paper page. The progress bar shows what was saved in green and what was not in red, and papers that were not saved come first once the batch is over.
+- After a question about several tabs, the popup says how many of them are incomplete, and the buttons for exporting, copying and picking parts say that they are about this tab only.
+- “PDF to Markdown” (“Parse the PDF into Markdown” in the context menu) is now “Convert PDF with PaddleOCR” (or MinerU), and the popup says beside it when to use it: if the export lacks formulas or tables. Without a key it says that one is needed. It no longer reads like a second “Export Markdown”.
+- `pdf-parse-core`: `layoutPdfText()` also returns the title and the author lines it leaves out of the text, for callers that have no other source for them. The Markdown is unchanged.
+- Plainer words in the popup, the page card and notifications. “Parse PDF” is now “PDF to Markdown”, “Is it solid?” is “Is it reliable?”, the images option says it is for exports only, and the page card names the question it is preparing.
+- The popup shows a progress bar while it copies or asks, not only while it saves. When the pace is steady, the popup and the page also say about how long it will still take; when nobody can tell, they say nothing.
+- The popup and the page now say before the AI site opens that pasting is up to you. When a PDF or images go along, the steps are listed in order (paste, save the PDF, drag it in) together with what the file adds.
+- Papers without an HTML version can be saved as Markdown too, one by one or in a batch. The text is read from the PDF on your device; the note, the popup and the page say that it comes from the PDF and that formulas and tables may be incomplete. “Parse the PDF for full formulas” is one click away. A scan has no text to read, and the reason is given. In Firefox nothing changes.
+- A question that did not get asked is still there when you come back: after closing the popup, signing in, reloading the page, or moving from the abstract page to the PDF. One click, or Enter for your own words, goes on with it. It is kept in memory only, for half an hour.
+- The result card no longer covers the questions beside the round button.
+- When sections may be missing from the text, the popup, the page and the preview offer what helps: open the PDF, or the AI site and the PDF together. Saving from the popup says so too; it used to say just “Saved”.
+- Saving, copying and asking an AI can be cancelled while they run, in the popup and on the page. It stops at once, nothing is saved or copied, and you can start again straight away. Once the file is being written, or the browser is asking where to save it, there is no Cancel.
+- Ask an AI from the page itself, without opening the popup. Point at the round button, then at “Ask AI”: the questions appear, and one click copies the question with the sections it needs and opens the AI site you chose. You can also type your own question. If the text is incomplete, the page says what is missing before opening anything. No new permission is needed. On abstract pages the questions sit right under the Save button.
+- While a paper downloads, the popup says how much has arrived, for example “Downloading 0.8 / 2.1 MB”, whether you save, copy or ask. Close the popup and open it again, and the number is still there. The card on the page shows the same with a bar.
+- Papers open in other tabs of the window can be asked about together: tick one box in the popup, then choose a question such as “Compare” or “Which first?”. You get one text with every paper numbered and named, holding only the sections the question needs. The abstract, HTML and PDF pages of one paper count once. A paper that could not be read is named, with the reason, before anything opens.
+- The popup has questions to ask an AI. One click copies the question with the sections it needs and opens the AI site you chose (ChatGPT, Claude, Gemini, DeepSeek, Kimi, Doubao, or none). You paste and send; the extension puts nothing into that site. If the text is incomplete, the popup says what is missing before opening anything.
+- The preview page has questions to ask an AI. Choose one or write your own: the sections it needs get ticked, and “Copy for AI” copies the question, those sections and a list of what was left out. Everything happens in the browser. Copying and saving without a question work as before.
+
+### Changed
+- While a question is being prepared, the popup and the card on the page say which site opens next. Links that would close the popup and lose the question or copy are off until it is done. On the page only the card turns, not the round button as well.
+- The preview page no longer strikes through what you left out. Open a left-out part to read it without ticking it, then include it with one click. The line at the top says what is picked and what the whole is, for example “52 of 86 parts · ~31k of ~53k tokens”. In English, the popup now says “View & pick parts” and “Save images”.
+- The extension is about half the size it was: the background script went from 919 to 405 KB, and the script added to arXiv pages from 200 to 119 KB. It is built for the browsers it supports instead of ones from 2015, and a CSS parser it never used is left out. Exported Markdown is unchanged.
+- Asking about several open tabs is said plainly: “Include 2 other tabs”, with a link that shows which ones before you tick anything. When there is only one, its title is shown.
+- The popup is rearranged. Each question for an AI has its own line that says what you will get, and all of them fit without scrolling. Export options sit under the export button, and links you rarely need moved to the end.
+- While something runs, it is shown on the button or question you clicked, and the popup says whether you may close it.
+- “Compare”, “Which first?” and “Conflicts?” bring the sections the question is about. The introduction always comes along, and the results are no longer missing from a comparison. The fewer papers you ask about, the more of each one is included.
+- Exporting, copying and asking about a paper no longer download it a second time. The abstract page already loads the HTML version to see whether there is one; that copy is now used, also after you choose another question. PDF pages start loading when you open the popup.
+- A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
+
+### Fixed
+- Drawings saved with a note look like they do on the web page: labels of several lines no longer run together over the next one, and bold and coloured words are kept.
+- Figures drawn on the web page itself (TikZ, commutative diagrams, circuits) are no longer lost. The note links to the drawing on arXiv and lists the text in it. When you save with images, the drawing is saved as an SVG file. Formulas that contain such a drawing display again.
+- Equations numbered with a symbol, such as (⋆), no longer show an internal code.
+- Formulas that use the author's own commands (such as `\codim`) showed as an error in Obsidian. They now use the name the paper displays.
+- Three formulas next to each other were broken apart, the middle one became a block of its own. Spaces between two neighbouring formulas or pieces of code were removed.
+
 ## [1.10.0] - 2026-12-30
 
 ### Changed
