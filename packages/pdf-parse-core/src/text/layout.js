@@ -84,8 +84,13 @@ function sideEdge(items, width, first) {
   if (beside < 8 || across >= beside * 0.5) return { edge: 0, split: 0 };
   if (wide >= 8) return { edge, split: 0 };
   if (!first) return { edge: 0, split: 0 };
-  const split = [...starts.keys()].filter((x) => x > width * 0.5 && x < width * 0.72 && near(x) >= 8).sort((a, b) => a - b)
-    .find((x) => text.filter((it) => it.x < x - 5 && it.x + (it.w || 0) > x + 5).length < near(x) * 0.5) || 0;
+  // 右栏最左的那条线：要点的箭头、下面的正文各缩进一点。标题和作者字大，横跨两栏，不算
+  const usual = mostly(text, (it) => round(it.size))[0];
+  const body = text.filter((it) => it.size <= usual * 1.15);
+  const split = [...starts.keys()].filter((x) => x > width * 0.5 && x < width * 0.72 && near(x) >= 3).sort((a, b) => a - b).find((x) => {
+    const lines = body.filter((it) => it.x > x - 2 && it.x < x + 24).length;
+    return lines >= 8 && body.filter((it) => it.x < x - 5 && it.x + (it.w || 0) > x + 5).length < lines * 0.25;
+  }) || 0;
   return { edge: split && edge, split };
 }
 
@@ -170,7 +175,7 @@ export function segmentsOfPage(page) {
       const em = cur ? Math.max(cur.size, it.size) : 0;
       // 左栏的正文旁边是右栏的大标题：按小的那个字号算，不然标题会插进左栏的句子里
       const acrossMiddle = cur && mid && cur.x1 <= mid + em && it.x >= mid - em && gap > Math.min(cur.size, it.size);
-      if (!cur || gap > em * 2.5 || acrossMiddle || (edge && Math.abs(it.x - edge) < 2 && gap > em * 0.8 && !/^\d{1,3}\.$/.test(cur.parts.map((p) => p.str).join('').trim())) || (split && it.x > split - 2 && cur.x1 < split && gap > em * 0.8)) {
+      if (!cur || gap > em * 2.5 || acrossMiddle || (edge && it.x > edge - 2 && cur.x1 < edge && gap > em * 0.8 && !/^\d{1,3}\.$/.test(cur.parts.map((p) => p.str).join('').trim())) || (split && it.x > split - 2 && cur.x1 < split && gap > em * 0.8)) {
         if (cur) segs.push(cur);
         cur = { x0: it.x, x1: it.x + (it.w || 0), y: line.y, size: it.size, parts: [it], chars: 0, boldChars: 0 };
       } else {
@@ -212,6 +217,8 @@ export function segmentsOfPage(page) {
   kept.split = split;
   return kept;
 }
+
+const FEW_LINES = 2;
 
 /**
  * 阅读顺序：双栏页面按「横跨两栏的行」切成若干带，每带先左栏后右栏；单栏页面从上到下。
@@ -261,12 +268,22 @@ export function orderSegments(segs, width) {
   const spanning = segs.filter(spans);
   const twoCol = left.length >= 5 && right.length >= 5 && spanning.length < (left.length + right.length) * 0.25;
   const byY = (a, b) => (b.y - a.y) || (a.x0 - b.x0);
-  if (!twoCol) return { segs: segs.slice().sort(byY), twoCol };
+  const onLeft = (s) => s.x0 < mid - width * 0.03 || s.x1 <= mid + width * 0.03;
+  // 通栏的摘要、宽表下面又分两栏的页：整页看不像双栏，一带一带地看，左右各有几行排满一栏的正文才算
+  const line = (s) => s.x1 - s.x0 > width * 0.33;
+  const inTwo = (band) => {
+    const ys = band.filter((s) => line(s) && !onLeft(s)).map((s) => s.y);
+    const [top, end] = [Math.max(...ys), Math.min(...ys)];
+    return ys.length >= FEW_LINES && band.filter((s) => line(s) && onLeft(s) && s.y <= top + s.size && s.y >= end - s.size).length >= FEW_LINES ? top : 0;
+  };
   const out = [];
   let band = [];
   const flush = () => {
-    out.push(...band.filter((s) => s.x0 < mid - width * 0.03 || s.x1 <= mid + width * 0.03).sort(byY));
-    out.push(...band.filter((s) => !(s.x0 < mid - width * 0.03 || s.x1 <= mid + width * 0.03)).sort(byY));
+    const top = twoCol ? 0 : inTwo(band);
+    if (twoCol || top) {
+      if (top) for (const s of band) s.two = s.y <= top + s.size * 3;
+      out.push(...band.filter(onLeft).sort(byY), ...band.filter((s) => !onLeft(s)).sort(byY));
+    } else out.push(...band);
     band = [];
   };
   for (const s of segs.slice().sort(byY)) {
@@ -459,7 +476,7 @@ const ITEM = /^(\(?[ivx]{1,4}\)|\(?\d{1,2}[.)]|\([a-z]\))\s/;
 
 /** 每一栏正文的左边线、右边线，和正文的行距：认首行缩进、段落间距用 */
 function columnsOf(segs, pages, body) {
-  const side = (s) => { const { split, edge } = pages[s.page]; if (split) return s.x0 >= split - 3 ? 'right' : s.x0 >= edge - 3 ? 'left' : 'side'; const mid = pages[s.page].width / 2; return !pages[s.page].twoCol ? 'one' : s.x0 >= mid * 0.94 ? 'right' : s.x1 <= mid * 1.06 ? 'left' : 'one'; };
+  const side = (s) => { const { split, edge } = pages[s.page]; if (split) return s.x0 >= split - 3 ? 'right' : s.x0 >= edge - 3 ? 'left' : 'side'; const mid = pages[s.page].width / 2; return !(pages[s.page].twoCol || s.two) ? 'one' : s.x0 >= mid * 0.94 ? 'right' : s.x1 <= mid * 1.06 ? 'left' : 'one'; };
   const cols = new Map();
   const gaps = new Map();
   let last = null;
