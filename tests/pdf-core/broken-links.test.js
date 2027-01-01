@@ -33,5 +33,5 @@ test('网址已经完了：后面的话不粘上去', () => {
 test('文献里折行的网址，下半截像编号也不当成下一条', () => {
   const md = read([...lines('The text goes on and on here in this part.'), at('References', 60, 660, { bold: true, font: 'Text-Bold', size: 12 }), ...['1. Smith A. A paper about one thing. https://www.a.com/pii/S0168851', '022000549. Cited 2022.', '2. Jones B. A paper about another thing. 2020.'].map((s, i) => at(s, 60, 640 - i * 12))]);
   expect(md).toContain('https://www.a.com/pii/S0168851022000549.');
-  expect(md).toMatch(/\n- Jones B/);
+  expect(md).toMatch(/\n\[2\] Jones B/);
 });

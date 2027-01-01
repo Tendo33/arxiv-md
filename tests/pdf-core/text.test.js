@@ -21,7 +21,7 @@ test('字号大的公式行不当成标题', () => {
 
 test('参考文献和正文一样大、紧挨着第一条，也认得出；后面的附录不算参考文献', () => {
   const { markdown, refs } = layoutPdfText([page([...body(700), item('References', 604), item('[1] Doe, J. (2020). A paper.', 592), item('[2] Roe, R. (2021). Another.', 580), item('Appendix A', 540, 13, true), ...body(515, 3)])]);
-  expect(markdown).toContain('## References\n\n- Doe, J. (2020). A paper.\n- Roe, R. (2021). Another.');
+  expect(markdown).toContain('## References\n\n[1] Doe, J. (2020). A paper.\n\n[2] Roe, R. (2021). Another.');
   expect(refs).toBe(2);
   expect(markdown).toMatch(/#+ Appendix A\n\nBody text line 0/);
 });
@@ -84,7 +84,7 @@ describe('段落、标题和断词', () => {
     const head = (str, y) => small(str, y, { w: 90, bold: true, font: 'Body-Bold' });
     const out = md([...filler(700, 12), head('Consent', 540), small('Every patient agreed in writing.', 525), head('Data Availability Statement', 500), small('The data are open.', 485),
       head('References', 460), small('1. Doe J. A paper (2020).', 445), head('Supporting Information', 420), small('Additional files can be found online.', 405)]);
-    expect(out).toContain('## Consent\n\nEvery patient agreed in writing.\n\n## Data Availability Statement\n\nThe data are open.\n\n## References\n\n- Doe J. A paper (2020).\n\n## Supporting Information\n\nAdditional files');
+    expect(out).toContain('## Consent\n\nEvery patient agreed in writing.\n\n## Data Availability Statement\n\nThe data are open.\n\n## References\n\n[1] Doe J. A paper (2020).\n\n## Supporting Information\n\nAdditional files');
   });
 
   test('和正文一样大的作者名单（Wiley）：不进正文，留在 byline 里', () => {

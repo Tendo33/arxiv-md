@@ -8,6 +8,7 @@
 import { MATH_FONT, findFormulas } from './formulas.js';
 import { MAYBE_HYPHEN } from './cells.js';
 import { closeLinks, joinUrl, urlGoesOn } from './links.js';
+import { refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
 import { findTables, tableMarkdown } from './tables.js';
@@ -40,7 +41,6 @@ const isNames = (text) => NAMES.test(text) && /[,&·]/.test(text) && !/^\d/.test
 /** 和正文一样大的作者名单：「Qing Hu1,2 | Bingkuan Zhu4 | …」，里面没有连着的三个小写单词 */
 const isAuthors = (text) => /\p{Lu}[\p{L}.’'‐-]*\p{Ll}\d+(,\s?\d+)*[*∗†‡]*\s*([|,·&]|$|\p{Lu})/u.test(text) && !/^\d/.test(text) && !/(^|\s)\p{Ll}{2,} \p{Ll}{2,} \p{Ll}{2,}/u.test(text);
 
-const REF_NUMBER = /^(\[\d+\]|\d+\.)\s/;
 const AFTER_REFS = /^(appendix|appendices|annex|supplement(ary|al)?|supporting information|附录|补充材料)(?![a-z])/i;
 
 const round = (n) => Math.round(n * 2) / 2;
@@ -162,7 +162,7 @@ export function segmentsOfPage(page) {
       const em = cur ? Math.max(cur.size, it.size) : 0;
       // 左栏的正文旁边是右栏的大标题：按小的那个字号算，不然标题会插进左栏的句子里
       const acrossMiddle = cur && mid && cur.x1 <= mid + em && it.x >= mid - em && gap > Math.min(cur.size, it.size);
-      if (!cur || gap > em * 2.5 || acrossMiddle || (edge && Math.abs(it.x - edge) < 2 && gap > em * 0.8) || (split && it.x > split - 2 && cur.x1 < split && gap > em * 0.8)) {
+      if (!cur || gap > em * 2.5 || acrossMiddle || (edge && Math.abs(it.x - edge) < 2 && gap > em * 0.8 && !/^\d{1,3}\.$/.test(cur.parts.map((p) => p.str).join('').trim())) || (split && it.x > split - 2 && cur.x1 < split && gap > em * 0.8)) {
         if (cur) segs.push(cur);
         cur = { x0: it.x, x1: it.x + (it.w || 0), y: line.y, size: it.size, parts: [it], chars: 0, boldChars: 0 };
       } else {
@@ -281,7 +281,9 @@ function inReadingOrder(segs, width) {
   const above = right.filter((s) => s.y > head.y + head.size);
   const below = right.filter((s) => !above.includes(s));
   const same = (s) => Math.abs(s.size - first.size) < 0.5;
-  if (above.filter((s) => !same(s)).length < above.length * 0.8 || !above.length || below.filter(same).length < Math.max(3, below.length * 0.7)) return ordered;
+  // 标题下面左右各只剩一两行：右边开头是「2.」也算
+  const goesOn = refNumber(first.text) && below.some((s) => same(s) && refNumber(s.text) > refNumber(first.text));
+  if (above.filter((s) => !same(s)).length < above.length * 0.8 || !above.length || (!goesOn && below.filter(same).length < Math.max(3, below.length * 0.7))) return ordered;
   const part = (list) => orderSegments(list, width).segs;
   return { segs: [...part(segs.filter((s) => s.y > head.y + head.size)), ...part(segs.filter((s) => s.y <= head.y + head.size))], twoCol: true };
 }
@@ -627,10 +629,20 @@ export function layoutPdfText(given) {
   let refs0 = null;
   const refLines = (s) => all.filter((o) => o.col === s.col && Math.abs(o.size - s.size) < 0.5 && o.x0 > s.x0 - s.size * 5 && o.x0 < s.x0 + s.size * 5);
   const newRef = (s) => {
+    if (refs0.gap) {
+      const last = para?.last || blocks.findLast((b) => b.type === 'ref')?.last;
+      if (last?.col === s.col && last.y > s.y && last.y - s.y < s.size * 4) return last.y - s.y > refs0.gap;
+      return startsLikeRef(para?.text || last?.text || '', s.text);
+    }
     const lines = refLines(s);
     const base = Math.min(...lines.map((o) => o.x0));
     const inset = (o) => o.x0 - base > s.size * 0.5;
     return lines.some(inset) && inset(s) !== refs0.out && !/^(and|of|in|for|the|or|to|with)\s/.test(s.text);
+  };
+  // 有编号的：编号要接得上，「12 patients」「2020.」不是下一条
+  const numberOf = (s) => {
+    const n = refNumber(s.text, refs0?.bare);
+    return n && (!refs0?.bare || (n > refs0.last && n <= refs0.last + 3)) ? n : 0;
   };
   const flush = () => { if (para) { blocks.push(para); para = null; } };
   for (let i = 0; i < all.length; i++) {
@@ -687,23 +699,27 @@ export function layoutPdfText(given) {
       if (para?.type === 'caption') {
         if (para.last.page === s.page && para.last.y > s.y && para.last.y - s.y < s.size * 1.6 && Math.abs(para.last.size - s.size) < 0.5) { para.text = join(para.text, s.shown); para.last = s; continue; }
         flush();
-        if (!REF_NUMBER.test(s.text) && !(refs0 && !refs0.numbered && newRef(s))) {
+        if (!numberOf(s) && !(refs0 && !refs0.numbered && newRef(s))) {
           const before = blocks.findLast((b) => b.type === 'ref');
           // 插在中间的表格后面，那条文献接着写；排在最后的，是表格下面的注
           if (before && before.last.page === s.page) { blocks.splice(blocks.indexOf(before), 1); para = before; } else { para = { type: 'paragraph', text: s.shown, first: s, last: s }; continue; }
         }
       }
       if (para?.type === 'paragraph') {
-        if (!REF_NUMBER.test(s.text) && para.last.page === s.page && para.last.y > s.y && para.last.y - s.y < s.size * 1.6) { para.text = join(para.text, s.shown); para.last = s; continue; }
+        if (!numberOf(s) && para.last.page === s.page && para.last.y > s.y && para.last.y - s.y < s.size * 1.6) { para.text = join(para.text, s.shown); para.last = s; continue; }
         flush();
       }
       // 参考文献：「1.」「[1]」开头或者悬挂缩进的第一行开始新条目
-      if (!para && !refs0) refs0 = { numbered: REF_NUMBER.test(s.text), out: !next || next.col !== s.col || s.x0 <= next.x0 };
-      const number = (t) => Number(t.match(/^\[?(\d+)/)?.[1]);
+      if (!para && !refs0) refs0 = { ...refStyle(all.slice(i)), last: 0, out: !next || next.col !== s.col || s.x0 <= next.x0 };
+      const number = numberOf(s);
       // 网址折行，下一行是「022000549.」：是网址的后半，不是下一条的编号
-      const inUrl = para && number(s.text) !== number(para.text) + 1 && urlGoesOn(para.text, s.text);
-      const startsRef = (REF_NUMBER.test(s.text) && !inUrl) || (para && !refs0.numbered && newRef(s));
-      if (!para || startsRef ) { flush(); para = { type: 'ref', text: s.shown, last: s }; } else { para.text = join(para.text, s.shown); para.last = s; }
+      const inUrl = para && number !== refs0.last + 1 && urlGoesOn(para.text, s.text);
+      const startsRef = (number && !inUrl) || (para && !refs0.numbered && newRef(s));
+      if (!para || startsRef) {
+        flush();
+        para = { type: 'ref', text: s.shown, last: s, number: startsRef && refs0.numbered ? number : 0 };
+        refs0.last = para.number || refs0.last;
+      } else { para.text = join(para.text, s.shown); para.last = s; }
       continue;
     }
     const gap = para && para.last.page === s.page ? para.last.y - s.y : 0;
@@ -756,7 +772,7 @@ export function layoutPdfText(given) {
     } else if (b.type === 'formula') md.push(`[Formula, ${pageMark(b.first)}] ${b.text}`);
     else if (b.type === 'ref') {
       refs += 1;
-      md.push(`- ${b.text.replace(/^(\[\d+\]|\d+\.)\s*/, '')}`);
+      md.push(refEntry(b.text, b.number));
     } else if (b.type === 'item' && BULLET.test(b.text)) md.push(`- ${b.text.replace(BULLET, '')}`);
     else md.push(b.text.replace(/^(#{1,6}\s)/, '\\$1')); // 论文里原样印着的「## …」不是标题
   }

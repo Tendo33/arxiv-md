@@ -49,7 +49,7 @@ describe('参考文献后面', () => {
 
   test('附录的表格和表注都在，不粘在最后一条文献上', () => {
     const out = read(page(1, body(780, 30)), page(2, refs), page(3, [...table, at('Note: values are on the log scale.', 50, 664)], lines));
-    expect(out).toContain('- Bo B. Second paper with a long title that goes on to a second line. J Things. 2002;2:2.\n');
+    expect(out).toContain('[2] Bo B. Second paper with a long title that goes on to a second line. J Things. 2002;2:2.\n');
     expect(out).toContain('> **TABLE A1** (PDF p. 3) Estimates by group, with standard errors in brackets.\n\n| Term | Estimate | SE |\n| --- | --- | --- |\n| Coral | 0.12 | 0.03 |\n| Sand | 0.45 | 0.06 |');
     expect(out).toContain('\n\nNote: values are on the log scale.');
   });
