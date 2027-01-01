@@ -22,11 +22,15 @@ import { createTaskList } from './task-list';
 const BIBTEX_TIMEOUT_MS = 4000;
 const FACTS_TIMEOUT_MS = 300;
 
+const REASON_SHOWN = 64;
 /** 摘要页上写没写已撤回：只看页面，不联网。页面正忙没有回应时不等它，弹窗照常打开 */
 const pageFacts = (tabId) => Promise.race([
   chrome.tabs.sendMessage(tabId, { type: 'PAGE_FACTS' }).catch(() => null),
   new Promise((resolve) => { setTimeout(resolve, FACTS_TIMEOUT_MS, null); }),
 ]);
+
+/** 弹窗里只放得下一两行，全文在笔记里 */
+const clipped = (text) => (text.length > REASON_SHOWN ? `${text.slice(0, REASON_SHOWN).replace(/\s+\S*$/, '')}…` : text);
 
 async function main() {
   const [lang, { themePreference }] = await Promise.all([storage.getLanguage(), chrome.storage.sync.get({ themePreference: 'auto' })]);
@@ -145,11 +149,11 @@ async function main() {
       const ctx = pageContext(tab);
       if (ctx.supported) {
         if (ctx.loading) return { kind: 'none', type: ctx.kind, title: tr.popup_dis_loading, wait: true };
-        if (ctx.missing) return { kind: 'none', type: ctx.kind, title: tr.popup_missing_title, text: tr.popup_missing_desc.replace('{id}', ctx.arxivId) };
+        if (ctx.missing) return { kind: 'none', type: ctx.kind, title: tr.popup_missing_title, text: tr.popup_missing_desc.replace('{id}', ctx.arxivId), actions: [{ id: 'search', label: tr.popup_missing_search, href: 'https://arxiv.org/search/' }] };
         // 摘要页打开时已经下好了；PDF 页、阅读页在打开弹窗时先开始，不等点按钮
         if (ctx.kind !== 'abs') chrome.runtime.sendMessage({ type: 'CHECK_AR5IV', data: ctx.arxivId }).catch(() => {});
         const { withdrawn } = (ctx.kind === 'abs' && await pageFacts(tab.id)) || {};
-        const notice = withdrawn && { tone: 'warn', title: tr.withdrawn_title, text: tr.withdrawn_text };
+        const notice = withdrawn && { tone: 'warn', title: tr.withdrawn_title, text: [tr.withdrawn_text, withdrawn.reason && tr.withdrawn_reason.replace('{reason}', () => clipped(withdrawn.reason))].filter(Boolean).join(lang === 'zh' ? '' : ' ') };
         return { ...ctx, withdrawn: Boolean(withdrawn), notice, kind: 'note', type: ctx.kind, facts: [[{ code: `arXiv:${ctx.arxivId}` }, tr[`popup_badge_${ctx.kind}`]]] };
       }
       const list = paperListUrl(tab?.url);
@@ -176,7 +180,7 @@ async function main() {
       const res = await ask(app, { mode: 'copy' }, app.signal).finally(stopWatching);
       if (app.other && res?.pdfError) { // 几篇一起问，这一篇读不出来：留下题目，把 PDF 交给 AI
         const address = pdfAddress(app.tab.url);
-        return { ok: true, markdown: bareNote({ title: res.title || app.page.title, url: app.tab.url }), filename: '', tone: 'warn', notes: [`${tr.pdf_failed}${lang === 'zh' ? '：' : ': '}${pdfFailText(res.pdfError, tr)}`], fix: { again: isTransient(res.pdfError), what: 'pdf', urls: [address] } };
+        return { ok: true, markdown: bareNote({ title: res.title || app.page.title, url: app.tab.url }), filename: '', tone: 'warn', notes: [`${tr.pdf_failed}${lang === 'zh' ? '。' : '. '}${pdfFailText(res.pdfError, tr)}`], fix: { again: isTransient(res.pdfError), what: 'pdf', urls: [address] } };
       }
       if (!res?.ok || !res.markdown) return failed(res, app, undefined, app.other ? undefined : again);
       return { ok: true, markdown: res.markdown, filename: res.filename || app.page.title, notes: [...withdrawnNotes(res, tr, !app.other && app.page?.withdrawn), ...lackingText(res, tr)], ...(lackingText(res, tr).length ? {} : { tone: 'info' }), fix: fixFor(res, pdfAddress(app.tab.url), tr, Boolean(app.asking)) };

@@ -67,7 +67,7 @@ test('where PDFs can be read, a paper without HTML is one of the selected, and s
   page.$('pickAll').checked = true;
   page.fire(page.$('pickAll'), 'change');
   expect([...page.$('pickList').querySelectorAll('input')].map((box) => box.checked)).toEqual([true, true]);
-  expect(page.$('pickList').textContent).toContain('the text of its PDF is used');
+  expect(page.$('pickList').textContent).toContain('the text of the PDF is used');
   expect(document.body.textContent).toMatch(/A\.md\s*From the PDF; formulas and tables/);
   expect(document.body.textContent).toMatch(/seems to be a scan.*MinerU or PaddleOCR/);
 });

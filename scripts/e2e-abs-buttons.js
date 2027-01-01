@@ -78,7 +78,7 @@ async function run(lang, storage, check) {
       const send = (message) => sw.evaluate(async ([url, m]) => chrome.tabs.sendMessage((await chrome.tabs.query({})).find((x) => x.url === url).id, m), [ABS, message]);
       assert.equal((await send({ type: 'PAGE_FACTS' })).withdrawn.reason, 'This paper has been withdrawn by A B');
       const copied = await send({ type: 'TRIGGER_CONVERSION', mode: 'copy', reply: true });
-      assert.match(copied.markdown || JSON.stringify(copied), /status: withdrawn[\s\S]*# Withdrawn work\n\n> \*\*Withdrawn \/ 已撤稿\*\*/);
+      assert.match(copied.markdown || JSON.stringify(copied), /status: withdrawn[\s\S]*# Withdrawn work\n\n> \*\*Withdrawn \/ 已撤回\*\*/);
     });
     for (const provider of ['paddleocr', 'mineru']) {
       await run(lang, { sync: { conversionMode: 'always', pdfProvider: provider }, local: { providerKeys: { [provider]: 'fixture-not-a-real-key' } } }, async ({ ctx, sw, page }) => {

@@ -18,7 +18,7 @@ export function withdrawnLine({ reason = '' } = {}, arxivId = '') {
   const why = reason.replace(/[\\`*_[\]<>$]/g, '\\$&');
   const end = /[.!?…]$/.test(why) ? '' : '.';
   const id = String(arxivId).replace(/v\d+$/i, '');
-  return `> **Withdrawn / 已撤稿** — this paper was withdrawn from arXiv, so its claims may not stand. The text below is an earlier version.${why ? ` Note on arXiv: “${why}${end}”` : ''}${id ? ` <https://arxiv.org/abs/${id}>` : ''}`;
+  return `> **Withdrawn / 已撤回** — this paper was withdrawn from arXiv, so its claims may not stand. The text below is an earlier version.${why ? ` Note on arXiv: “${why}${end}”` : ''}${id ? ` <https://arxiv.org/abs/${id}>` : ''}`;
 }
 
 /** 把那一行放在一级标题后面；没有标题就放在最前面 */

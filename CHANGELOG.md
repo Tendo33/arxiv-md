@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Pages with nothing to export no longer end at a dead end: an arXiv number that does not exist links to arXiv's search, and the last line stops saying that the right-click menu can export it.
+- On the preview page, the big button turns into “Copy again” once the AI site is open, and no longer opens another tab.
+- “No HTML version” is now “This paper only has a PDF”, and the popup shows the author's reason on a withdrawn paper. In the note, the Chinese word for withdrawn is now 已撤回 instead of 已撤稿, which means retracted by a journal.
 - Withdrawn papers are marked: the popup says so before you export, and the note opens with a line giving the author's reason (plus `status: withdrawn` in the properties). Before, an earlier version was exported as if it still stood. An address with a version number (`…v1`) is checked against the latest version.
 - A number arXiv does not know is now named as such, instead of “no HTML version and the PDF could not be read”.
 - Text read out of a PDF now holds its tables as tables: they are rebuilt from where the words stand, sit under their caption and give their PDF page. Displayed formulas are kept in one piece and marked `[Formula, PDF p. N]`. Whole-page tables printed sideways, which used to be dropped without a word, are read too.

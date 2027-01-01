@@ -26,17 +26,20 @@ test('作者已撤回：打开就说，结果里不再重复；别的页面在�
   const withdrawn = { reason: 'Withdrawn by the author' };
   const abs = await open({ facts: { withdrawn }, reply: () => ({ ok: true, markdown: '# A', withdrawn }) });
   expect(abs.text('notice')).toContain('作者已撤回这篇论文');
+  expect(abs.text('notice')).toContain('「Withdrawn by the author」'); // 为什么，当场就说
   await abs.click('copy');
   expect(abs.text('problem')).toBe(null);
   const pdf = await open({ chrome: { tabs: { query: async () => [{ id: 1, url: 'https://arxiv.org/pdf/2401.00001', title: '2401.00001', status: 'complete' }], sendMessage: async () => ({ ok: true, markdown: '# A', withdrawn }) } } });
   expect(pdf.text('notice')).toBe(null);
   await pdf.click('copy');
-  expect(pdf.text('problem')).toContain('这篇论文已撤稿');
+  expect(pdf.text('problem')).toContain('这篇论文已被作者撤回');
 });
 
 test('编号不存在：说清楚，不给保存', async () => {
   const ui = await open({ chrome: { tabs: { query: async () => [{ id: 1, url: 'https://arxiv.org/abs/2612.99999', title: '[2612.99999] Article not found', status: 'complete' }] } } });
   expect(ui.text('note')).toContain('arXiv 上没有这篇论文');
+  expect(ui.$('search').href).toBe('https://arxiv.org/search/');
+  expect(ui.$('shortcut').hidden).toBe(true); // 没有东西可存，不说右键菜单也能存
   expect(ui.text('save')).toBe(null);
 });
 

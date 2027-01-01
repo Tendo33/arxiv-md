@@ -74,7 +74,7 @@ async function run(lang, pdf, check) {
     const strip = page.locator('#arxiv-md-strip');
     await strip.locator('#markdown').waitFor({ timeout: 15000 });
     await strip.locator('.about:not(:empty)').waitFor({ timeout: 15000 });
-    assert.match(await strip.locator('.about').textContent(), /PDF 里的文字|text of its PDF/);
+    assert.match(await strip.locator('.about').textContent(), /只有 PDF|only has a PDF/);
     await check({
       strip,
       async preview() {
@@ -106,7 +106,7 @@ async function run(lang, pdf, check) {
       await ask.click();
       await strip.locator('.card[data-tone="good"]').waitFor({ timeout: 60000 });
       assert.match(await strip.locator('.card').textContent(), lang === 'zh' ? /问题和 PDF 文字已复制.*共 40 页/ : /Question and PDF text copied.*40 pages/);
-      assert.deepEqual(await strip.locator('.card .steps li').allTextContents(), lang === 'zh' ? ['粘贴', '下载 PDF', '拖进聊天框'] : ['Paste', 'Save the PDF', 'Drag it to chat']); // 要自己动手的，按顺序列出来
+      assert.deepEqual(await strip.locator('.card .steps li').allTextContents(), lang === 'zh' ? ['粘贴文字', '下载 PDF', '拖进聊天框'] : ['Paste', 'Save the PDF', 'Drag it to chat']); // 要自己动手的，按顺序列出来
       assert.match(await strip.locator('.ask-top .ask-then').textContent(), lang === 'zh' ? /再粘贴/ : /then paste/);
       assert.deepEqual(await opened(), [], `${lang}：还没说清楚就打开了 AI 网站`);
       await strip.locator('.card .does .main').click();
@@ -127,6 +127,13 @@ async function run(lang, pdf, check) {
       assert.match(await view.locator('#open-files').textContent(), lang === 'zh' ? /^打开 PDF$/ : /^Open the PDF$/);
       await view.locator('[data-ask="core"]').click();
       await view.locator('#open-files', { hasText: lang === 'zh' ? '复制并打开 Claude 和 PDF' : 'Copy and open Claude and the PDF' }).waitFor({ timeout: 5000 });
+      // 复制并打开以后，同一个按钮只再复制，不多开一个标签页
+      await view.evaluate(() => { window.tabs = []; chrome.tabs.create = async ({ url }) => { window.tabs.push(url); return { id: 1 }; }; navigator.clipboard.writeText = async () => {}; navigator.clipboard.write = async () => {}; });
+      await view.click('#copy');
+      await view.locator('#copy', { hasText: lang === 'zh' ? '再复制一次' : 'Copy again' }).waitFor({ timeout: 5000 });
+      await view.click('#copy');
+      await view.locator('#status.is-good').waitFor({ timeout: 5000 });
+      assert.deepEqual(await view.evaluate(() => window.tabs.map((url) => new URL(url).hostname)), ['claude.ai']);
       await view.close();
     });
   }
