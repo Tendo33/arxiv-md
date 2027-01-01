@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Text read from a PDF: web addresses and DOIs are in one piece again, so they work as links in your notes and can be searched. Journals from BioMed Central, Wiley and others cut them up (“h t t ps : // d o i. org /1 0…”, “https:// doi. org”), or break them at the end of a line. A reference no longer loses part of its address when the next line starts with a number.
 - Text read from a PDF: no stray space after a hyphen (“Model- based”, “COVID- 19”, “LDL- C”), in the text and in tables; “pre- and post-treatment” keeps its space. Where a word breaks at the end of a line, a hyphen that belongs to it stays more often: “peer-reviewed” no longer becomes “peerreviewed”.
 - Text read from a PDF: headings that look alike get the same level, so “Methods and analysis” no longer sits under “Introduction”. A large heading in the right column no longer ends up inside a sentence of the left column, and a section title is no longer joined to the first subheading under it.
 - Text read from a PDF: the parts of an abstract (Background, Methods, Results…) each start their own paragraph in journals from Wiley, Frontiers and BMJ, whose bold fonts were not recognised. On the first page of BMJ Open, the two columns beside the margin are read one after the other; they used to be mixed line by line, and some of the abstract was missing.

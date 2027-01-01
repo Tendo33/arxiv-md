@@ -1,5 +1,6 @@
 // 认表格用的小工具：把一行切成几截、分列、接上换行的单元格。按字距分的表（tables.js）和画了线的表（ruled.js）都用。
 
+import { joinUrl, urlGoesOn } from './links.js';
 import { unmarked } from './scripts.js';
 
 export const end = (it) => it.x + (it.w || 0);
@@ -74,6 +75,7 @@ export const MAYBE_HYPHEN = '\u00ad'; // 跟在连字符后面：这里换过行
 /** 接上单元格里换的行；行末断开的词合回去，「HLA-」下面的「DRB1」、「1.00–」下面的「6.00」中间不加空格 */
 export function joinCell(a, b) {
   if (!a || !b) return a || b;
+  if (urlGoesOn(a, b)) return joinUrl(a, b);
   if (/\p{Ll}[-‐]$/u.test(a) && /^\p{Ll}/u.test(b)) return a + MAYBE_HYPHEN + b;
   return a + (/[\p{L}\p{N})][-‐–]$/u.test(a) && /^[\p{L}\p{N}]/u.test(b) ? '' : ' ') + b;
 }

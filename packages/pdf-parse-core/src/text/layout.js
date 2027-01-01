@@ -7,6 +7,7 @@
 
 import { MATH_FONT, findFormulas } from './formulas.js';
 import { MAYBE_HYPHEN } from './cells.js';
+import { closeLinks, joinUrl, urlGoesOn } from './links.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
 import { findTables, tableMarkdown } from './tables.js';
@@ -424,6 +425,7 @@ function keepsHyphen(text, next, { words, prefixes, fused }) {
 
 /** 把上一行和这一行接起来：排版断开的单词去掉连字符，本来就有的留着 */
 function joinLine(text, next, vocabulary) {
+  if (urlGoesOn(text, next)) return joinUrl(text, next, keepsHyphen(text, next, vocabulary));
   if (HYPHEN_END.test(text) && SHARED_HEAD.test(next)) return `${text} ${next}`;
   if (/[A-Za-z\u00c0-\u024f][-‐]$/.test(text) && /^[a-z\u00df-\u00ff]/.test(next)) return (keepsHyphen(text, next, vocabulary) ? text : text.slice(0, -1)) + next;
   if (HYPHEN_END.test(text) && /^[\p{L}\p{N}]/u.test(next)) return text + next; // Kolmogorov-Arnold、HDL-C、α-synuclein、dose–response、500–1000
@@ -553,7 +555,7 @@ function tablesOf(rawPages, pages) {
  *   title、byline：第一页上没有输出的标题和作者、单位，没有题录可用时由调用方写回去
  */
 export function layoutPdfText(given) {
-  const rawPages = readable(given).map(closeHyphens);
+  const rawPages = readable(given).map(closeLinks).map(closeHyphens);
   const read = (p, i) => {
     const ordered = inReadingOrder(segmentsOfPage(p), p.width);
     return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, edge: ordered.edge, split: ordered.split, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
@@ -697,7 +699,10 @@ export function layoutPdfText(given) {
       }
       // 参考文献：「1.」「[1]」开头或者悬挂缩进的第一行开始新条目
       if (!para && !refs0) refs0 = { numbered: REF_NUMBER.test(s.text), out: !next || next.col !== s.col || s.x0 <= next.x0 };
-      const startsRef = REF_NUMBER.test(s.text) || (para && !refs0.numbered && newRef(s));
+      const number = (t) => Number(t.match(/^\[?(\d+)/)?.[1]);
+      // 网址折行，下一行是「022000549.」：是网址的后半，不是下一条的编号
+      const inUrl = para && number(s.text) !== number(para.text) + 1 && urlGoesOn(para.text, s.text);
+      const startsRef = (REF_NUMBER.test(s.text) && !inUrl) || (para && !refs0.numbered && newRef(s));
       if (!para || startsRef ) { flush(); para = { type: 'ref', text: s.shown, last: s }; } else { para.text = join(para.text, s.shown); para.last = s; }
       continue;
     }
