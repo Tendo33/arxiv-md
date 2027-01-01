@@ -1,6 +1,6 @@
 // PDF 文字 → Markdown：真实论文里碰到的几种情况。版面本身（单双栏、页眉、断词）由 journal-md 的 pdf-text-layout.test.js 覆盖，两边是同一份代码
 import { layoutPdfText, looksLikeHeading } from '@pdf-core/text/layout';
-import { unicodeOf } from '@pdf-core/text/symbols';
+import { readable, unicodeOf } from '@pdf-core/text/symbols';
 import { extractPages } from '@pdf-core/text/extract';
 
 const item = (str, y, size = 10, bold = false, x = 50) => ({ str, x, y, w: str.length * size * 0.5, size, bold });
@@ -57,7 +57,7 @@ describe('段落、标题和断词', () => {
 
   test('上标和下标不会自成一行，把一段话切开', () => {
     const text = md([...filler(700), line('the norm of the vector x', 628, { w: 120 }), line('2', 632.5, { x: 171, w: 4, size: 6 }), line('i', 624.5, { x: 171, w: 3, size: 6 }), line('is small in every case.', 616, { w: 110 })]);
-    expect(text).toMatch(/the vector x[2i ]+is small in every case\.$/);
+    expect(text).toMatch(/the vector x<sup>2<\/sup><sub>i<\/sub> is small in every case\.$/);
   });
 
   test('换行处的连字符：单词本来就有的留着，排版断开的去掉', () => {
@@ -172,6 +172,42 @@ describe('表格和公式', () => {
     const out = md([...text(700, 6), cell('Figure 2.2: A picture.', 50, 600), ...text(570, 3), cell('Table A.1. Settings.', 50, 510), ...text(480, 3)]);
     expect(out).toContain('> **Figure 2.2** A picture.');
     expect(out).toContain('> **Table A.1** (PDF p. 1) Settings.');
+  });
+
+  const script = (str, x, up, font = 'CMMI7') => ({ str, x, y: 628 + up, w: str.length * 3.5, size: 7, bold: false, font });
+
+  test('上标、下标写明是上标下标；序数词和星号不动；标题、表格照旧', () => {
+    const main = (str, x) => ({ str, x, y: 628, w: str.length * 5, size: 10, bold: false, font: 'Body' });
+    const out = md([...text(700, 6), main('the risk R', 50), script('e', 100, 3.6), main(' of each w', 104), script('k,i', 154, -1.5), main(' is 10', 165), script('−3', 195, 3.6), main(' on the 4', 203), script('th', 248, 3.6), main(' try', 256), script('∗', 276, 3.6), ...text(604, 6)]);
+    expect(out).toContain('the risk R<sup>e</sup> of each w<sub>k,i</sub> is 10<sup>−3</sup> on the 4th try∗');
+  });
+
+  test('公式里写成 ^ 和 _；单元格里的上标也留着', () => {
+    const at = (str, x, y, size = 10, font = 'CMMI10') => ({ str, x, y, w: str.length * size / 2, size, bold: false, font });
+    expect(md([...text(700, 6), at('L = a', 200, 610), at('2', 225, 613.6, 7), at(' + b', 229, 610), at('ij', 249, 608.5, 7), ...text(570, 6)])).toMatch(/\[Formula, PDF p\. 1\] L = a\^2 \+ b_\{ij\}/);
+    const note = { ...cell('a', 278, 575.2), size: 6, w: 3 };
+    expect(md([...text(700, 6), cell('Table 1. Results on two sets.', 50, 600), ...rows(584), note, ...text(520, 6)])).toContain('| Small | 84.6 | 83.4<sup>a</sup> |');
+  });
+
+  test('正文比表格的字大：表注和表格隔得稍开也认得出；并成一个片段的几列表头分开', () => {
+    const xs = [60, 200, 260, 320, 380];
+    const wide = { ...cell('Alpha Beta Gamma Delta', 200, 571), w: 200 };
+    const out = md([...text(700, 6), { ...cell('Table 1. Results on four models, in bold where', 50, 608, 10), w: 430 }, { ...cell('they win.', 50, 596, 10) }, cell('Set', 60, 571), wide, ...row(552, ['Dev', '84.6', '83.4', '82.1', '80.0'], xs), ...row(540, ['Test', '86.7', '85.9', '84.2', '81.3'], xs), ...text(490, 6)]);
+    expect(out).toContain('| Set | Alpha | Beta | Gamma | Delta |');
+  });
+
+  test('连字用了字体自己的编号：填得成词才换，证据不够不动；TeX 公式字体的编号按固定的表换', () => {
+    const say = (str) => ({ str, x: 50, y: 628, w: 430, size: 10, bold: false, font: 'Body' });
+    expect(md([...text(700, 6), say('The e\ue013ects di\ue013er between the two groups of patients that we studied'), ...text(616, 6)])).toContain('The effects differ between');
+    expect(md([...text(700, 6), say('A word such as zq\ue013x is not one that we know and it is left alone here'), ...text(616, 6)])).not.toContain('zqffx');
+    expect(readable([page([{ ...say('\x0f'), font: 'CMMI10' }, { ...say('\x12'), font: 'CMEX10' }])])[0].items.map((it) => it.str)).toEqual(['ϵ', '(']);
+  });
+
+  test('图里的字和正文一样大：句子照样越过图注接上；中间是公式的不接', () => {
+    const say = (str, y, w = 430) => ({ str, x: 50, y, w, size: 10, bold: false, font: 'Body' });
+    const fig = [say('weight layer', 560, 60), say('relu', 530, 20), cell('Figure 2. A building block.', 50, 500)];
+    const out = md([...text(700, 6), say('the sentence stops right above the picture that', 628), ...fig, say('is comparably good or better than the one that was constructed.', 470), ...text(446, 6)]);
+    expect(out).toContain('the picture that is comparably good');
   });
 
   test('分成几截的公式合成一块，编号跟着它', () => {

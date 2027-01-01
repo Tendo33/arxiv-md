@@ -6,11 +6,15 @@
 // 表格按列还原（tables.js）；单独成行的公式只能保留成一行文字，写明在 PDF 第几页。要版面完整请用 PaddleOCR 解析。
 
 import { MATH_FONT, findFormulas } from './formulas.js';
+import { scripted } from './scripts.js';
+import { readable, shownOnly } from './symbols.js';
 import { findTables, tableMarkdown } from './tables.js';
 
 const HEADING_MAX_CHARS = 120;
 const REF_HEADING = /^(references?|bibliography|literature cited|works cited|参考文献)$/i;
 const CAPTION = /^(fig(?:ure)?\.?|table|extended data fig(?:ure)?\.?|supplementary fig(?:ure)?\.?)\s*((?:S|[A-Z]\.?)?\d+(?:\.\d+)*[A-Za-z]?|[IVX]+(?![A-Za-z]))\s*[.:|]?/i;
+/** 「Table 10 | …」「Figure 2: …」：一看就是图注，不管上一段说完没有 */
+const LABELED = /^(?:fig(?:ure)?\.?|table)\s*(?:S|[A-Z]\.?)?\d+(?:\.\d+)*\s*[:|]\s*\S/i;
 /** 「Table 2 shows …」刚好在行首：是一句话，不是表注 */
 const SENTENCE = /^\S+ \S+ (shows?|lists?|presents?|reports?|summari[sz]es|gives?|provides?|compares?|illustrates?|depicts?|displays?|contains?|demonstrates?|describes?|includes?|outlines?|indicates?|highlights?|details|and|is|are|in|we)\b/i;
 const NUMBERED_HEADING = /^((?:\d+\.)*\d+)\.?\s+((?:[A-Z]|[a-z]{1,2}[A-Z])(?:[^.!?]|\.(?=\d)){1,100})$/; // 「3.3 fMRI-NF …」「2.1 mRNA …」也算
@@ -130,7 +134,7 @@ export function segmentsOfPage(page) {
       s.chars += n;
       if (p.bold) s.boldChars += n;
     }
-    s.text = text.replace(/\s+/g, ' ').trim();
+    s.text = shownOnly(text).replace(/\s+/g, ' ').trim();
     [s.size] = mostly(s.parts, (p) => round(p.size));
     [s.y] = mostly(s.parts, (p) => p.y);
     s.bold = s.chars > 0 && s.boldChars / s.chars > 0.6;
@@ -138,6 +142,9 @@ export function segmentsOfPage(page) {
     s.font = n >= s.chars * 0.9 ? font : '';
     s.boldStart = !s.bold && Boolean(s.parts.find((p) => p.str.trim())?.bold);
     s.lead = s.bold ? '' : boldLead(s.parts);
+    // 判断用 text，写出来用 shown（带上标、下标）
+    s.shown = scripted(s.parts, s);
+    s.formula = scripted(s.parts, { size: s.size, y: s.y, formula: true });
     s.math = s.parts.reduce((m, p) => m + (MATH_FONT.test(p.font || '') ? inked(p.str) : 0), 0) / Math.max(1, s.chars);
     delete s.parts;
   }
@@ -348,6 +355,8 @@ function columnsOf(segs, pages, body) {
   return { cols, leading };
 }
 
+const LOWER_START = /^\(?\p{Ll}|^\(\p{L}/u; // 下半句：小写开头，或者一个括号
+
 /**
  * 半段话接回去：一段停在栏底、页底没说完，中间隔着图注、图里的小字、脚注，后面才是下半段。
  * 隔着和正文一样大的东西（单独成行的公式）时不接，接了公式就跑到后面去了
@@ -362,13 +371,21 @@ function rejoin(blocks, body, leading, join) {
     while (j < blocks.length && j - i <= 40 && (blocks[j].type === 'caption' || (blocks[j].type === 'paragraph' && !isBody(blocks[j])))) { caption ||= blocks[j].type === 'caption'; j += 1; }
     const split = /[a-z]-$/.test(a.text); // 单词断在半截：中间不管隔着什么短句（图里的字），都还没说完
     if (split) while (j < blocks.length && j - i <= 40 && blocks[j].type !== 'heading' && !(isBody(blocks[j]) && /^\p{Ll}/u.test(blocks[j].text) && blocks[j].text.length > 40)) j += 1;
+    // 图里的字和正文一样大时，上面会停在图里。中间确实有图注、表注，又没有标题和长段正文，就越过去找以小写开头的下半句
+    if (!split && blocks[i + 1]?.type !== 'formula' && !(blocks[j] && isBody(blocks[j]) && blocks[j].text.length >= 40 && LOWER_START.test(blocks[j].text))) {
+      let k = i + 1;
+      let seen = false;
+      const inFigure = (x) => x.type !== 'heading' && x.type !== 'ref' && !(isBody(x) && (x.text.length >= 200 || (x.text.length >= 40 && /^\p{Ll}/u.test(x.text))));
+      while (k < blocks.length && k - i <= 20 && inFigure(blocks[k])) { seen ||= blocks[k].type === 'caption'; k += 1; }
+      if (seen && blocks[k - 1].type !== 'formula' && blocks[k] && isBody(blocks[k]) && /^\p{Ll}/u.test(blocks[k].text)) { j = k; caption = true; }
+    }
     const between = blocks.slice(i + 1, j).reduce((n, x) => n + inked(x.text), 0);
     const b = blocks[j];
-    if (!b || !isBody(b) || b.indented || b.first.page - a.last.page > 2) continue;
+    if (!b || !isBody(b) || b.indented || b.first.page - a.last.page > (caption ? 5 : 2)) continue;
     const moved = a.last.col !== b.first.col || b.first.y > a.last.y;
     const stray = !moved && between <= 12 && /^\p{Ll}/u.test(b.text) && a.last.y - b.first.y < leading * 1.5; // 夹着一个零碎的数字
     if (!moved && !caption && !stray) continue;
-    if (!/^\p{Ll}/u.test(b.text) && (!moved || b.text.length < 40 || a.short)) continue;
+    if (!/^\p{Ll}/u.test(b.text) && !(caption && LOWER_START.test(b.text) && b.text.length >= 40) && (!moved || b.text.length < 40 || a.short)) continue;
     a.text = join(a.text, b.text);
     a.last = b.last;
     a.short = b.short;
@@ -386,12 +403,13 @@ function tablesOf(rawPages, pages) {
 }
 
 /**
- * @param {{width:number, height:number, number?:number, items:object[]}[]} rawPages number：在 PDF 里是第几页（横排的部分单独成页，和原页同号）
+ * @param {{width:number, height:number, number?:number, items:object[]}[]} given number：在 PDF 里是第几页（横排的部分单独成页，和原页同号）
  * 第一页上的论文标题不输出（导出时用文章页的题录写标题）
  * @returns {{ markdown:string, title:string, byline:string[], pages:number, chars:number, twoColumn:boolean, headings:number, refs:number }}
  *   title、byline：第一页上没有输出的标题和作者、单位，没有题录可用时由调用方写回去
  */
-export function layoutPdfText(rawPages) {
+export function layoutPdfText(given) {
+  const rawPages = readable(given);
   const read = (p, i) => {
     const ordered = inReadingOrder(segmentsOfPage(p), p.width);
     return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
@@ -513,7 +531,7 @@ export function layoutPdfText(rawPages) {
       // 参考文献：「1.」「[1]」开头或者悬挂缩进的第一行开始新条目
       if (!para && !refs0) refs0 = { numbered: REF_NUMBER.test(s.text), out: !next || next.col !== s.col || s.x0 <= next.x0 };
       const startsRef = REF_NUMBER.test(s.text) || (para && !refs0.numbered && newRef(s));
-      if (!para || startsRef ) { flush(); para = { type: 'ref', text: s.text, last: s }; } else { para.text = join(para.text, s.text); para.last = s; }
+      if (!para || startsRef ) { flush(); para = { type: 'ref', text: s.shown, last: s }; } else { para.text = join(para.text, s.shown); para.last = s; }
       continue;
     }
     const gap = para && para.last.page === s.page ? para.last.y - s.y : 0;
@@ -525,10 +543,11 @@ export function layoutPdfText(rawPages) {
     const indented = isBody && s.x0 - left > s.size * 0.6 && s.x0 - left < s.size * 4 && !(next && next.col === s.col && next.x0 > s.x0 - s.size * 0.5 && s.y - next.y < leading * 1.2);
     const ended = para && ENDED.test(para.last.text);
     // 正文里的「Table 1」刚好换到行首：和上一行同字体、同字号、正常行距，上一行又没说完
-    const running = para && para.type !== 'caption' && !ended && styleOf(para.last) === styleOf(s) && (moved || gap < leading * 1.25);
+    const running = para && para.type !== 'caption' && !LABELED.test(s.text) && !ended && styleOf(para.last) === styleOf(s) && (moved || gap < leading * 1.25);
     const caption = Boolean(s.table) || (CAPTION.test(s.text) && !SENTENCE.test(s.text)) && !running && !/^\S+\s+\S+\s*[),;]/.test(s.text) && (!para || prev.y - s.y > s.size * 1.3 || prev.page !== s.page || moved);
     const short = para && para.last.x1 < edge(para.last).right - s.size * 2;
-    const starts = para && para.type !== 'caption' && isBody && !caption && (bullet
+    const halfWord = para && /\p{Ll}-$/u.test(para.text) && /^\p{Ll}/u.test(s.text); // 单词断在行尾，这一行一定是接着的
+    const starts = para && para.type !== 'caption' && isBody && !caption && !halfWord && (bullet
       || (ITEM.test(s.text) && ended && (short || moved || Math.abs(s.x0 - para.last.x0) > s.size * 0.3))
       || (para.type === 'item' && !moved && (para.hang === undefined ? s.x0 < para.first.x0 - s.size * 0.3 : s.x0 < para.hang - s.size * 0.6))
       || (indented && (moved || para.last.x0 - left < s.size * 0.5 || para.last.x1 < right - s.size * 2) && (ended || short || moved) && !/^\p{Ll}/u.test(s.text))
@@ -539,11 +558,11 @@ export function layoutPdfText(rawPages) {
     if (newPara) {
       flush();
       const type = caption ? 'caption' : isBody && (bullet || ITEM.test(s.text)) ? 'item' : 'paragraph';
-      const text = type === 'paragraph' && s.lead ? `**${s.lead}** ${s.text.slice(s.lead.length).trim()}` : s.text;
+      const text = type === 'paragraph' && s.lead ? `**${s.lead}** ${(s.shown.startsWith(s.lead) ? s.shown : s.text).slice(s.lead.length).trim()}` : s.shown;
       para = { type, text, first: s, last: s, indented: indented || bullet, table: s.table };
     } else {
       if (para.type === 'item' && para.hang === undefined && !moved) para.hang = s.x0;
-      para.text = join(para.text, s.text);
+      para.text = join(para.text, s.shown);
       para.last = s;
     }
     para.short = s.x1 < right - s.size * 2;
@@ -557,7 +576,7 @@ export function layoutPdfText(rawPages) {
     if (b.type === 'heading') md.push(`${'#'.repeat(b.level)} ${b.text}`);
     else if (b.type === 'caption') {
       const m = b.text.match(CAPTION);
-      const name = m ? m[0].trim().replace(/[.:|]$/, '') : '';
+      const name = m ? m[0].trim().replace(/\s*[.:|]$/, '') : '';
       md.push(name ? `> **${name}** ${[/^(table|supplementary table|extended data table)/i.test(name) && `(${pageMark(b.first)})`, b.text.slice(m[0].length).trim()].filter(Boolean).join(' ')}`.trimEnd() : `> ${b.text} (${pageMark(b.first)})`);
       if (b.table) md.push(tableMarkdown(b.table));
     } else if (b.type === 'formula') md.push(`[Formula, ${pageMark(b.first)}] ${b.text}`);

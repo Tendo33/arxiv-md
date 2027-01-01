@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Text read out of a PDF keeps superscripts and subscripts: `R<sup>e</sup>`, `10<sup>−3</sup>` and `x<sub>i</sub>` instead of Re, 10−3 and xi, and footnote or reference numbers no longer stick to the word before them (`^` and `_` in displayed formulas). Words with the letters ff or fi stored under the font's own numbers are whole again (“effects”, not “e▯ects”). Tables in small type a little below their caption are no longer missed, headers run together over several columns are split, and sentences cut by figures or pages of tables are joined.
+- On the preview page, a text without sections no longer says that the sections it needs get ticked.
 - Papers from the 1990s written in plain TeX have sections again: lines such as “**1. Introduction**” and “*2.1. Bosonic Strings*” become headings, so picking sections and asking about parts work for them. A footnote no longer cuts the sentence it belongs to in two.
 - Pages with nothing to export no longer end at a dead end: an arXiv number that does not exist links to arXiv's search, and the last line stops saying that the right-click menu can export it.
 - On the preview page, the big button turns into “Copy again” once the AI site is open, and no longer opens another tab.

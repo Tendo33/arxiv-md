@@ -1,6 +1,8 @@
 // PDF 里的表格：没有框线信息，只看字的位置。从「Table 1」这样的表注往下（或往上）找一行分成好几截的行，
 // 再按各行共同空出来的竖条分列。分不出列的不硬凑，照旧当文字读。
 
+import { scripted, unmarked } from './scripts.js';
+
 export const TABLE_CAPTION = /^(?:(?:extended data|supplementary|supplemental) )?table\s+(?:[A-Z]?\.?\d+(?:\.\d+)?[A-Za-z]?|[IVX]+)(?![\w-])\s*([.:|]|$)?/i;
 const ANY_CAPTION = /^(?:(?:extended data|supplementary|supplemental) )?(?:table|fig(?:ure)?\.?)\s+[A-Z]?\d+/i;
 const EQUATION_NUMBER = /^\([A-Z]?\.?\d+(?:\.\d+)*[a-z]?\)$/;
@@ -27,6 +29,20 @@ function textOf(items) {
     at = end(it);
   }
   return text.replace(/\s+/g, ' ').trim();
+}
+
+/** 这一行大多数字的字号和基线：认单元格里的上标、下标用 */
+function baseOf(items) {
+  const most = (of, list) => { const by = new Map(); for (const it of list) by.set(of(it), (by.get(of(it)) || 0) + it.str.trim().length); return [...by].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0; };
+  const size = most((it) => Math.round(it.size * 2) / 2, items);
+  return { size, y: most((it) => it.y, items.filter((it) => Math.abs(it.size - size) < 0.5)) };
+}
+
+/** pdf.js 把几列表头并成了一个片段（「R1-Zero R1-Dev1 R1-Dev2」）：词数正好等于跨过的列数、每列一个词，就分开。只跨两三列的可能真是一个合并的表头（Dev Set Accuracy），不动 */
+function splitHeader(it, cols) {
+  const under = cols.map((c, i) => [Math.min(end(it), c.x1) - Math.max(it.x, c.x0), i]).filter(([n]) => n > 0).map(([, i]) => i);
+  const words = it.str.trim().split(/\s+/);
+  return under.length >= 4 && words.length === under.length ? words.map((str, k) => ({ ...it, str, x: cols[under[k]].x0, w: cols[under[k]].x1 - cols[under[k]].x0 })) : [it];
 }
 
 const wordsIn = (text) => (text.match(/\p{L}{2,}/gu) || []).length;
@@ -64,7 +80,7 @@ function grow(lines, from, step, area) {
     if (!got.length) {
       if (kind !== 'row') { // 表注自己的后几行；表格上面、表注和表格之间的说明
         skipped += 1;
-        if (skipped > 12 || gap > line.size * (skipped === 1 ? 4 : 2.6)) break;
+        if (skipped > 12 || gap > Math.max(line.size, area.body) * (skipped === 1 ? 4 : 2.6)) break; // 表格字号小，和表注之间的空是按正文字号留的
         y = line.y;
         if (kind === 'single' && step > 0) held.push(line); else held = [];
         continue;
@@ -127,8 +143,8 @@ function joinWrapped(rows, size) {
   const out = [];
   rows.forEach((r, i) => {
     const above = out.at(-1);
-    const numbers = above && r.cells.some((c, k) => NUMERIC.test(c) && NUMERIC.test(above.cells[k])); // 同一列上下都是数：是两行
-    const part = above && !numbers && close(i) && (wrapped || (!r.cells[0] && filled(r) < filled(above) && i > 1 && r.cells.some((c) => /^[\p{Ll}(]/u.test(c)) && !r.cells.some((c) => /^[-−–]?[\d.]+%?$/.test(c)))
+    const numbers = above && r.cells.some((c, k) => NUMERIC.test(unmarked(c)) && NUMERIC.test(unmarked(above.cells[k]))); // 同一列上下都是数：是两行
+    const part = above && !numbers && close(i) && (wrapped || (!r.cells[0] && filled(r) < filled(above) && i > 1 && r.cells.some((c) => /^[\p{Ll}(]/u.test(c)) && !r.cells.some((c) => /^[-−–]?[\d.]+%?$/.test(unmarked(c))))
       || (r.cells[0] && filled(r) === 1 && /^[\p{Ll}(]/u.test(r.cells[0]) && filled(above) > 1));
     if (part) above.cells = above.cells.map((c, k) => (c && r.cells[k] ? `${c.replace(/(\p{Ll})-$/u, '$1')}${/\p{Ll}-$/u.test(c) && /^\p{Ll}/u.test(r.cells[k]) ? '' : ' '}${r.cells[k]}` : c || r.cells[k])); else out.push({ ...r });
   });
@@ -147,13 +163,14 @@ function gridOf(lines) {
   };
   const rows = lines.map((l) => {
     const cells = cols.map(() => []);
-    for (const run of l.runs) {
+    const base = baseOf(l.items);
+    for (const whole of l.runs) for (const run of runsOf({ items: whole.items.flatMap((it) => splitHeader(it, cols)) })) {
       const hit = place(run);
       const pieces = run.items.map((it) => ({ it, at: place({ x0: it.x, x1: end(it) }) }));
       if (hit.length > 1 && pieces.every((p) => p.at.length === 1) && new Set(pieces.map((p) => p.at[0][1])).size === hit.length) for (const p of pieces) cells[p.at[0][1]].push(p.it);
       else cells[hit[0][1]].push(...run.items); // 横跨几列的表头写在最左边那一列
     }
-    return { y: l.y, cells: cells.map(textOf) };
+    return { y: l.y, cells: cells.map((c) => scripted([...c].sort((a, b) => a.x - b.x), base)) };
   });
   const joined = joinWrapped(rows, size).map((r) => r.cells).filter((r) => r.some(Boolean));
   const used = cols.map((_, i) => joined.some((r) => r[i]));

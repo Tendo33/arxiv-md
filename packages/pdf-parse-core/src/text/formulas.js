@@ -23,7 +23,7 @@ export function findFormulas(segs, { cols, body, leading, skip }) {
     if (skip(s, i) || !inset(s) || s.size < body * 0.85 || s.size > body * 1.3 || s.bold) return false;
     const words = wordsOf(s.text);
     const share = mathShare(s);
-    return RELATION.test(s.text) ? (words <= 1 && share > 0.25) || (words <= 5 && share > 0.5) : inked(s.text) >= 5 && words === 0 && share > 0.5 && (s.math || 0) > 0.3;
+    return RELATION.test(s.text) ? (words <= 1 && share > 0.25) || (words <= 5 && share > 0.5) : (s.chars ?? inked(s.text)) >= 5 && words === 0 && share > 0.5 && (s.math || 0) > 0.3;
   };
   // 求和的上下限、分子分母、括号的碎片、编号
   const piece = (s, i) => !skip(s, i) && !s.bold && (NUMBER.test(s.text) || (wordsOf(s.text) <= 1 && inset(s) && (mathShare(s) > 0.3 || inked(s.text) <= 6)));
@@ -45,7 +45,7 @@ export function findFormulas(segs, { cols, body, leading, skip }) {
       const line = lines.at(-1);
       if (line && line[0].y - s.y < body * 0.35) line.push(s); else lines.push([s]);
     }
-    const text = lines.map((l) => l.sort((a, b) => a.x0 - b.x0).map((s) => s.text).join(' ')).join(' ').replace(/[\ue000-\uf8ff\p{Cc}]/gu, '').replace(/\s+/g, ' ').trim(); // 大括号的碎片是字体自己的编号，显示不出来
+    const text = lines.map((l) => l.sort((a, b) => a.x0 - b.x0).map((s) => s.formula ?? s.text).join(' ')).join(' ').replace(/[\ue000-\uf8ff\p{Cc}]/gu, '').replace(/\s+/g, ' ').trim(); // 大括号的碎片是字体自己的编号，显示不出来
     const made = { text, segs: list, first: lines[0][0], last: lines.at(-1).at(-1) };
     for (const s of list) group.set(s, made);
   }
