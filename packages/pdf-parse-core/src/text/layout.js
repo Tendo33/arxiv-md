@@ -14,6 +14,7 @@ import { readable, shownOnly } from './symbols.js';
 import { findTables, tableMarkdown } from './tables.js';
 
 const HEADING_MAX_CHARS = 120;
+const WRAPPED_MAX_CHARS = 200; // 折成几行的标题
 const REF_HEADING = /^(references?|bibliography|literature cited|works cited|参考文献)$/i;
 const CAPTION = /^(fig(?:ure)?\.?|table|extended data fig(?:ure)?\.?|supplementary fig(?:ure)?\.?)\s*((?:S|[A-Z]\.?)?\d+(?:\.\d+)*[A-Za-z]?|[IVX]+(?![A-Za-z]))\s*[.:|]?/i;
 /** 「Table 10 | …」「Figure 2: …」：一看就是图注，不管上一段说完没有 */
@@ -21,6 +22,9 @@ const LABELED = /^(?:fig(?:ure)?\.?|table)\s*(?:S|[A-Z]\.?)?\d+(?:\.\d+)*\s*[:|]
 /** 「Table 2 shows …」刚好在行首：是一句话，不是表注 */
 const SENTENCE = /^\S+ \S+ (shows?|lists?|presents?|reports?|summari[sz]es|gives?|provides?|compares?|illustrates?|depicts?|displays?|contains?|demonstrates?|describes?|includes?|outlines?|indicates?|highlights?|details|and|is|are|in|we)\b/i;
 const NUMBERED_HEADING = /^((?:\d+\.)*\d+)\.?\s+((?:[A-Z]|[a-z]{1,2}[A-Z])(?:[^.!?]|\.(?=\d)){1,100})$/; // 「3.3 fMRI-NF …」「2.1 mRNA …」也算
+const DEEP_NUMBER = /^\d+\.\d+\.\d+(\.\d+)*\.?\s/;
+/** 和正文同一行的小标题：「2.2.1 Toxicokinetics. The …」 */
+const RUN_IN = /^\d+(\.\d+)+\.?\s+\p{Lu}/u;
 const BARRED_NUMBER = /^((?:\d+\.)*\d+)\s*\|\s*(?=\p{L})/u;
 const LETTERED_HEADING = /^((?:[A-Z]|S\d+)(?:\.\d+)*)\.?\s+([A-Z](?:[^.!?]|\.(?=\d)){3,100})\.?$/; // 附录：A.1 …
 const KNOWN_HEADING = /^(abstract|introduction|background|results?|discussion|conclusions?|methods?|materials and methods|methods and materials|experimental( section| procedures)?|acknowledge?ments?|funding|author contributions|competing interests|conflicts? of interest|data availability|code availability|supplementary (information|material)|references?|bibliography)$/i;
@@ -30,7 +34,9 @@ const ABSTRACT_LEAD = /^(abstract|introduction|background|context|importance|rat
 const isAbstractLead = (s) => Boolean(s.lead) && !CAPTION.test(s.lead) && (/\p{L}:$/u.test(s.lead) || (s.page <= 1 && ABSTRACT_LEAD.test(s.lead)));
 
 /** 正文之后的小节：和一级标题同级，字号小也不归到结论、讨论下面 */
-const BACK_HEADING = /^(declarations?|additional information|supporting information|supplementary (information|materials?)|abbreviations|publisher[’']s note|author disclaimer|(data|code)( and (data|code|materials?))? availability( statement)?|availability of data and materials?|authors?[’']? contributions?|ethics( approval)?( statement)?|ethics approval and consent to participate|ethical approval|consent( for publication| to participate)?|(institutional review board|informed consent|transparency) statement|(declaration of )?(competing|conflicting) interests?|disclosures?|funding( information| statement)?)$/i;
+const BACK_HEADING = /^(declarations?|additional information|supporting information|supplementary (information|materials?)|abbreviations|publisher[’']s note|author disclaimer|(data|code)( and (data|code|materials?))? availability( statement)?|availability of data and materials?|authors?[’']? contributions?|ethics( approval)?( statement)?|ethics approval and consent to participate|ethical approval|consent( for publication| to participate)?|(institutional review board|informed consent|transparency) statement|(declaration of )?(competing|conflicting) interests?|disclosures?|funding( information| statement)?|clinical trial number|ethics and consent to participate|(electronic )?supplementary material|declaration of (generative )?AI( and AI-assisted technologies)?.*)$/i;
+/** 只有和内容同一行时才认的（BMJ、MDPI 文末的声明）：单独成行的别处已经认了 */
+const RUN_IN_BACK = /^(contributors|provenance and peer review|patient consent for publication|patient and public involvement( statement)?|supplemental material|supplementary materials?|open access|author note|orcid ids?|acknowledge?ments?|conflicts? of interests?)$/i;
 /** 文献、致谢和上面这些，字号常常小，永远是一级 */
 const isBack = (text) => BACK_HEADING.test(text) || REF_HEADING.test(text) || /^(acknowledge?ments?|conflicts? of interests?)$/i.test(text);
 
@@ -325,6 +331,8 @@ function headingLevel(s, body, sizes) {
   // 不编号的常见节名（Abstract、References…）和一级编号节同级
   const name = s.text.replace(/[:.]$/, '');
   if (KNOWN_HEADING.test(name) || BACK_HEADING.test(name)) return 2;
+  const deep = s.text.match(/^\d+(\.\d+)+(?=\.?\s)/);
+  if (deep) return Math.min(4, 1 + deep[0].split('.').length);
   const idx = sizes.findIndex((x) => x <= round(s.size));
   return Math.min(4, 2 + Math.max(0, idx));
 }
@@ -332,30 +340,37 @@ function headingLevel(s, body, sizes) {
 /** 同一栏里紧挨着的上一行 / 下一行（双栏页面上按阅读顺序的前一段可能在另一栏） */
 const sameColumn = (a, b, width) => a && b && a.page === b.page && Math.abs(a.x0 - b.x0) < width * 0.2;
 
+/** 折成几行的斜体、粗体不一定是标题：引语、作者单位 */
+const isSentence = ({ text: t, bold }) => (!bold && (/^\d+\.\s/.test(t) || /[.?!…]\s*\([^)]*\)$/.test(t))) || /\p{Ll}{3}[.?!]\s+\p{Lu}/u.test(t.replace(/^[\d.]+\s*/, '')) || /(Department|School|University|Hospital|Institute|College)\b.*,.*,/i.test(t);
+
 const family = (name) => name.split('-')[0];
 const ENDED = /[.?!:;)\]”"’]$/;
 
 /** 和正文差不多大、只换了字体的小标题：自成一行，上一段已经说完，下一行是正文 */
-function isStyledHeading(s, { body, font, styles }, prev, next, after, width) {
+function isStyledHeading(s, { body, font, styles, full }, prev, next, after, width) {
+  const end = s.end ?? s.y; // 折行的标题：最后一行的高度
   const t = s.text;
-  if (!font || !s.font || (s.page === 0 && isNames(t)) || s.font === font || s.size < body * 0.85 || t.length > 100 || /[.,;:]$/.test(t)) return false;
+  if (!font || !s.font || (s.page === 0 && isNames(t)) || s.font === font || s.size < body * 0.85 || t.length > (s.end ? WRAPPED_MAX_CHARS : 100) || /[.,;:]$/.test(t)) return false;
   if (!s.bold && styles.get(styleOf(s)) < 2) return false;
   const close = (a, b) => sameColumn(a, b, width) && a.y > b.y && a.y - b.y < s.size * 1.6 && styleOf(a) === styleOf(b);
-  if ((close(prev, s) && !prev.heading) || (close(s, next) && close(next, after))) return false; // 整段都是粗体（有的期刊的摘要）
-  if (next?.boldStart && !ENDED.test(t) && s.y - next.y < s.size * 1.6) return false; // 粗体的引语换了行，后面接着正文
-  if (!sameColumn(s, next, width) || s.y - next.y > s.size * 3 || s.y <= next.y) return false;
+  if ((close(prev, s) && !prev.heading) || (close({ ...s, y: end }, next) && close(next, after))) return false; // 整段都是粗体（有的期刊的摘要）
+  if (next?.boldStart && full && !ENDED.test(t) && end - next.y < s.size * 1.6) return false; // 粗体的引语换了行，后面接着正文
+  if (!sameColumn(s, next, width) || end - next.y > s.size * 3 || end <= next.y) return false;
   if (sameColumn(prev, s, width) && prev.y - s.y < s.size * 1.6 && prev.font === font && !ENDED.test(prev.text)) return false;
   const text = next.font === font || (!next.font && !next.bold) || (!next.bold && family(next.font) === family(font)); // 列表有时用细一号的同一种字体
-  return (text && Math.abs(next.size - body) < 0.75 && /^[\p{Lu}\d“"(•]/u.test(next.text)) || (next.bold && next.size <= s.size && next.font !== font && looksLikeHeading(next.text));
+  return (text && Math.abs(next.size - body) < 0.75 && /^[\p{Lu}\d“"(•►]/u.test(next.text))
+    || (s.bold && !next.bold && next.font && !text && next.size <= s.size && after?.font === font && !ENDED.test(next.text) && next.text.length < 80 && looksLikeHeading(next.text)) // 下面紧跟着一个不加粗的小一级标题（BMJ）
+    || (next.bold && next.size <= s.size && next.font !== font && looksLikeHeading(next.text));
 }
 
-function isHeading(s, body, prev, next, width) {
+function isHeading(s, body, prev, next, width, leading) {
   const t = s.text;
-  if (t.length > HEADING_MAX_CHARS || /[,;]$/.test(t)) return false;
+  const end = s.end ?? s.y;
+  if (t.length > (s.end ? WRAPPED_MAX_CHARS : HEADING_MAX_CHARS) || /[,;]$/.test(t)) return false;
   if (CAPTION.test(t) || !looksLikeHeading(t) || (s.page === 0 && isNames(t))) return false;
   if (s.box) return s.bold;
   const bigger = s.size >= body * 1.12;
-  const standalone = (!sameColumn(prev, s, width) || prev.y - s.y > s.size * 1.6) && (!sameColumn(next, s, width) || s.y - next.y > s.size * 1.3);
+  const standalone = (!sameColumn(prev, s, width) || prev.y - s.y > s.size * 1.6) && (!sameColumn(next, s, width) || end - next.y > s.size * 1.3);
   if (bigger) return true;
   if (s.bold && LETTERED_HEADING.test(t) && t.length <= 90 && ((prev && prev.page === s.page && prev.y - s.y > s.size * 1.4) || !sameColumn(prev, s, width))) return true;
   if (REF_HEADING.test(t) && next && /^(\[1\]|1\.)\s/.test(next.text)) return true; // 和正文一样大、紧挨着第一条
@@ -363,8 +378,9 @@ function isHeading(s, body, prev, next, width) {
   // 正文后面的小节常和它下面的字一样小，只是加粗
   if (BACK_HEADING.test(t.replace(/^[\d.\s]+/, '').replace(/[:.]$/, '')) && s.bold && (standalone || !sameColumn(prev, s, width) || prev.y - s.y > s.size * 1.3)) return true;
   // 编号标题（「3.2. Identity Mapping」）：粗体、单独成行，或者字号略大于正文（会议论文的小节标题只大一号、字体名看不出粗体）
-  if (NUMBERED_HEADING.test(t) && (s.bold || standalone || s.size >= body * 1.05) && t.length <= 90) return true;
-  return false;
+  if (NUMBERED_HEADING.test(t) && (s.bold || standalone || s.size >= body * 1.05) && t.length <= (s.end ? WRAPPED_MAX_CHARS : 90)) return true;
+  // 「2.3.1. Data Collection」（MDPI）：字体和正文一样，只有编号和下面多出的一点空
+  return DEEP_NUMBER.test(t) && NUMBERED_HEADING.test(t) && t.length <= 90 && sameColumn(s, next, width) && s.y - next.y > leading * 1.15 && s.y - next.y < leading * 2;
 }
 
 const WORD = /[A-Za-z\u00c0-\u024f]+(?:-[A-Za-z\u00c0-\u024f]+)*/g;
@@ -526,7 +542,7 @@ function levelByStyle(blocks) {
   const start = all.findIndex((b) => look(b) === main[0] && !/^abstract$/i.test(b.text));
   const abstract = all.findIndex((b) => /^abstract$/i.test(b.text));
   for (const [i, b] of all.entries()) {
-    if (look(b) === main[0] || isBack(b.text)) b.level = 2;
+    if (b.back || look(b) === main[0] || isBack(b.text)) b.level = 2;
     else if (abstract >= 0 && i > abstract && i < start) b.level = 3;
     else if (i > start && below.includes(look(b)) && !AFTER_REFS.test(b.text)) b.level = Math.min(4, 3 + below.indexOf(look(b)));
   }
@@ -645,10 +661,27 @@ export function layoutPdfText(given) {
     return n && (!refs0?.bare || (n > refs0.last && n <= refs0.last + 3)) ? n : 0;
   };
   const flush = () => { if (para) { blocks.push(para); para = null; } };
+  /** 标题折成两三行：第一行排满了才换行，后面几行同字体、紧挨着。合起来当一行看 */
+  const wrapped = (i) => {
+    const lines = [all[i]];
+    while (lines.length < 5) {
+      const a = lines.at(-1);
+      const b = all[i + lines.length];
+      if (!b || !a.font || a.font === font || b.col !== a.col || styleOf(a) !== styleOf(b) || a.y <= b.y || a.y - b.y > a.size * 1.6 || NUMBERED_HEADING.test(b.text) || !isFull(a)) break;
+      lines.push(b);
+    }
+    return lines.length === 1 || lines.length > (lines[0].size >= body * 1.12 ? 4 : 3) ? null : { ...lines[0], text: lines.map((l) => l.text).reduce(join), end: lines.at(-1).y, lines };
+  };
+  /** 正文说完了没有：首页边栏里也有「Competing interests」（PLOS） */
+  const ending = (i) => {
+    if (i > all.length * 0.5) return true;
+    const names = blocks.filter((b) => b.type === 'heading').map((b) => b.text.replace(/^[\d.\s]+/, ''));
+    return names.slice(names.findLastIndex((t) => /^(abstract|introduction)$/i.test(t)) + 1).some((t) => /^(discussion|conclusions?)/i.test(t)) && names.some((t) => /^introduction$/i.test(t));
+  };
+  const isFull = (s) => edge(s).right - s.x1 < (edge(s).right - edge(s).left) * 0.3;
   for (let i = 0; i < all.length; i++) {
-    const s = all[i];
+    let s = all[i];
     const prev = all[i - 1];
-    const next = all[i + 1];
     if (isTitleLine(s, i)) continue;
     const formula = !inRefs && formulas.get(s);
     if (formula) {
@@ -656,7 +689,31 @@ export function layoutPdfText(given) {
       if (blocks.at(-1)?.formula !== formula) blocks.push({ type: 'formula', formula, text: formula.text, first: formula.first, last: formula.last });
       continue;
     }
-    const plain = isHeading(s, body, prev, next, pages[s.page].width);
+    // 和正文排在同一行的小标题（PLOS 的「2.2.1 …」、MDPI 的「Author Contributions: …」、BMJ 的「Data availability statement …」）：单独写成标题，后面照常是一段
+    const name = !inRefs && !s.table && s.lead?.replace(/[:.]$/, '');
+    if (name && !CAPTION.test(name) && (RUN_IN.test(name) ? Math.abs(s.size - body) <= 0.6 : ending(i) && (BACK_HEADING.test(name) || RUN_IN_BACK.test(name)))) {
+      flush();
+      s.heading = true;
+      blocks.push({ type: 'heading', level: RUN_IN.test(name) ? headingLevel({ ...s, text: name }, body, headingSizes) : 2, text: name, back: !RUN_IN.test(name), from: { ...s, text: name, bold: true, x1: -Infinity } });
+      const rest = (s.shown.startsWith(s.lead) ? s.shown : s.text).slice(s.lead.length).trim();
+      s = { ...s, text: s.text.slice(s.lead.length).trim(), shown: rest, lead: '' };
+      para = { type: 'paragraph', text: rest, first: s, last: s, short: s.x1 < edge(s).right - s.size * 2 };
+      continue;
+    }
+    const next = all[i + 1];
+    // 图里反复出现的标签字号也大；真标题不会同名出现三次
+    const again = texts.get(s.text) >= 4;
+    const label = texts.get(s.text) >= 3 && (/^reference$/i.test(s.text) || !KNOWN_HEADING.test(s.text.replace(/[:.]$/, '')))
+      && !(s.bold && next?.col === s.col && next.font === font && next.chars > 30); // 几个研究各有一个「Participants」，下面就是正文
+    /** line 是一行或折成几行的标题，below、after 是它下面的两行 */
+    const asHeading = (line, below, after) => {
+      const plain = isHeading(line, body, prev, below, pages[s.page].width, leading);
+      return !label && (plain || (!inRefs && !CAPTION.test(s.text) && looksLikeHeading(line.text) && isStyledHeading(line, { body, font, styles, full: isFull(s) }, prev, below, after, pages[s.page].width))) && { ...line, plain };
+    };
+    const lines = !inRefs && !s.table && !CAPTION.test(s.text) ? wrapped(i) : null;
+    const n = lines?.lines.length;
+    const heading = (lines && !isSentence(lines) && asHeading(lines, all[i + n], all[i + n + 1]))
+      || asHeading(s.bold && RUN_IN.test(s.text) ? { ...s, text: s.text.replace(/\.$/, '') } : s, next, all[i + 2]);
     const lastBlock = blocks[blocks.length - 1];
     // 小标题的第二行：和第一行同字体、同字号，紧挨着
     if (!para && lastBlock?.type === 'heading' && lastBlock.from && s.font && s.font !== font && styleOf(lastBlock.from) === styleOf(s) && lastBlock.from.col === s.col && lastBlock.from.y - s.y < s.size * 1.6 && lastBlock.from.y > s.y
@@ -665,10 +722,6 @@ export function layoutPdfText(given) {
       lastBlock.from = s;
       continue;
     }
-    // 图里反复出现的标签字号也大；真标题不会同名出现三次
-    const again = texts.get(s.text) >= 4;
-    const label = texts.get(s.text) >= 3 && (/^reference$/i.test(s.text) || !KNOWN_HEADING.test(s.text.replace(/[:.]$/, '')));
-    const heading = !label && (plain || (!inRefs && !CAPTION.test(s.text) && looksLikeHeading(s.text) && isStyledHeading(s, { body, font, styles }, prev, next, all[i + 2], pages[s.page].width)));
     if (heading && (!inRefs || s.bold || s.size >= body * 1.12 || AFTER_REFS.test(s.text))) { // 参考文献后面还可能有附录
       // 跨行的大字号标题：和上一行同字号、紧挨着 → 接在一起
       const last = blocks[blocks.length - 1];
@@ -678,14 +731,15 @@ export function layoutPdfText(given) {
         continue;
       }
       flush();
-      const text = s.text.replace(/[:.]$/, '');
+      const text = heading.text.replace(/[:.]$/, '');
       s.heading = true;
-      if (!plain && !styled.includes(styleOf(s))) styled.push(styleOf(s));
-      let level = plain || BACK_HEADING.test(text) ? headingLevel(s, body, headingSizes) : Math.min(4, 3 + styled.indexOf(styleOf(s)));
+      if (!heading.plain && !styled.includes(styleOf(s))) styled.push(styleOf(s));
+      let level = heading.plain || BACK_HEADING.test(text) || RUN_IN.test(text) ? headingLevel(heading, body, headingSizes) : Math.min(4, 3 + styled.indexOf(styleOf(s)));
       // 每个实验下面都有一个「Results」：是那一节里的小标题
       const above = again && blocks.findLast((b) => b.type === 'heading' && !b.again);
       if (above) level = Math.min(4, above.level + 1);
-      blocks.push({ type: 'heading', level, text, from: s, again });
+      blocks.push({ type: 'heading', level, text, from: heading.lines?.at(-1) || s, again });
+      if (heading.lines) { for (const l of heading.lines) l.heading = true; i += heading.lines.length - 1; }
       inRefs = REF_HEADING.test(text.replace(/^[\d.\s]+/, ''));
       continue;
     }
