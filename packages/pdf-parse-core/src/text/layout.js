@@ -8,6 +8,7 @@
 import { MATH_FONT, findFormulas } from './formulas.js';
 import { MAYBE_HYPHEN } from './cells.js';
 import { closeLinks, joinUrl, urlGoesOn } from './links.js';
+import { bareUrls, linksOfRefs, mendUrls, withLinks } from './ref-links.js';
 import { refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
@@ -771,9 +772,9 @@ export function layoutPdfText(given) {
       const startsRef = (number && !inUrl) || (para && !refs0.numbered && newRef(s));
       if (!para || startsRef) {
         flush();
-        para = { type: 'ref', text: s.shown, last: s, number: startsRef && refs0.numbered ? number : 0 };
+        para = { type: 'ref', text: s.shown, last: s, lines: [s], number: startsRef && refs0.numbered ? number : 0 };
         refs0.last = para.number || refs0.last;
-      } else { para.text = join(para.text, s.shown); para.last = s; }
+      } else { para.text = join(para.text, s.shown); para.last = s; para.lines.push(s); }
       continue;
     }
     const gap = para && para.last.page === s.page ? para.last.y - s.y : 0;
@@ -814,6 +815,9 @@ export function layoutPdfText(given) {
   rejoin(blocks, body, leading, join);
   levelByStyle(blocks);
 
+  const bare = bareUrls(rawPages);
+  if (bare.length) for (const b of blocks) if (b.type !== 'heading' && b.type !== 'formula') b.text = mendUrls(b.text, bare);
+  const links = linksOfRefs(blocks.filter((b) => b.type === 'ref' && b.lines), rawPages);
   const md = [];
   let refs = 0;
   for (const b of blocks) {
@@ -826,7 +830,7 @@ export function layoutPdfText(given) {
     } else if (b.type === 'formula') md.push(`[Formula, ${pageMark(b.first)}] ${b.text}`);
     else if (b.type === 'ref') {
       refs += 1;
-      md.push(refEntry(b.text, b.number));
+      md.push(refEntry(withLinks(b.text, links.get(b) || []), b.number));
     } else if (b.type === 'item' && BULLET.test(b.text)) md.push(`- ${b.text.replace(BULLET, '')}`);
     else md.push(b.text.replace(/^(#{1,6}\s)/, '\\$1')); // 论文里原样印着的「## …」不是标题
   }

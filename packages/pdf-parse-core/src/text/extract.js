@@ -62,7 +62,9 @@ export async function extractPages(pdf, { maxPages = MAX_FAST_PAGES, signal, onP
       if (!turned) items.push(item);
       else if (Math.abs(a) < Math.abs(b) * 0.1) (b > 0 ? sideways.up : sideways.down).push(b > 0 ? { ...item, x: f, y: rawWidth - e } : { ...item, x: rawHeight - f, y: e });
     }
-    pages.push({ width: viewport.width, height: viewport.height, number: i, items, rules });
+    let links = [];
+    try { links = (await page.getAnnotations()).filter((a) => a.url && /^https?:/i.test(a.url) && a.rect).map(({ url, rect: [x0, y0, x1, y1] }) => ({ url, x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1) })); } catch { /* 没有链接也照常读 */ }
+    pages.push({ width: viewport.width, height: viewport.height, number: i, items, rules, links });
     // 横着排的整页表格：转正了单独当一页读。页边的 arXiv 编号、水印、图里竖着的坐标名字数少，不是正文，不要
     for (const [side, list] of Object.entries(sideways)) {
       const n = inkOf(list);
