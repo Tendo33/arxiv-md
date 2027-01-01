@@ -28,6 +28,9 @@ const isAbstractLead = (s) => Boolean(s.lead) && !CAPTION.test(s.lead) && (/\p{L
 
 /** 正文之后的小节：和一级标题同级，字号小也不归到结论、讨论下面 */
 const BACK_HEADING = /^(declarations?|additional information|supporting information|supplementary (information|materials?)|abbreviations|publisher[’']s note|author disclaimer|(data|code)( and (data|code|materials?))? availability( statement)?|availability of data and materials?|authors?[’']? contributions?|ethics( approval)?( statement)?|ethics approval and consent to participate|ethical approval|consent( for publication| to participate)?|(institutional review board|informed consent|transparency) statement|(declaration of )?(competing|conflicting) interests?|disclosures?|funding( information| statement)?)$/i;
+/** 文献、致谢和上面这些，字号常常小，永远是一级 */
+const isBack = (text) => BACK_HEADING.test(text) || REF_HEADING.test(text) || /^(acknowledge?ments?|conflicts? of interests?)$/i.test(text);
+
 /** 作者名单：名字后面带单位编号，用逗号、& 或间隔号隔开 */
 const NAMES = /\p{Ll}\d+(,\s?\d+)*[*∗†‡]*\s*(,|&|·|$)/u;
 const isNames = (text) => NAMES.test(text) && /[,&·]/.test(text) && !/^\d/.test(text) && !/\p{Ll}{3,} \p{Ll}{3,}/u.test(text);
@@ -132,7 +135,8 @@ export function segmentsOfPage(page) {
     for (const it of its) {
       const gap = cur ? it.x - cur.x1 : 0;
       const em = cur ? Math.max(cur.size, it.size) : 0;
-      const acrossMiddle = cur && mid && cur.x1 <= mid + em && it.x >= mid - em && gap > em;
+      // 左栏的正文旁边是右栏的大标题：按小的那个字号算，不然标题会插进左栏的句子里
+      const acrossMiddle = cur && mid && cur.x1 <= mid + em && it.x >= mid - em && gap > Math.min(cur.size, it.size);
       if (!cur || gap > em * 2.5 || acrossMiddle || (edge && Math.abs(it.x - edge) < 2 && gap > em * 0.8) || (split && it.x > split - 2 && cur.x1 < split && gap > em * 0.8)) {
         if (cur) segs.push(cur);
         cur = { x0: it.x, x1: it.x + (it.w || 0), y: line.y, size: it.size, parts: [it], chars: 0, boldChars: 0 };
@@ -447,6 +451,38 @@ function rejoin(blocks, body, leading, join) {
   }
 }
 
+/** 每篇都有的大节：它们长什么样，一级标题就长什么样 */
+const MAIN_SECTION = /^(introduction|background|(materials? and )?methods?|methods and (materials?|analysis)|results?( and discussion)?|discussion|conclusions?|references)$/i;
+
+/**
+ * 没有编号的论文按样子定级：同一篇里同级的标题字体、字号、大小写都一样。
+ * 和大节一个样的是一级；其余的字号大的在上，一样大的先出现的在上。大节的样子定不下来就不动
+ */
+function levelByStyle(blocks) {
+  const all = blocks.filter((b) => b.type === 'heading' && b.from && !b.from.box);
+  if (all.filter((b) => /^\d+(\.\d+)*\.?\s/.test(b.from.text)).length >= 3) return;
+  const look = (b) => { const t = b.from.text; return `${styleOf(b.from)}|${b.from.bold}|${/\p{Lu}{4}/u.test(t) && t === t.toUpperCase()}`; };
+  const groups = new Map();
+  for (const b of all) groups.set(look(b), [...(groups.get(look(b)) || []), b]);
+  const names = (list) => new Set(list.map((b) => b.text.toLowerCase()).filter((t) => MAIN_SECTION.test(t))).size;
+  // 小节也会叫 Background、Conclusions（JMIR）：里面取字号最大的。摘要里的那一组（PLOS）整个在正文前面，不算
+  const at = (list) => all.indexOf(list[0]);
+  const fits = [...groups].filter(([, list]) => names(list) >= 3 || (names(list) === 2 && list.some((b) => /^introduction$/i.test(b.text))));
+  const [main] = fits.filter(([, a]) => !fits.some(([, b]) => all.indexOf(a.at(-1)) < at(b)))
+    .sort((a, b) => b[1][0].from.size - a[1][0].from.size || names(b[1]) - names(a[1]));
+  if (!main) return;
+  const size = main[1][0].from.size;
+  const below = [...groups].filter(([k, list]) => k !== main[0] && list.length > 1 && list[0].from.size <= size + 0.5).map(([k]) => k);
+  below.sort((a, b) => round(groups.get(b)[0].from.size) - round(groups.get(a)[0].from.size) || at(groups.get(a)) - at(groups.get(b)));
+  const start = all.findIndex((b) => look(b) === main[0] && !/^abstract$/i.test(b.text));
+  const abstract = all.findIndex((b) => /^abstract$/i.test(b.text));
+  for (const [i, b] of all.entries()) {
+    if (look(b) === main[0] || isBack(b.text)) b.level = 2;
+    else if (abstract >= 0 && i > abstract && i < start) b.level = 3;
+    else if (i > start && below.includes(look(b)) && !AFTER_REFS.test(b.text)) b.level = Math.min(4, 3 + below.indexOf(look(b)));
+  }
+}
+
 /** 页脚的几截挨得近，连成了一行 */
 function inMarginText(margin, text) {
   let rest = text.replace(/\d+/g, '#').toLowerCase();
@@ -575,7 +611,7 @@ export function layoutPdfText(given) {
     if (heading && (!inRefs || s.bold || s.size >= body * 1.12 || AFTER_REFS.test(s.text))) { // 参考文献后面还可能有附录
       // 跨行的大字号标题：和上一行同字号、紧挨着 → 接在一起
       const last = blocks[blocks.length - 1];
-      if (!para && last && last.type === 'heading' && prev && Math.abs(prev.size - s.size) < 0.5 && prev.page === s.page && prev.y - s.y < s.size * 1.6 && s.size >= body * 1.12) {
+      if (!para && last && last.type === 'heading' && prev && Math.abs(prev.size - s.size) < 0.5 && prev.font === s.font && prev.page === s.page && prev.y - s.y < s.size * 1.6 && s.size >= body * 1.12) {
         last.text = join(last.text, s.text);
         last.from = s;
         continue;
@@ -654,6 +690,7 @@ export function layoutPdfText(given) {
   }
   flush();
   rejoin(blocks, body, leading, join);
+  levelByStyle(blocks);
 
   const md = [];
   let refs = 0;

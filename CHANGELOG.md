@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Text read from a PDF: headings that look alike get the same level, so “Methods and analysis” no longer sits under “Introduction”. A large heading in the right column no longer ends up inside a sentence of the left column, and a section title is no longer joined to the first subheading under it.
 - Text read from a PDF: the parts of an abstract (Background, Methods, Results…) each start their own paragraph in journals from Wiley, Frontiers and BMJ, whose bold fonts were not recognised. On the first page of BMJ Open, the two columns beside the margin are read one after the other; they used to be mixed line by line, and some of the abstract was missing.
 - Preview page: a table wider than the text uses the empty margin beside it, then slightly smaller type. One that still does not fit fades at the side where more columns wait, keeps its first column in view, and slides with the arrow keys. Before, the columns on the right were cut off without a sign.
 - On the preview page a group that covers several columns is written once above them, as in the paper. The saved note keeps the full name in every column, for the AI.
