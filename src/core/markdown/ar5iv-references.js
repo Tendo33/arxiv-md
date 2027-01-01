@@ -12,10 +12,22 @@ function collapse(text) {
   return String(text || '').replace(/\s+/g, ' ').trim();
 }
 
+/** 作者写的外部链接；\href{main.pdf} 这类写坏的（https://main.pdf）和指回本文的不算 */
+function outsideUrl(a) {
+  const href = (a.getAttribute('href') || '').trim();
+  const host = /^https?:\/\/([a-z\d-]+(?:\.[a-z\d-]+)*\.([a-z]{2,}))(?=[/:?#]|$)/i.exec(href);
+  if (!host || /^(?:pdf|tex|eps|png|jpe?g|html?|txt|bib)$/i.test(host[2])) return '';
+  if (/^https?:\/\/(?:[\w-]+\.)*(?:arxiv\.org\/html|ar5iv\.org|ar5iv\.labs\.arxiv\.org)\/[^#]*#/i.test(href)) return '';
+  return href.replace(/[()<>\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+/** 标题、代码和算法里只留文字 */
+const PLAIN_ONLY = '.ltx_title, h1, h2, h3, h4, h5, h6, .ltx_listing, .ltx_verbatim, pre, code, figure.ltx_float_algorithm';
+
 /**
  * 正文引用和参考文献改成脚注（[^13]），与期刊导出一致：Obsidian 里能悬停预览、点击跳转。
  * 数字式引用 [35, 2] 整组换成脚注；作者年份式保留文字，在后面加脚注。
- * 文内交叉引用（Section/Figure/Equation）没有目标可跳，只保留文字。
+ * 文内交叉引用（Section/Figure/Equation）没有目标可跳，只保留文字；外部链接（代码、数据、参考文献的 DOI）照原样留着。
  */
 export function preprocessReferences(doc) {
   const items = Array.from(doc.querySelectorAll('.ltx_biblist .ltx_bibitem'));
@@ -46,6 +58,14 @@ export function preprocessReferences(doc) {
   doc.querySelectorAll('a.ltx_ref, a[href^="#"]').forEach((a) => {
     const href = a.getAttribute('href') || '';
     if (!href.startsWith('#') && !a.classList.contains('ltx_ref')) return;
+    const url = !a.closest(PLAIN_ONLY) && a.textContent.trim() && outsideUrl(a);
+    if (url) {
+      const link = doc.createElement('a'); // 不带 class：斜体、等宽这些字体规则会把链接盖掉
+      link.setAttribute('href', url);
+      link.append(...a.childNodes);
+      a.replaceWith(link);
+      return;
+    }
     const text = a.textContent;
     const ref = href.startsWith('#bib.') ? cite(a) : '';
     // 「[35, Section 2]」这类带说明的数字引用：编号本身就是脚注号
@@ -97,6 +117,12 @@ export function preprocessNotes(doc) {
     if (contentEl) {
       const clone = contentEl.cloneNode(true);
       clone.querySelectorAll('.ltx_note_mark, .ltx_note_type, .ltx_tag_note').forEach((el) => el.remove());
+      // 脚注不经过 Turndown：链接在这里写成 Markdown；文字就是网址的不用写两遍
+      clone.querySelectorAll('a[href^="http"]').forEach((a) => {
+        const label = collapse(a.textContent);
+        const href = a.getAttribute('href');
+        if (label && label !== href) a.replaceWith(doc.createTextNode(`[${label.replace(/[[\]]/g, '\\$&')}](${href})`));
+      });
       text = collapse(clone.textContent);
     }
     textCache.set(note, text);

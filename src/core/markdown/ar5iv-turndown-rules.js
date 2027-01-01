@@ -30,6 +30,12 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
   });
 
 
+  // 文字就是网址的链接写成 <网址>：不重复一遍，网址里的下划线也不会被转义
+  turndownService.addRule('arxivBareLinks', {
+    filter: (node) => node.nodeName === 'A' && /^https?:\/\/[^\s<>]+$/.test(node.getAttribute('href') || '') && node.textContent.trim() === node.getAttribute('href'),
+    replacement: (content, node) => `<${node.getAttribute('href')}>`,
+  });
+
   // 自定义规则：处理图片
   turndownService.addRule('arxivImages', {
     filter: 'img',
