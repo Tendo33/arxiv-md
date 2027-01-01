@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- PDFs: “Author affiliations”, “Author details”, “ORCID iDs” and a few more statements at the end of BMJ and BMC papers are sections of their own, no longer the tail of the conclusion or of “Competing interests”. Exported notes of such PDFs gain these headings; the text is the same.
 - Preview page: acknowledgements, funding, ethics and similar statements at the end of a paper share one row in the outline. One click leaves them all out; open the row to choose among them. “Main text only” no longer leaves out chapters such as Conclusions or Data collection that happen to stand under a statement, and recognises more kinds of statements.
 - Preview page: references are easier to look up. Numbers stand in a column of their own, entries sit closer together, and the addresses printed in them open with a click. Short numbers in tables (“42 (36.8)”) stay on one line where there is room. Exported notes do not change.
 - Text read from a PDF: fewer tables with their rows mixed up. Groups with their name halfway between the rows (“Gender”: Female, Male; before and after) used to be squeezed into one row, so a number no longer matched its name. Tables that stopped halfway are read to their end, a cell that goes on in the next line (“875/1307 vs.”, “0.41,”) stays one cell, and page footers no longer end up as table rows.

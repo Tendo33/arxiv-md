@@ -32,3 +32,12 @@ test('statements after the text are sections of their own', () => {
   const md = layoutPdfText(pages).markdown;
   expect(md).toContain('## Contributors\n\nAB wrote the first draft.\n\n## Data availability statement\n\nData are available upon request.');
 });
+
+test('who the authors are is not part of the conclusion (BMJ, BMC)', () => {
+  const small = { size: 8, font: 'Sans-Cn' };
+  const own = (y, name) => at(50, y, name, { size: 8, font: 'Sans-BdCn', bold: true });
+  const place = (y, no, name) => [at(50, y + 3, no, { ...small, size: 5.3 }), at(53, y, name, small)];
+  const last = [at(50, 790, 'Conclusion', HEAD), ...filler, own(600, 'Author affiliations'), ...place(590, '1', 'University Hospital of Wales, Cardiff, UK'), ...place(580, '2', 'Trauma Unit, Cardiff, UK'), own(560, 'ORCID iDs'), at(50, 550, 'Ann Lee https://orcid.org/0000-0002-0853-1485', small)];
+  const md = layoutPdfText([{ width: 600, height: 800, number: 1, items: filler }, { width: 600, height: 800, number: 2, items: last }]).markdown;
+  expect(md).toMatch(/\n\n## Author affiliations\n\n.*University Hospital of Wales.*Trauma Unit, Cardiff, UK\n\n## ORCID iDs\n\nAnn Lee/);
+});
