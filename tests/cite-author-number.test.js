@@ -22,3 +22,19 @@ describe('作者加编号的引用', () => {
     expect(conv(body, tags)).toBe(expected);
   });
 });
+
+test('补充材料自己的参考文献：编号接着排，引用一样变成脚注', () => {
+  const list = (prefix, text) => `<section class="ltx_bibliography"><h2 class="ltx_title">References</h2><ul class="ltx_biblist"><li id="${prefix}bib.bib1" class="ltx_bibitem"><span class="ltx_tag ltx_tag_bibitem">[1]</span><span class="ltx_bibblock">${text}</span></li></ul></section>`;
+  const number = (prefix) => `<cite class="ltx_cite">[<a href="#${prefix}bib.bib1" class="ltx_ref">1</a>]</cite>`;
+  const md = convertAr5ivDocument(parseHTML(`<!doctype html><html><body><article><p>Main ${number('')}.</p>${list('', 'First.')}<p>Supplement ${number('as1_')}.</p>${list('as1_', 'Second.')}</article></body></html>`).document);
+  expect(md).toContain('Main[^1].');
+  expect(md).toContain('Supplement[^2].');
+  expect(md).toMatch(/\[\^1\]: First\.[\s\S]*\[\^2\]: Second\./);
+});
+
+test('LaTeXML 在作者和年份之间多写的逗号去掉，正常的不动', () => {
+  const out = (inner) => conv(`<p>${cite(inner)}</p>`, ['Manski']);
+  expect(out(`(${link(1, 'Manski,, 2004')})`)).toBe('(Manski, 2004[^1])');
+  expect(out(link(1, 'Yang et al., (2024)'))).toBe('Yang et al. (2024)[^1]');
+  expect(out(`(${link(1, 'Yang et al., 2024a')}, e.g.,)`)).toBe('(Yang et al., 2024a[^1], e.g.,)');
+});

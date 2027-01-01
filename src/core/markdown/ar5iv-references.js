@@ -24,6 +24,16 @@ function outsideUrl(a) {
 /** 标题、代码和算法里只留文字 */
 const PLAIN_ONLY = '.ltx_title, h1, h2, h3, h4, h5, h6, .ltx_listing, .ltx_verbatim, pre, code, figure.ltx_float_algorithm';
 
+/** 作者年份式引用里 LaTeXML 多写的逗号：「Manski,, 2004」「Yang et al., (2024)」 */
+function tidyCites(doc) {
+  const tidy = (node) => node.childNodes.forEach((child) => {
+    if (child.nodeType !== 3) { tidy(child); return; }
+    const text = child.nodeValue.replace(/,,(?=\s*\d{4})/g, ',').replace(/,(?=\s*\(\d{4}[a-z]?[),;])/g, '');
+    if (text !== child.nodeValue) child.nodeValue = text;
+  });
+  doc.querySelectorAll('cite.ltx_cite').forEach(tidy);
+}
+
 /**
  * 正文引用和参考文献改成脚注（[^13]），与期刊导出一致：Obsidian 里能悬停预览、点击跳转。
  * 数字式引用 [35, 2] 整组换成脚注；作者年份式保留文字，在后面加脚注。
@@ -46,8 +56,11 @@ export function preprocessReferences(doc) {
     cited = true;
     return CITE_REF(n);
   };
+  tidyCites(doc);
+  // 补充材料有自己的参考文献，前缀不同（#as1_bib.bib3）：按编号表认，不按前缀
+  const isCite = (a) => numbers.has((a.getAttribute('href') || '').slice(1));
   doc.querySelectorAll('cite.ltx_cite').forEach((el) => {
-    const links = Array.from(el.querySelectorAll('a[href^="#bib."]'));
+    const links = Array.from(el.querySelectorAll('a[href^="#"]')).filter(isCite);
     if (!links.length) return;
     const numeric = links.every((a) => /^\W*\d+\W*$/.test(a.textContent));
     const rest = links.reduce((text, a) => text.replace(a.textContent, ''), el.textContent);
@@ -67,7 +80,7 @@ export function preprocessReferences(doc) {
       return;
     }
     const text = a.textContent;
-    const ref = href.startsWith('#bib.') ? cite(a) : '';
+    const ref = isCite(a) ? cite(a) : '';
     // 「[35, Section 2]」这类带说明的数字引用：编号本身就是脚注号
     if (ref && /^\d+$/.test(text.trim())) {
       a.replaceWith(doc.createTextNode(ref));
