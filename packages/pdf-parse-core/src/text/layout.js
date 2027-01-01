@@ -7,6 +7,7 @@
 
 import { MATH_FONT, findFormulas } from './formulas.js';
 import { MAYBE_HYPHEN } from './cells.js';
+import { historyOf, putNotices, takeNotices } from './front.js';
 import { closeLinks, joinUrl, urlGoesOn } from './links.js';
 import { bareUrls, linksOfRefs, mendUrls, withLinks } from './ref-links.js';
 import { refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
@@ -625,6 +626,8 @@ export function layoutPdfText(given) {
       all.push(s);
     }
   }
+  const history = historyOf(all);
+  if (history.lines.size) all.splice(0, all.length, ...all.filter((s) => !history.lines.has(s)));
   const body = bodySize(all);
   // 论文标题：第一页上半部分最大的字号（明显大于正文）。题录里已经有标题，这几行不输出，也不参与标题分级。
   // 标题和摘要之间的作者、单位也不输出（题录里有作者）：第一页上、第一个「Abstract / Introduction」之前、非正文字号的行
@@ -830,8 +833,10 @@ export function layoutPdfText(given) {
     para.short = s.x1 < right - s.size * 2;
   }
   flush();
+  const notices = takeNotices(blocks, body);
   rejoin(blocks, body, leading, join);
   levelByStyle(blocks);
+  putNotices(blocks, notices, (text) => REF_HEADING.test(text.replace(/^[\d.\s]+/, '')));
 
   const bare = bareUrls(rawPages);
   if (bare.length) for (const b of blocks) if (b.type !== 'heading' && b.type !== 'formula') b.text = mendUrls(b.text, bare);
@@ -841,7 +846,7 @@ export function layoutPdfText(given) {
     ...text.map((b) => ({ page: b.first.page, last: b.last.page, get: () => b.text, set: (words) => { b.text = words; } })),
     ...text.filter((b) => b.table).flatMap((b) => b.table.flatMap((row) => row.map((_, i) => ({ page: b.first.page, last: b.last.page, get: () => row[i] || '', set: (words) => { row[i] = words; } })))),
   ], rawPages);
-  const md = [];
+  const md = history.text ? [history.text] : [];
   let refs = 0;
   for (const b of blocks) {
     if (b.type === 'heading') md.push(`${'#'.repeat(b.level)} ${b.text}`);
