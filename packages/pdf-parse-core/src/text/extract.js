@@ -1,4 +1,5 @@
 // pdf.js 文档 → layout.js 需要的文字片段。打开文档时要带 fontExtraProperties，否则拿不到字体真名，粗体都认不出来。pdf.js 由调用方传入：扩展里用到才加载，测试里是 mock。
+import { rulesOf } from './rules.js';
 import { unicodeOf } from './symbols.js';
 
 export const MAX_FAST_PAGES = 300;
@@ -14,6 +15,11 @@ export const breathe = () => new Promise((resolve) => {
   port1.onmessage = () => { port1.close(); resolve(); };
   port2.postMessage(0);
 });
+
+/** 横着排的页转正：线跟着字一起转 */
+const turnRule = (r, side, width, height) => (side === 'up'
+  ? { x0: r.y0, x1: r.y1, y0: width - r.x1, y1: width - r.x0 }
+  : { x0: height - r.y1, x1: height - r.y0, y0: r.x0, y1: r.x1 });
 
 /**
  * @param {object} pdf pdf.js 的 PDFDocumentProxy
@@ -31,7 +37,8 @@ export async function extractPages(pdf, { maxPages = MAX_FAST_PAGES, signal, onP
     const tc = await page.getTextContent();
     // 字体真名（判断粗体）要等操作列表解析完才在 commonObjs 里；拿不到就不判断粗体
     let fontsReady = false;
-    try { await page.getOperatorList(); fontsReady = true; } catch { /* 忽略 */ }
+    let rules = [];
+    try { const ops = await page.getOperatorList(); fontsReady = true; rules = rulesOf(ops); } catch { /* 忽略 */ }
     const fonts = new Map();
     const realName = (fontName) => {
       if (!fontsReady || !fontName) return '';
@@ -54,11 +61,11 @@ export async function extractPages(pdf, { maxPages = MAX_FAST_PAGES, signal, onP
       if (!turned) items.push(item);
       else if (Math.abs(a) < Math.abs(b) * 0.1) (b > 0 ? sideways.up : sideways.down).push(b > 0 ? { ...item, x: f, y: rawWidth - e } : { ...item, x: rawHeight - f, y: e });
     }
-    pages.push({ width: viewport.width, height: viewport.height, number: i, items });
+    pages.push({ width: viewport.width, height: viewport.height, number: i, items, rules });
     // 横着排的整页表格：转正了单独当一页读。页边的 arXiv 编号、水印、图里竖着的坐标名字数少，不是正文，不要
-    for (const list of Object.values(sideways)) {
+    for (const [side, list] of Object.entries(sideways)) {
       const n = inkOf(list);
-      if (n >= 1000 || (n >= 200 && n > inkOf(items))) pages.push({ width: rawHeight, height: rawWidth, number: i, items: list });
+      if (n >= 1000 || (n >= 200 && n > inkOf(items))) pages.push({ width: rawHeight, height: rawWidth, number: i, items: list, rules: rules.map((r) => turnRule(r, side, rawWidth, rawHeight)) });
     }
     if (page.cleanup) page.cleanup();
     onPage?.(i, n);

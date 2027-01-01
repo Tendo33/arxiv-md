@@ -1,42 +1,13 @@
 // PDF 里的表格：没有框线信息，只看字的位置。从「Table 1」这样的表注往下（或往上）找一行分成好几截的行，
 // 再按各行共同空出来的竖条分列。分不出列的不硬凑，照旧当文字读。
 
+import { baseOf, columnsOf, end, isCount, joinCell, median, runsOf, textOf } from './cells.js';
+import { ruledTable } from './ruled.js';
 import { scripted, unmarked } from './scripts.js';
 
 export const TABLE_CAPTION = /^(?:(?:extended data|supplementary|supplemental) )?table\s+(?:[A-Z]?\.?\d+(?:\.\d+)?[A-Za-z]?|[IVX]+)(?![\w-])\s*([.:|]|$)?/i;
 const ANY_CAPTION = /^(?:(?:extended data|supplementary|supplemental) )?(?:table|fig(?:ure)?\.?)\s+[A-Z]?\d+/i;
 const EQUATION_NUMBER = /^\([A-Z]?\.?\d+(?:\.\d+)*[a-z]?\)$/;
-
-const end = (it) => it.x + (it.w || 0);
-const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] || 0;
-
-/** 一行里挨着的片段连成一截，空出半个多字就断开 */
-function runsOf(line) {
-  const runs = [];
-  for (const it of line.items.filter((x) => x.str.trim()).sort((a, b) => a.x - b.x)) {
-    const last = runs.at(-1);
-    if (last && it.x - last.x1 < Math.max(it.size, last.size) * 0.62) { last.items.push(it); last.x1 = Math.max(last.x1, end(it)); last.size = Math.max(last.size, it.size); } else runs.push({ x0: it.x, x1: end(it), size: it.size, items: [it] });
-  }
-  return runs;
-}
-
-function textOf(items) {
-  let text = '';
-  let at = null;
-  for (const it of [...items].sort((a, b) => a.x - b.x)) {
-    if (at !== null && it.x - at > it.size * 0.15 && !/\s$/.test(text) && !/^\s/.test(it.str)) text += ' ';
-    text += it.str;
-    at = end(it);
-  }
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-/** 这一行大多数字的字号和基线：认单元格里的上标、下标用 */
-function baseOf(items) {
-  const most = (of, list) => { const by = new Map(); for (const it of list) by.set(of(it), (by.get(of(it)) || 0) + it.str.trim().length); return [...by].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0; };
-  const size = most((it) => Math.round(it.size * 2) / 2, items);
-  return { size, y: most((it) => it.y, items.filter((it) => Math.abs(it.size - size) < 0.5)) };
-}
 
 /** pdf.js 把几列表头并成了一个片段（「R1-Zero R1-Dev1 R1-Dev2」）：词数正好等于跨过的列数、每列一个词，就分开。只跨两三列的可能真是一个合并的表头（Dev Set Accuracy），不动 */
 function splitHeader(it, cols) {
@@ -125,44 +96,12 @@ function grow(lines, from, step, area) {
   return { lines: step > 0 ? got : got.reverse(), rows: got.filter((l) => l.runs.length > 1).length };
 }
 
-/** 各行共同空出来的竖条把表格分成几列 */
-function columnsOf(lines) {
-  const counts = lines.map((l) => l.runs.length).filter((n) => n > 1).sort((a, b) => a - b);
-  const many = counts[Math.floor(counts.length * 0.7)];
-  const rows = lines.filter((l) => l.runs.length > 1);
-  const even = rows.filter((l) => l.runs.length >= many * 0.9);
-  const full = even.length >= Math.max(3, rows.length * 0.4) ? even : rows.filter((l) => l.runs.length >= many * 0.6); // 格子最全的那些行说了算，横跨几列的表头不算
-  const left = Math.floor(Math.min(...lines.flatMap((l) => l.runs.map((r) => r.x0))));
-  const right = Math.ceil(Math.max(...lines.flatMap((l) => l.runs.map((r) => r.x1))));
-  const cover = new Array(right - left + 1).fill(0);
-  for (const l of full) for (const r of l.runs) for (let x = Math.round(r.x0) - left; x < Math.round(r.x1) - left; x += 1) cover[x] += 1;
-  const open = Math.floor(full.length * 0.08);
-  const wide = median(lines.map((l) => l.size)) * 0.4;
-  const cols = [];
-  let cur = null;
-  let empty = 0;
-  for (let x = 0; x < cover.length; x += 1) {
-    if (cover[x] > open) { if (!cur || empty >= wide) { cur = { x0: x + left, x1: x + left + 1 }; cols.push(cur); } cur.x1 = x + left + 1; empty = 0; } else empty += 1;
-  }
-  // 别的行里有一格落在空处：那里还有一列
-  for (const r of rows.filter((l) => !full.includes(l)).flatMap((l) => l.runs)) if (!cols.some((c) => r.x0 < c.x1 + 1 && r.x1 > c.x0 - 1)) cols.push({ x0: r.x0, x1: r.x1 });
-  return cols.sort((a, b) => a.x0 - b.x0);
-}
-
-const NUMERIC = /^[-−–+]?[\d.,]+(?:\s?[×x%±].*)?$/;
-
 /** 同一列上下都是数：是两行，不是一格换了行 */
-const numbersUnder = (cells, above) => cells.some((c, k) => NUMERIC.test(unmarked(c)) && NUMERIC.test(unmarked(above[k])));
-
-/** 数，或者「✓」「+」「★」这样单独一个记号 */
-const isValue = (c) => NUMERIC.test(unmarked(c)) || /^[^\p{L}\p{P}]\p{Ll}?$/u.test(unmarked(c));
+const numbersUnder = (cells, above) => cells.some((c, k) => c && above[k] && isCount(c) && isCount(above[k]));
 
 /** 挨得近也是新的一行：记号下面还是记号，或者小标题（只有第一格）下面来了一整行 */
-const startsRow = (cells, above) => cells.some((c, k) => isValue(c) && isValue(above[k]))
+const startsRow = (cells, above) => cells.some((c, k) => c && above[k] && isCount(c) && isCount(above[k]))
   || Boolean(cells[0] && above[0] && above.filter(Boolean).length === 1 && cells.filter(Boolean).length > 2);
-
-/** 接上单元格里换的行；行末断开的词合回去 */
-const joinCell = (a, b) => (a && b ? `${a.replace(/(\p{Ll})-$/u, '$1')}${/\p{Ll}-$/u.test(a) && /^\p{Ll}/u.test(b) ? '' : ' '}${b}` : a || b);
 
 /**
  * 单元格里的行距和行与行之间的距离是两个不同的数（10 和 15），而且各出现好几次：返回中间的分界。分不清就是 0。
@@ -192,7 +131,9 @@ function joinByColumn(rows, limit) {
   rows.forEach((r, i) => {
     const filled = r.cells.map((c, k) => (c ? k : -1)).filter((k) => k >= 0);
     const own = i && startsRow(r.cells, rows[i - 1].cells);
-    const on = own ? [] : filled.filter((k) => last[k] && last[k].y - r.y <= limit);
+    // 数已经是下一行的了，第一格小写开头的还是上面那个名字没写完（「Previous practice / of cervical cancer」）
+    const near = (k) => last[k] && last[k].y - r.y <= limit;
+    const on = own ? filled.filter((k) => k === 0 && near(k) && /^\p{Ll}/u.test(r.cells[0])) : filled.filter(near);
     const gap = i ? rows[i - 1].y - r.y : Infinity;
     const above = out.at(-1);
     // 上下居中的格子：和这一行别的格子错开，那一格又还空着
@@ -219,19 +160,24 @@ function joinWrapped(rows, size) {
   const close1 = rows.filter((r, i) => i && close(i));
   // 行与行之间明显比行内松，挨着的那些又大多缺第一列：整张表都是多行的单元格
   const wrapped = close1.length >= rows.length * 0.4 && close1.length < (rows.length - 1) * 0.97 && close1.filter((r) => !r.cells[0]).length >= close1.length * 0.35;
+  const uneven = gaps.filter((g) => g > Math.max(tight, size) * 1.12).length >= Math.max(2, gaps.length * 0.15); // 行距有松有紧
   const out = [];
   rows.forEach((r, i) => {
     const above = out.at(-1);
     const numbers = above && numbersUnder(r.cells, above.cells);
     const part = above && !numbers && close(i) && (wrapped || (!r.cells[0] && filled(r) < filled(above) && i > 1 && r.cells.some((c) => /^[\p{Ll}(]/u.test(c)) && !r.cells.some((c) => /^[-−–]?[\d.]+%?$/.test(unmarked(c))))
       || (r.cells[0] && filled(r) === 1 && /^[\p{Ll}(]/u.test(r.cells[0]) && filled(above) > 1));
-    if (part) above.cells = above.cells.map((c, k) => joinCell(c, r.cells[k])); else out.push({ ...r });
+    if (numbers && uneven && close(i) && above.cells[0] && /^\p{Ll}/u.test(r.cells[0])) { // 数是新的一行，第一格还在写上面那个名字
+      above.cells[0] = joinCell(above.cells[0], r.cells[0]);
+      out.push({ ...r, cells: ['', ...r.cells.slice(1)] });
+    } else if (part) above.cells = above.cells.map((c, k) => joinCell(c, r.cells[k])); else out.push({ ...r });
   });
   return out;
 }
 
-function gridOf(lines) {
-  const cols = columnsOf(lines);
+/** given：已经知道的列，空着的也留着 */
+function gridOf(lines, given = null) {
+  const cols = given || columnsOf(lines);
   if (cols.length < 2 || cols.length > 30) return null;
   const size = median(lines.map((l) => l.size));
   const over = (a, c) => Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0);
@@ -252,7 +198,7 @@ function gridOf(lines) {
     return { y: l.y, cells: cells.map((c) => scripted([...c].sort((a, b) => a.x - b.x), base)) };
   });
   const joined = joinWrapped(rows, size).map((r) => r.cells).filter((r) => r.some(Boolean));
-  const used = cols.map((_, i) => joined.some((r) => r[i]));
+  const used = cols.map((_, i) => Boolean(given) || joined.some((r) => r[i]));
   const table = joined.map((r) => r.filter((_, i) => used[i]));
   const several = table.filter((r) => r.filter(Boolean).length > 1).length;
   return table.length >= 2 && several >= 2 && several >= table.length * 0.4 ? table : null;
@@ -291,7 +237,13 @@ export function findTables(pages, { linesOf, body, font }) {
           && !p.segs.some((s) => s !== caption && TABLE_CAPTION.test(s.text) && s.y > Math.min(caption.y, ...ys) - caption.size * 4 && s.y < Math.max(caption.y, ...ys) + caption.size * 4 && (half.x0 ? s.x1 <= mid * 1.03 : s.x0 >= mid * 0.97));
       };
       const most = (side) => options.map((o) => o[side]).find((o, i) => o.rows >= 2 && (i || !half || across(o))) || { lines: [], rows: 0 };
-      found.push({ page, caption, below: most('below'), above: most('above') });
+      const ruled = (side) => {
+        const t = ruledTable(p, caption, side, { linesOf, isCaption: (text) => ANY_CAPTION.test(text), gridOf });
+        return t ? { ...t, rows: t.table.length } : null;
+      };
+      // 线一行一条的听线的；只画了表头和底的，线说明不了哪里分行，照旧按字距，找不到才用线圈出来的那一块
+      const side = (name) => { const t = ruled(name); if (t?.drawn) return t; const o = most(name); if (o.rows < 2) return t || o; return !t || t.weak || (gridOf(o.lines)?.[0].length || 0) > t.table[0].length ? o : t; };
+      found.push({ page, caption, below: side('below'), above: side('above') });
     }
   });
   // 同一篇里表注要么都在上面、要么都在下面
@@ -302,8 +254,10 @@ export function findTables(pages, { linesOf, body, font }) {
   const out = [];
   for (const f of found) {
     for (const side of [usual, other]) {
-      const lines = f[side].lines.filter((l) => !l.items.some((it) => used.has(it)));
-      const rows = f[side].rows >= 2 && lines.length >= 2 && gridOf(lines);
+      const { table, lines: all } = f[side];
+      const lines = all.filter((l) => !l.items.some((it) => used.has(it)));
+      if (table && lines.length < all.length) continue;
+      const rows = table || (f[side].rows >= 2 && lines.length >= 2 && gridOf(lines));
       if (!rows) continue;
       const items = new Set(lines.flatMap((l) => l.items));
       for (const it of items) used.add(it);

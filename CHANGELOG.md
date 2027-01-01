@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Tables in a PDF are split into rows and columns by the lines the publisher drew, so tables with long texts in their cells, definition lists in two columns and tables with merged cells come out right. Counts such as `27 (22.9%)` under each other are separate rows; before, several of them could end up in one cell.
 - Tables in a PDF whose cells run over several lines come out with one row per entry, also when names are centred in their row, when the first column wraps too, and when the last column holds long sentences. Before, a row fell apart into two or three, or the long column ended up in the text below the table.
 - A question brings what it needs more often: papers of up to about 60,000 characters go along whole, a question of your own also brings data availability, funding and similar notes, the core idea of a paper whose headings are its findings brings those findings, and more Chinese words find their section in an English paper.
 - Formulas with `\nicefrac` display: it is written as `\tfrac`, which KaTeX and MathJax know. “32×32” displays in Obsidian, which does not take `32$\times$32` for a formula.

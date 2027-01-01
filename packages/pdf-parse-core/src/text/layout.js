@@ -399,7 +399,7 @@ function tablesOf(rawPages, pages) {
   const body = bodySize(segs);
   const text = segs.filter((s) => Math.abs(s.size - body) <= 0.6 && s.font);
   const font = text.length ? mostly(text.map((s) => ({ str: s.text, font: s.font })), (p) => p.font)[0] : '';
-  return findTables(pages.map((p, i) => ({ ...p, items: (rawPages[i].items || []).filter((it) => it?.str && it.size > 0) })), { linesOf, body, font });
+  return findTables(pages.map((p, i) => ({ ...p, rules: rawPages[i].rules, items: (rawPages[i].items || []).filter((it) => it?.str && it.size > 0) })), { linesOf, body, font });
 }
 
 /**
