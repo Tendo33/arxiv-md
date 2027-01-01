@@ -160,6 +160,7 @@ export function preprocessTables(doc, mathMap) {
             const colspan = td.getAttribute('colspan');
             if (rowspan) th.setAttribute('rowspan', rowspan);
             if (colspan) th.setAttribute('colspan', colspan);
+            if (td.getAttribute('class')) th.setAttribute('class', td.getAttribute('class'));
             td.replaceWith(th);
           });
         }
@@ -172,7 +173,10 @@ export function preprocessTables(doc, mathMap) {
 
         cell.removeAttribute('id');
         cell.removeAttribute('style');
+        // 原文画的横线留着：转表格时靠它认出表头到哪一行为止
+        const rules = (cell.getAttribute('class') || '').match(/ltx_border_(?:t+|b+)(?!\S)/g);
         cell.removeAttribute('class');
+        if (rules) cell.setAttribute('class', rules.join(' '));
 
         // 恢复 rowspan 和 colspan 属性
         if (rowspan && rowspan !== '1') {

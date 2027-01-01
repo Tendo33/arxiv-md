@@ -1,0 +1,65 @@
+// 分组表头：「BLEU-4」下面分几列，合成一行后每一列都要写明属于哪一组；数据行不能被当成表头
+import { parseHTML, Node } from 'linkedom';
+import { convertAr5ivDocument } from '../src/core/markdown/markdown-convert';
+
+beforeAll(() => { global.Node = Node; });
+/** 单元格写成 "文字"、"文字*2"（横跨两列）、"文字/2"（纵跨两行）；rule 里的行上方有通栏横线 */
+const cell = (text, tag, rule) => {
+  const [, label, kind, n] = text.match(/^(.*?)(?:([*/])(\d))?$/);
+  const span = kind ? ` ${kind === '*' ? 'colspan' : 'rowspan'}="${n}"` : '';
+  return `<${tag} class="ltx_td${rule ? ' ltx_border_t' : ''}"${span}>${label}</${tag}>`;
+};
+const table = (rows, { rules = [], head = 0 } = {}) => {
+  const html = rows.map((row, y) => `<tr>${row.map((text) => cell(text, y < head ? 'th' : 'td', rules.includes(y))).join('')}</tr>`);
+  const body = head ? `<thead>${html.slice(0, head).join('')}</thead><tbody>${html.slice(head).join('')}</tbody>` : `<tbody>${html.join('')}</tbody>`;
+  const { document } = parseHTML(`<!doctype html><html><body><article class="ltx_document"><table class="ltx_tabular">${body}</table></article></body></html>`);
+  return convertAr5ivDocument(document, {}).trim().split('\n').map((l) => l.replace(/^\| | \|$/g, '').split(' | ').map((c) => c.trim()));
+};
+
+test('组名写到它管的每一列', () => {
+  const out = table([['', 'Energy*2', 'Time*2'], ['Model', 'Mean', 'Max', 'Mean', 'Max'], ['A', '1', '2', '3', '4']]);
+  expect(out[0]).toEqual(['Model', 'Energy / Mean', 'Energy / Max', 'Time / Mean', 'Time / Max']);
+  expect(out.slice(2)).toEqual([['A', '1', '2', '3', '4']]);
+});
+
+test('三层表头合成一行', () => {
+  const out = table([['', 'Set*4'], ['', 'Near*2', 'Far*2'], ['Model', 'P', 'R', 'P', 'R'], ['A', '1', '2', '3', '4']], { rules: [0, 3] });
+  expect(out[0]).toEqual(['Model', 'Set / Near / P', 'Set / Near / R', 'Set / Far / P', 'Set / Far / R']);
+  expect(out).toHaveLength(3);
+});
+
+test('小标题是数字：原文在它下面画了线就算表头', () => {
+  const rows = [['', 'Length*3'], ['Model', '128', '256', '512'], ['A', '9.1', '8.2', '7.3'], ['B', '9.0', '8.0', '7.0']];
+  expect(table(rows, { rules: [0, 2] })[0]).toEqual(['Model', 'Length / 128', 'Length / 256', 'Length / 512']);
+});
+
+test('数据行不并进表头，组名仍逐列写明', () => {
+  const rows = [['Model', 'Score*2'], ['A', '9.1', '8.2'], ['B', '9.0', '8.0']];
+  for (const rules of [[], [0, 1], [0, 1, 2]]) {
+    const out = table(rows, { rules });
+    expect(out[0]).toEqual(['Model', 'Score', 'Score']);
+    expect(out.slice(2)).toEqual([['A', '9.1', '8.2'], ['B', '9.0', '8.0']]);
+  }
+});
+
+test('被错收进 thead 的数据行不并', () => {
+  const out = table([['', 'Kotliarov*2', 'Hao*2'], ['Random', '.00257', '.00091', '.01126', '.5'], ['Pivoted', '1', '2', '3', '4']], { head: 2, rules: [0, 1] });
+  expect(out[0]).toEqual(['', 'Kotliarov', 'Kotliarov', 'Hao', 'Hao']);
+  expect(out[2]).toEqual(['Random', '.00257', '.00091', '.01126', '.5']);
+});
+
+test('没有数字的表也不误并', () => {
+  const rows = [['Shape*2', 'Order*2'], ['V', 'Volume', 'M', 'Mean'], ['A', 'Area', 'P', 'Median']];
+  const out = table(rows, { rules: [0, 1] });
+  expect(out[0]).toEqual(['Shape', 'Shape', 'Order', 'Order']);
+  expect(out).toHaveLength(4);
+  const headed = table([['Name', 'Text*2'], ['a', 'yes', 'no'], ['b', 'no', 'yes']], { head: 1, rules: [0, 1, 2] });
+  expect(headed).toHaveLength(4);
+});
+
+test('表头后面的通栏小节照旧是一行；通栏标题只写一遍', () => {
+  const out = table([['', 'Score*2'], ['Model', 'P', 'R'], ['Panel A*3'], ['A', '1', '2']]);
+  expect(out[0]).toEqual(['Model', 'Score / P', 'Score / R']);
+  expect(out[2]).toEqual(['Panel A', '', '']);
+  expect(table([['All results*3'], ['Model', 'P', 'R'], ['A', '1', '2']])[0]).toEqual(['All results', '', '']);
+});

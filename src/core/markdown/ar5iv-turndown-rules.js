@@ -548,12 +548,51 @@ function tableGrid(table) {
   return rows.map((r) => Array.from({ length: width }, (_, i) => r[i] || null));
 }
 
-/** GFM 只有一行表头：有纵向合并的多行表头要合成一行，否则「BLEU」和「EN-DE」会错位 */
-function headerRowCount(grid) {
+const NUMBER_CELL = /^[^\p{L}]*\d[^\p{L}]*(?:[kKMB%sx×]|ms|pp)?[^\p{L}]*$/u;
+
+const isFullWidth = (row) => row.every((slot) => slot && slot.cell === row[0]?.cell);
+const isGroup = (slot, row) => !!slot?.top && cellSpan(slot.cell).cs > 1 && !isFullWidth(row);
+const hasRule = (row, side) => row.every((slot) => !slot || (slot.cell.getAttribute('class') || '').split(/\s+/)
+  .some((name) => name.startsWith(`ltx_border_${side}`)));
+
+/** 第 y 行像不像上一行分组的小标题：把组拆开了，而且不是一行数据 */
+function namesColumns(grid, y, plain) {
+  const row = grid[y];
+  if (!row || isFullWidth(row)) return false;
+  const under = row.filter((slot, x) => slot?.top && isGroup(grid[y - 1][x], grid[y - 1]));
+  const cells = [...new Set(under.map((slot) => slot.cell))];
+  const groups = new Set(grid[y - 1].filter((slot) => isGroup(slot, grid[y - 1])).map((slot) => slot.cell));
+  if (cells.length <= groups.size) return false;
+  const filled = cells.map(plain).filter(Boolean);
+  if (!filled.length) return false;
+  // thead 是 LaTeXML 猜的，可能多收一行数据、少收一行标题；和原文画的线对不上时以线为准：
+  // 分组和小标题之间没有通栏横线，小标题下面才有
+  const next = grid[y + 1];
+  if (!next) return false;
+  const numbers = (texts) => texts.filter((text) => NUMBER_CELL.test(text)).length * 2 >= texts.length;
+  const inHead = (slots, test) => slots[test]((slot) => !slot || slot.cell.closest('thead'));
+  const ruled = (above, below) => hasRule(above, 'b') || hasRule(below, 't');
+  const above = ruled(grid[y - 1], row);
+  const below = ruled(row, next);
+  if (!above && (below || inHead(row, 'every'))) return true;
+  if (numbers(filled)) return false;
+  if (inHead(row, 'every')) return true;
+  if (above && inHead(grid[y - 1], 'every')) return false;
+  if (below) return !filled.some((text) => NUMBER_CELL.test(text));
+  return isFullWidth(next) || row.some((slot) => isGroup(slot, row))
+    || numbers(next.filter((slot, x) => slot?.owner && under.includes(row[x])).map((slot) => plain(slot.cell)));
+}
+
+/** GFM 只有一行表头：纵向合并的、下面还分小标题的多行表头要合成一行，否则看不出一组管哪几列 */
+function headerRowCount(grid, plain) {
   const isHeader = (row) => row.every((slot) => !slot || slot.cell.nodeName === 'TH');
   let count = 1;
   for (const slot of grid[0]) if (slot) count = Math.max(count, cellSpan(slot.cell).rs);
-  if (count >= grid.length || !grid.slice(0, count).every(isHeader)) return 1;
+  if (count >= grid.length) return 1;
+  if (count > 1 && !grid.slice(0, count).every(isHeader)
+    && !grid.slice(1, count).every((_, i) => namesColumns(grid, i + 1, plain))) return 1;
+  while (count + 1 < grid.length && grid[count - 1].some((slot) => isGroup(slot, grid[count - 1]))
+    && namesColumns(grid, count, plain)) count += 1;
   return count;
 }
 
@@ -577,8 +616,12 @@ function tableToGfm(table, turndownService, mathMap) {
     return texts.get(cell);
   };
   const grid = tableGrid(table);
-  const headers = headerRowCount(grid);
-  const header = headers === 1
+  const plain = (cell) => cell.textContent
+    .replace(/MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END/g, (id) => mathMap?.get(id)?.latex ?? id)
+    .replace(/\\[a-zA-Z]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const headers = headerRowCount(grid, plain);
+  // 一组管几列就写几遍；通栏的标题只写一遍
+  const header = headers === 1 && isFullWidth(grid[0])
     ? grid[0].map((slot) => (slot?.owner ? textOf(slot.cell) : ''))
     : grid[0].map((_, x) => grid.slice(0, headers)
       .map((row) => (row[x]?.top ? textOf(row[x].cell) : ''))

@@ -37,9 +37,8 @@ The KL-constrained reward maximization objective used in typical RLHF algorithms
 
 Next, we evaluate fine-tuning performance of DPO on summarization and single-turn dialogue. For summarization, automatic evaluation metrics such as ROUGE can be poorly correlated with human preferences[^4], and prior work has found that fine-tuning LMs using PPO on human preferences to provide more effective summaries. We evaluate different methods by sampling completions on the test split of TL;DR summarization dataset, and computing the average win rate against reference completions in the test set. The completions for all methods are sampled at temperatures varying from 0.0 to 1.0, and the win rates are shown in Figure 2 (right). DPO, PPO and Preferred-FT all fine-tune the same GPT-J SFT model[^note-3]. We find that DPO has a win rate of approximately 61% at a temperature of 0.0, exceeding the performance of PPO at  57% at its optimal sampling temperature of 0.0. DPO also achieves a higher maximum win rate compared to the best of $N$ baseline. We note that we did not meaningfully tune DPO’s $\\beta$ hyperparameter, so these results may underestimate DPO’s potential. Moreover, we find DPO to be much more robust to the sampling temperature than PPO, the performance of which can degrade to that of the base GPT-J model at high temperatures. Preferred-FT does not improve significantly over the SFT model. We also compare DPO and PPO head-to-head in human evaluations in Section 6.4, where DPO samples at temperature 0.25 were preferred 58% times over PPO samples at temperature 0.
 
-|   | **Win rate vs. ground truth** |   |
+| **Alg.** | **Win rate vs. ground truth** / Temp $0$ | **Win rate vs. ground truth** / Temp $0.25$ |
 | --- | --- | --- |
-| **Alg.** | Temp $0$ | Temp $0.25$ |
 | DPO | 0.36 | 0.31 |
 | PPO | 0.26 | 0.23 |
 
