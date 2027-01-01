@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Preview page: one click keeps a single section. Point at a row in the outline and its length turns into “Only”; a second click brings everything back. Works for answers and list items too, and from the keyboard.
 - Text read from a PDF: references keep their numbers (“[12] Li E, …”), so a citation in the text can be matched to its entry; they used to be a list without numbers. In lists sorted by name every reference is its own entry, where a whole column could end up as one paragraph (Wiley, Frontiers). Reference lists from BMJ journals are split the same way.
 - Text read from a PDF: web addresses and DOIs are in one piece again, so they work as links in your notes and can be searched. Journals from BioMed Central, Wiley and others cut them up (“h t t ps : // d o i. org /1 0…”, “https:// doi. org”), or break them at the end of a line. A reference no longer loses part of its address when the next line starts with a number.
 - Text read from a PDF: no stray space after a hyphen (“Model- based”, “COVID- 19”, “LDL- C”), in the text and in tables; “pre- and post-treatment” keeps its space. Where a word breaks at the end of a line, a hyphen that belongs to it stays more often: “peer-reviewed” no longer becomes “peerreviewed”.

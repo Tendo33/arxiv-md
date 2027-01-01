@@ -132,6 +132,14 @@ const PAGES = {
     await checks.last().check();
     assert.match(await preview.textContent('#summary'), new RegExp(`[1-3](?: of |/)${total}`));
     await everything.click(); // All：全部展开后再量宽度
+    // 只要一节：指到那一行，点一下「Only」，再点一下换回全部。用真的鼠标点，盖住了就会失败
+    const last = preview.locator('nav li').last();
+    await last.hover();
+    await last.locator('.only').click();
+    assert.ok(await last.locator('input').isChecked());
+    assert.match(await preview.textContent('#summary'), new RegExp(`[1-3](?: of |/)${total}`));
+    await last.locator('.only').click();
+    assert.equal(await preview.locator('nav li input:checked').count(), total);
     await preview.setViewportSize({ width: 390, height: 844 });
     await preview.waitForTimeout(500);
     const width = await preview.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
