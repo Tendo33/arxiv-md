@@ -11,7 +11,7 @@ const NON_TABLE_TAG_RE = new RegExp(`<\\/?(?:${NON_TABLE_TAGS.join('|')})(?=[\\s
 
 /** HTML 表格单元格里要留下的标签带这个前缀，清理时不会被当成残留标签 */
 export const KEPT_TAG_PREFIX = 'keep-';
-const KEPT_TAG_RE = new RegExp(`<(\\/?)${KEPT_TAG_PREFIX}(?=(?:strong|em|code|sup|sub|a)[\\s>])`, 'g');
+const KEPT_TAG_RE = new RegExp(`<(\\/?)${KEPT_TAG_PREFIX}(?=(?:strong|em|code|sup|sub|u|s|a)[\\s>])`, 'g');
 
 export function postProcessMarkdown(markdown) {
   let result = markdown;

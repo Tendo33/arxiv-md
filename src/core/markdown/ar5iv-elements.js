@@ -277,6 +277,23 @@ export function preprocessAr5ivElements(doc, options = {}) {
     }
   });
 
+  // 下划线多半标第二好的成绩（图注里写着 underlined = second best）；删除线丢了意思会反过来。
+  // Markdown 没有下划线，用 <u>；包在里面而不是换掉外层，同一个 span 可能还有加粗
+  const lineMarks = [
+    ['u', '.ltx_underline, .ltx_framed_underline, .ltx_ulem_uline, .ltx_ulem_uuline, .ltx_ulem_uwave, .ltx_ulem_dashuline, .ltx_ulem_dotuline'],
+    ['s', '.ltx_ulem_sout, .ltx_ulem_xout'],
+  ];
+  lineMarks.forEach(([tag, selector]) => doc.querySelectorAll(selector).forEach((el) => {
+    if (!el.textContent.trim() || el.closest('u, s, h1, h2, h3, h4, h5, h6, figcaption, pre, code')) return;
+    if (el.querySelector('table, p, div, ul, ol, pre, figure')) return;
+    // 只划一个词里的几个字母（拼缩写：<u>G</u>rassmannian）会把词拆开，搜不到，不留
+    if (tag === 'u' && (/[\p{L}]$/u.test(el.previousSibling?.textContent || '') && /^\p{L}/u.test(el.textContent)
+      || /^\p{L}/u.test(el.nextSibling?.textContent || '') && /\p{L}$/u.test(el.textContent))) return;
+    const mark = doc.createElement(tag);
+    while (el.firstChild) mark.appendChild(el.firstChild);
+    el.appendChild(mark);
+  }));
+
   // 【关键】处理加粗文本 (ltx_font_bold)
   doc.querySelectorAll('.ltx_font_bold, .ltx_text_bold').forEach((bold) => {
     // 不处理已经在 strong/b 标签中的

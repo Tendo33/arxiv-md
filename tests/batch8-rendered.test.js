@@ -45,13 +45,13 @@ function maskMath(md) {
 
 // 转换器有意输出的 HTML：参考文献锚点 <a id="bib.bibN"></a>（ar5iv-references.js），
 // 以及合并单元格表格的 <table> 块（ar5iv-elements.js）；表格块里只允许表格结构标签和
-// 不带属性的加粗/斜体/代码/上下标、http(s) 链接（keepCellFormatting），单元格文字里的 <tag> 仍须转义。
+// 不带属性的加粗/斜体/下划线/代码/上下标、http(s) 链接（keepCellFormatting），单元格文字里的 <tag> 仍须转义。
 const ANCHOR = /^(?:<a id="[A-Za-z0-9._-]+">|<\/a>)$/;
 const TABLE_TAG = /^<\/?(?:table|thead|tbody|tfoot|tr|th|td|caption|br)\b[^>]*>$/i;
-const CELL_TAG = /^<(?:\/?(?:strong|em|code|sup|sub)|\/a|a href="https?:\/\/[^"<>]*")>$/;
+const CELL_TAG = /^<(?:\/?(?:strong|em|code|sup|sub|u|s)|\/a|a href="https?:\/\/[^"<>]*")>$/;
 function allowed(t) {
   const c = t.content.trim();
-  if (t.type === 'html_inline') return ANCHOR.test(c);
+  if (t.type === 'html_inline') return ANCHOR.test(c) || /^<\/?[us]>$/.test(c);
   if (!/^<table\b/i.test(c)) return false;
   return (c.match(/<[^>]*>/g) || []).every((tag) => TABLE_TAG.test(tag) || CELL_TAG.test(tag));
 }

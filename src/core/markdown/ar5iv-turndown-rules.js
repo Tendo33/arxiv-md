@@ -238,6 +238,15 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
     },
   });
 
+  // 下划线、删除线：先用 keep-*，清理完残留标签再改回 <u>、<s>
+  turndownService.addRule('arxivLineMarks', {
+    filter: ['u', 's'],
+    replacement: (content, node) => {
+      const tag = `${KEPT_TAG_PREFIX}${node.nodeName.toLowerCase()}`;
+      return content.trim() ? `<${tag}>${content}</${tag}>` : content;
+    },
+  });
+
   // 自定义规则：处理加粗文本 (备用规则，如果预处理未完全转换)
   turndownService.addRule('arxivBold', {
     filter: (node) => {
@@ -476,13 +485,13 @@ export function guessCodeLanguage(code) {
   return '';
 }
 
-const CELL_TAGS = { STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', CODE: 'code', SUP: 'sup', SUB: 'sub', A: 'a' };
+const CELL_TAGS = { STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', CODE: 'code', SUP: 'sup', SUB: 'sub', U: 'u', S: 's', A: 'a' };
 
-/** 论文用加粗标最好的成绩：HTML 表格里的加粗、斜体、代码、上下标和外部链接先改名 keep-*，
+/** 论文用加粗标最好的成绩、下划线标第二：HTML 表格里的加粗、斜体、下划线、代码、上下标和外部链接先改名 keep-*，
  *  躲过 postProcessMarkdown 的标签清理，清理完由它改回来 */
 function keepCellFormatting(table) {
   // 从里往外换，外层搬子节点时里层已经换好
-  Array.from(table.querySelectorAll('strong, b, em, i, code, sup, sub, a')).reverse().forEach((el) => {
+  Array.from(table.querySelectorAll('strong, b, em, i, code, sup, sub, u, s, a')).reverse().forEach((el) => {
     const tag = CELL_TAGS[el.nodeName];
     const href = el.getAttribute('href') || '';
     if (!el.textContent.trim() || (tag === 'a' && !/^https?:\/\//.test(href))) return;
