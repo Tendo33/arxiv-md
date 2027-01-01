@@ -13,6 +13,7 @@ import { refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
 import { findTables, tableMarkdown } from './tables.js';
+import { linkWords } from './word-links.js';
 
 const HEADING_MAX_CHARS = 120;
 const WRAPPED_MAX_CHARS = 200; // 折成几行的标题
@@ -818,6 +819,11 @@ export function layoutPdfText(given) {
   const bare = bareUrls(rawPages);
   if (bare.length) for (const b of blocks) if (b.type !== 'heading' && b.type !== 'formula') b.text = mendUrls(b.text, bare);
   const links = linksOfRefs(blocks.filter((b) => b.type === 'ref' && b.lines), rawPages);
+  const text = blocks.filter((b) => b.first && ['paragraph', 'item', 'caption'].includes(b.type));
+  linkWords([
+    ...text.map((b) => ({ page: b.first.page, last: b.last.page, get: () => b.text, set: (words) => { b.text = words; } })),
+    ...text.filter((b) => b.table).flatMap((b) => b.table.flatMap((row) => row.map((_, i) => ({ page: b.first.page, last: b.last.page, get: () => row[i] || '', set: (words) => { row[i] = words; } })))),
+  ], rawPages);
   const md = [];
   let refs = 0;
   for (const b of blocks) {

@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- PDFs: links laid over words keep working. Appendix downloads, model and code repositories, “online supplemental file” open from the note instead of being plain words.
 - PDFs: references get the links the PDF carries. “[CrossRef]” and “[PubMed]” open the article, and a reference with no address printed ends with its DOI. Addresses that were set with gaps (“h t t ps : // d o i. org/…”) are whole again.
 - Preview page: click “[12]” in the text to read that reference right there; Esc or a click elsewhere closes it. Works for footnotes, [1–3], raised numbers and (1, 2). Footnotes that are only an address or one word no longer vanish from the preview. Exported notes do not change.
 - PDFs: “Author affiliations”, “Author details”, “ORCID iDs” and a few more statements at the end of BMJ and BMC papers are sections of their own, no longer the tail of the conclusion or of “Competing interests”. Exported notes of such PDFs gain these headings; the text is the same.
