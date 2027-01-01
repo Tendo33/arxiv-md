@@ -69,5 +69,11 @@ export const isValue = (c) => NUMERIC.test(unmarked(c)) || /^[^\p{L}\p{P}]\p{Ll}
 /** 一个数，或者「55 (58%)」「0.14 (0.1–1.45)」这样的：上下都是，就是两行 */
 export const isCount = (c) => isValue(c) || /^[<>~≤≥−–-]?\d[\d.,/]*\s*(?:%|[([±]|$)/.test(unmarked(c));
 
-/** 接上单元格里换的行；行末断开的词合回去 */
-export const joinCell = (a, b) => (a && b ? `${a.replace(/(\p{Ll})-$/u, '$1')}${/\p{Ll}-$/u.test(a) && /^\p{Ll}/u.test(b) ? '' : ' '}${b}` : a || b);
+export const MAYBE_HYPHEN = '\u00ad'; // 跟在连字符后面：这里换过行，连字符是断词加的还是本来就有的，等看了全文再定
+
+/** 接上单元格里换的行；行末断开的词合回去，「HLA-」下面的「DRB1」、「1.00–」下面的「6.00」中间不加空格 */
+export function joinCell(a, b) {
+  if (!a || !b) return a || b;
+  if (/\p{Ll}[-‐]$/u.test(a) && /^\p{Ll}/u.test(b)) return a + MAYBE_HYPHEN + b;
+  return a + (/[\p{L}\p{N})][-‐–]$/u.test(a) && /^[\p{L}\p{N}]/u.test(b) ? '' : ' ') + b;
+}

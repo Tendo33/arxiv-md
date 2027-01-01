@@ -6,6 +6,7 @@
 // 表格按列还原（tables.js）；单独成行的公式只能保留成一行文字，写明在 PDF 第几页。要版面完整请用 PaddleOCR 解析。
 
 import { MATH_FONT, findFormulas } from './formulas.js';
+import { MAYBE_HYPHEN } from './cells.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
 import { findTables, tableMarkdown } from './tables.js';
@@ -117,6 +118,29 @@ function linesOf(items) {
     if (line) { line.items.push(it); line.size = Math.max(line.size, it.size); } else lines.push({ y: it.y, size: it.size, items: [it], small: true });
   }
   return lines;
+}
+
+const HYPHEN_END = /[\p{L}\p{N})][-‐–]$/u;
+const SHARED_HEAD = /^(and|or|to|versus|vs|nor|und|oder|et|ou|y|e|as|but|than|through)(?![\p{L}-])/iu; // pre- and post-、low- to middle-income
+
+/**
+ * 「Model- based」：排版软件在连字符后面另起一个片段，片段开头带一个空格，或者中间夹一个很窄的空片段。
+ * 去掉这种空格；「pre- and post-」「smoking- or」里的是真空格，留着
+ */
+function closeHyphens(page) {
+  const items = [];
+  const all = page.items || [];
+  for (let i = 0; i < all.length; i += 1) {
+    const it = all[i];
+    const prev = items.at(-1);
+    const gapTo = (o) => (Math.abs(o.y - prev.y) < prev.size * 0.1 ? Math.abs(o.x - prev.x - (prev.w || 0)) / prev.size : Infinity);
+    if (it?.str && HYPHEN_END.test(prev?.str || '')) {
+      if (!it.str.trim() && all[i + 1]?.str?.trim() && gapTo(all[i + 1]) < 0.15) continue;
+      if (/^\s+[\p{L}\p{N}]/u.test(it.str) && gapTo(it) < 0.05 && !SHARED_HEAD.test(it.str.trim())) { items.push({ ...it, str: it.str.trimStart() }); continue; }
+    }
+    items.push(it);
+  }
+  return { ...page, items };
 }
 
 /**
@@ -342,7 +366,17 @@ function isHeading(s, body, prev, next, width) {
 
 const WORD = /[A-Za-z\u00c0-\u024f]+(?:-[A-Za-z\u00c0-\u024f]+)*/g;
 // 两半都是单词，合起来也是一个单词的（under-standing、how-ever）：不当成复合词
+// 前半是这些词，后半又是一个词：本来就有连字符（high-density、real-time）。「long-itudinal」「real-istic」不算
+const HEADS = /^(self|high|low|long|short|well|full|real|half|double|dual|single|mixed|cross|one|two|three|four|five|six|seven|eight|nine|first|second|third|fourth|early|late|large|small|middle|life|time)$/;
+const SUFFIX = /^(itud|isti|iz|is(e|ing|ation)|light|ness|coming|hand|evity|way|land|fall|point|line|some|hood|span|side|ary|arily|ate|sion|style|teen|(est|ers?|ly|en|ity|ism|let|ish|ful|th|ties|ty)$)/;
+// 后半是这些词：前半不管是什么词，都带连字符（exercise-induced、peer-reviewed）
+const TAILS = /^(based|related|induced|dependent|independent|specific|associated|reviewed|mediated|controlled|driven|led|cente?red|oriented|treated|derived|guided|adjusted|matched|reported|rated|rich|poor|positive|negative|making|sectional|throughput|effective|effectiveness|efficacy|informed|weighted|blind|blinded|scale|like|friendly|sharing|protected|free|analy(sis|ses|tic)|shaped|minded|activated|regulated|threatening|appropriate|owned|conscious|presenting)$/;
 const GLUED = /^(under|over|some|any|every|with|there|where|here|through|out|how|what|when|never|none|else|other|more|like|mean|further|up|down|back|fore|after|inter|super|trans|counter)$/;
+
+const NOT_A_WORD = /^(cor|non|sub|pre|dis|mis|sur|con|pro|per)$/; // cor-related 是断词
+const PREFIXES = 'non|anti|semi|multi|pre|post|sub|inter|intra|over|under|co|meta|pseudo|quasi|socio|trans';
+const PREFIX = new RegExp(`^(${PREFIXES})$`);
+const FUSED = new RegExp(`^(${PREFIXES})([^-]{4,})$`);
 
 /** 全文里没有被换行切开的单词各出现几次，以及哪些前缀后面常带连字符（pre-trained、non-linear） */
 function vocabularyOf(segs) {
@@ -358,20 +392,31 @@ function vocabularyOf(segs) {
       if (parts.length > 1) { prefixes.set(parts[0], (prefixes.get(parts[0]) || 0) + 1); for (const p of parts) if (!words.has(p)) words.set(p, 1); }
     }
   }
-  return { words, prefixes };
+  const fused = new Map();
+  for (const w of words.keys()) { const [, p, rest] = w.match(FUSED) || []; if (p && words.has(rest)) fused.set(p, (fused.get(p) || 0) + 1); }
+  return { words, prefixes, fused };
 }
 
 /** 行尾的连字符是排版断开的，还是单词本来就有的（state-of-the-art）：看同一篇里别处怎么写，没有先例再看两半是不是单词 */
-function keepsHyphen(text, next, { words, prefixes }) {
+function keepsHyphen(text, next, { words, prefixes, fused }) {
   const a = (text.slice(0, -1).match(/[A-Za-z\u00c0-\u024f-]+$/) || [''])[0].toLowerCase();
   const b = (next.match(/^[A-Za-z\u00c0-\u024f]+(?:-[A-Za-z\u00c0-\u024f]+)*/) || [''])[0].toLowerCase();
+  if (/\p{Lu}{2,}[-‐]$/u.test(text)) return true; // HIV-positive：缩写后面不是断词
   const count = (w) => words.get(w) || 0;
   const last = a.split('-').pop();
   const first = b.split('-')[0];
   const apart = count(`${a}-${b}`) + (a === last && b === first ? 0 : count(`${last}-${first}`));
   const together = count(a + b) + (a === last && b === first ? 0 : count(last + first));
   if (apart !== together) return apart > together;
-  if (!count(first) || first.length < 2) return false;
+  if (/^(to|of|the|in|by|for|and|or|up|on|at)-./.test(b) || /-(to|of|the|in|by|for|and|or|up|on|at)$/.test(a)) return true; // intention-to-treat、point-of-care
+  if (TAILS.test(first) && last.length >= 3 && !GLUED.test(last) && !NOT_A_WORD.test(last) && !(/^(led|rated|rich)$/.test(first) && (/l$/.test(last) || !count(last)))) return true;
+  if (PREFIX.test(last) && (count(first) || /^(non|quasi)$/.test(last))) { // non-synonymous 还是 nonsynonymous：看这一篇别的词怎么写
+    const spaced = prefixes.get(last) || 0;
+    if (spaced !== (fused.get(last) || 0)) return spaced > (fused.get(last) || 0);
+    if (/^(non|quasi)$/.test(last)) return true;
+  }
+  if (HEADS.test(last) && first.length >= 4 && !SUFFIX.test(first)) return true;
+  if (!count(first) || first.length < 2) return last === 'meta' && TAILS.test(first);
   if (a !== last) return Boolean(count(last));
   if ((prefixes.get(last) || 0) >= 2 || last === 'self') return true;
   return last.length >= 4 && first.length >= 4 && count(last) > 0 && !GLUED.test(last);
@@ -379,9 +424,9 @@ function keepsHyphen(text, next, { words, prefixes }) {
 
 /** 把上一行和这一行接起来：排版断开的单词去掉连字符，本来就有的留着 */
 function joinLine(text, next, vocabulary) {
-  if (/[A-Za-z\u00c0-\u024f]-$/.test(text) && /^[a-z\u00df-\u00ff]/.test(next)) return (keepsHyphen(text, next, vocabulary) ? text : text.slice(0, -1)) + next;
-  if (/[A-Za-z0-9]-$/.test(text) && /^[A-Z0-9]/.test(next)) return text + next; // Kolmogorov-Arnold、HDL-C
-  if (/\d–$/.test(text) && /^\d/.test(next)) return text + next; // 500–1000
+  if (HYPHEN_END.test(text) && SHARED_HEAD.test(next)) return `${text} ${next}`;
+  if (/[A-Za-z\u00c0-\u024f][-‐]$/.test(text) && /^[a-z\u00df-\u00ff]/.test(next)) return (keepsHyphen(text, next, vocabulary) ? text : text.slice(0, -1)) + next;
+  if (HYPHEN_END.test(text) && /^[\p{L}\p{N}]/u.test(next)) return text + next; // Kolmogorov-Arnold、HDL-C、α-synuclein、dose–response、500–1000
   if (/[A-Za-z0-9]\/$/.test(text) && /^[A-Za-z0-9]/.test(next)) return text + next; // 网址、min/week
   return `${text} ${next}`;
 }
@@ -508,7 +553,7 @@ function tablesOf(rawPages, pages) {
  *   title、byline：第一页上没有输出的标题和作者、单位，没有题录可用时由调用方写回去
  */
 export function layoutPdfText(given) {
-  const rawPages = readable(given);
+  const rawPages = readable(given).map(closeHyphens);
   const read = (p, i) => {
     const ordered = inReadingOrder(segmentsOfPage(p), p.width);
     return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, edge: ordered.edge, split: ordered.split, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
@@ -558,6 +603,8 @@ export function layoutPdfText(given) {
   const { cols, leading } = columnsOf(all, pages, body);
   const vocabulary = vocabularyOf(all);
   const join = (a, b) => joinLine(a, b, vocabulary);
+  // 单元格里换行处的连字符，看全文怎么写再定去留
+  for (const t of tables) for (const r of t.rows) r.forEach((c, k) => { if (c?.includes(MAYBE_HYPHEN)) r[k] = c.split(MAYBE_HYPHEN).reduce(join); });
   const text0 = all.filter((s) => Math.abs(s.size - body) <= 0.6 && s.font);
   const font = text0.length ? mostly(text0.map((s) => ({ str: s.text, font: s.font })), (p) => p.font)[0] : '';
   // 「2.1 | Study Sites」（Wiley）：编号和标题之间的竖线只是装饰
