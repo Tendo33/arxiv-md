@@ -54,6 +54,10 @@ export function columnsOf(lines) {
   }
   // 别的行里有一格落在空处：那里还有一列
   for (const r of rows.filter((l) => !full.includes(l)).flatMap((l) => l.runs)) if (!cols.some((c) => r.x0 < c.x1 + 1 && r.x1 > c.x0 - 1)) cols.push({ x0: r.x0, x1: r.x1 });
+  // 只有一个数的行，数在所有列的右边：合并几行写的 p 值，也是一列
+  const last = Math.max(...cols.map((c) => c.x1));
+  const aside = lines.filter((l) => l.runs.length === 1 && l.runs[0].x0 > last + wide && /^[<>＜＞≤≥=~]?\s*\d[\d.,]*\s?\S{0,2}$/.test(textOf(l.runs[0].items))).map((l) => l.runs[0]);
+  if (aside.length) cols.push({ x0: Math.min(...aside.map((r) => r.x0)), x1: Math.max(...aside.map((r) => r.x1)) });
   return cols.sort((a, b) => a.x0 - b.x0);
 }
 

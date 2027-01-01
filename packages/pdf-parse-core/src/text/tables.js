@@ -22,6 +22,11 @@ const wordsIn = (text) => (text.match(/\p{L}{2,}/gu) || []).length;
 const longCell = (line, run, got) => line.runs.indexOf(run) > 0 && run.x0 - line.runs[line.runs.indexOf(run) - 1].x1 > line.size * 0.9
   && got.some((l) => l.runs.length > 1 && l.runs.slice(1).some((r) => Math.abs(r.x0 - run.x0) < 1));
 
+/** 「OP12 | 一句很长的原话」：左边的短名字和表头第一格对齐，右边的话写在表头第二格上下 */
+const labeled = ({ runs, size }, got) => got.length > 0 && got[0].runs.length === 2 && runs.length > 1
+  && Math.abs(runs[0].x0 - got[0].runs[0].x0) < 1 && runs[0].x1 - runs[0].x0 < size * 12 && wordsIn(textOf(runs[0].items)) < 5
+  && runs[1].x0 - runs[0].x1 > size * 1.3 && runs[1].x0 < got[0].runs[1].x1 && runs.at(-1).x1 > got[0].runs[1].x0;
+
 /** 这一行是表格的一行、一句正文，还是看不出来（表格里的小标题、单元格换的行） */
 function kindOf(line, { x0, x1, body }, got = []) {
   const left = got.length ? Math.min(...got.map((l) => l.runs[0].x0)) : Infinity;
@@ -34,6 +39,8 @@ function kindOf(line, { x0, x1, body }, got = []) {
   const gaps = runs.slice(1).map((r, i) => r.x0 - runs[i].x1);
   const long = runs.some((r) => r.x1 - r.x0 > width * 0.55 && wordsIn(textOf(r.items)) >= 6);
   if (got.length && runs.length > 1 && longCell(line, runs.at(-1), got)) return 'row';
+  if (long && labeled(line, got)) return 'row';
+  if (runs.length === 2 && median(got.map((l) => l.runs.length)) > 2 && runs.every((r) => r.x1 - r.x0 > width * 0.3 && wordsIn(textOf(r.items)) >= 4) && gaps[0] < line.size * 2.5) return 'prose'; // 表格下面接着两栏正文
   if (long || (wordsIn(text) >= 8 && Math.max(0, ...gaps) < line.size * 1.3)) return 'prose';
   if (runs.length < 2 || (runs.length === 2 && EQUATION_NUMBER.test(textOf(runs[1].items)))) return 'single';
   return 'row';
@@ -94,6 +101,22 @@ function grow(lines, from, step, area) {
   }
   if (step < 0 && got.length > 1) for (const l of held) { if (!overhead(l, area) || l.y - got.at(-1).y > l.size * 1.6) break; got.push(l); }
   return { lines: step > 0 ? got : got.reverse(), rows: got.filter((l) => l.runs.length > 1).length };
+}
+
+/** 双栏页面上读过了头，把两栏正文也收了进来：从页面中间分开、两边都几乎写满的连着三行，从那里截断 */
+function withoutProse(p, side, got) {
+  if (!p.twoCol || !got.lines.length) return got;
+  const mid = p.width / 2;
+  const half = (Math.max(...got.lines.map((l) => l.runs.at(-1).x1)) - Math.min(...got.lines.map((l) => l.runs[0].x0))) / 2;
+  const filled = (runs) => runs.reduce((n, r) => n + r.x1 - r.x0, 0) > half * 0.84;
+  const prose = got.lines.map((l) => half * 2 > p.width * 0.6 && wordsIn(textOf(l.items)) >= 8 && !l.runs.some((r) => r.x0 < mid && r.x1 > mid)
+    && filled(l.runs.filter((r) => r.x1 <= mid)) && filled(l.runs.filter((r) => r.x0 >= mid)));
+  const three = prose.map((_, i) => prose[i] && prose[i + 1] && prose[i + 2]);
+  if (!three.includes(true)) return got;
+  const lines = side === 'below' ? got.lines.slice(0, prose.indexOf(true)) : got.lines.slice(prose.lastIndexOf(true) + 1);
+  const rows = lines.filter((l) => l.runs.length > 1).length;
+  const words = lines.filter((l) => wordsIn(textOf(l.items)) >= 5).length; // 剩下的也多半是话：本来就没有表（正文里刚好在行首的「Table 3.」）
+  return rows > 2 && words <= lines.length * 0.5 ? { lines, rows } : { lines: [], rows: 0 };
 }
 
 /** 同一列上下都是数：是两行，不是一格换了行 */
@@ -235,10 +258,11 @@ function continuation(pages, at, { lines, rows }, { linesOf, body, isMargin }) {
   const wanted = (table) => table && table[0].length === rows[0].length;
   const inside = linesOf(around).sort((a, b) => b.y - a.y).map((l) => ({ ...l, runs: runsOf(l) })).filter((l) => l.runs.length && l.y < caption.y);
   const byText = () => {
-    const got = inside.length ? grow(inside, { i: -1, y: caption.y }, 1, { body, x0: Math.min(...inside.map((l) => l.runs[0].x0)), x1: Math.max(...inside.map((l) => l.runs.at(-1).x1)) }).lines : [];
-    return fits(got) ? { table: gridOf(got), lines: got } : null;
+    const got = inside.length ? grow(inside, { i: -1, y: caption.y }, 1, { body, x0: Math.min(...inside.map((l) => l.runs[0].x0)), x1: Math.max(...inside.map((l) => l.runs.at(-1).x1)) }) : { lines: [] };
+    const { lines: mine } = withoutProse(next, 'below', got);
+    return fits(mine) ? { table: gridOf(mine), lines: mine } : null;
   };
-  const found = [fits(ruled?.lines) && ruled, byText()].find((t) => t && wanted(t.table) && whole(t.lines));
+  const found = [fits(ruled?.lines) && withoutProse(next, 'below', ruled) === ruled && ruled, byText()].find((t) => t && wanted(t.table) && whole(t.lines));
   if (!found) return null;
   const low = Math.min(...found.lines.map((l) => l.y));
   if (next.segs.some((o) => o.y > low && ANY_CAPTION.test(o.text))) return null; // 「Table 4. Cont.」写在表格左边或上面：有自己的表注
@@ -268,24 +292,24 @@ export function findTables(pages, { linesOf, body, font, isMargin = () => false 
         const i = lines.findIndex((l) => Math.abs(l.y - caption.y) < l.size * 0.5);
         if (i < 0) continue;
         const from = { i, y: lines[i].y };
-        options.push({ below: grow(lines, from, 1, shown), above: grow(lines, from, -1, shown) });
+        options.push({ below: withoutProse(p, 'below', grow(lines, from, 1, shown)), above: withoutProse(p, 'above', grow(lines, from, -1, shown)) });
       }
       // 表注只占半栏：旁边那半也得是表格，才当成横跨两栏的表；是正文、是另一张表的，只在这一栏里找
       const across = (o) => {
         const isBeside = (r) => (half.x0 ? r.x0 < mid * 0.97 : r.x1 > mid * 1.03);
         const beside = o.lines.map((l) => l.runs.filter(isBeside)).filter((l) => l.length);
         const ys = o.lines.map((l) => l.y);
-        const prose = beside.filter((l) => l.length === 1 && l[0].x1 - l[0].x0 > mid * 0.6);
-        return beside.length >= o.lines.length * 0.6 && (prose.length < beside.length * 0.3 || (!half.x0 && lastColumn(o.lines, isBeside)))
+        const prose = beside.filter((l) => l.length === 1 && l[0].x1 - l[0].x0 > mid * 0.6 && (half.x0 ? l[0].x1 < mid * 1.06 : l[0].x0 > mid * 0.94)); // 跨过中线的不是旁边那一栏
+        return beside.length >= o.lines.filter((l) => l.runs.length > 1).length * 0.6 && beside.length >= o.lines.length * 0.4 && (prose.length < beside.length * 0.3 || (!half.x0 && lastColumn(o.lines, isBeside)))
           && !p.segs.some((s) => s !== caption && TABLE_CAPTION.test(s.text) && s.y > Math.min(caption.y, ...ys) - caption.size * 4 && s.y < Math.max(caption.y, ...ys) + caption.size * 4 && (half.x0 ? s.x1 <= mid * 1.03 : s.x0 >= mid * 0.97));
       };
       const most = (side) => options.map((o) => o[side]).find((o, i) => o.rows >= 2 && (i || !half || across(o))) || { lines: [], rows: 0 };
       const ruled = (side) => {
         const t = ruledTable(p, caption, side, { linesOf, isCaption: (text) => ANY_CAPTION.test(text), gridOf });
-        return t ? { ...t, rows: t.table.length } : null;
+        return t && withoutProse(p, side, t) === t ? { ...t, rows: t.table.length } : null; // 圈进了正文：没画底线，借了页脚的线
       };
       // 线一行一条的听线的；只画了表头和底的，线说明不了哪里分行，照旧按字距，找不到才用线圈出来的那一块
-      const side = (name) => { const t = ruled(name); if (t?.drawn) return t; const o = most(name); if (o.rows < 2) return t || o; return !t || t.weak || (gridOf(o.lines)?.[0].length || 0) > t.table[0].length ? o : t; };
+      const side = (name) => { const t = ruled(name); if (t?.drawn) return t; const o = most(name); if (o.rows < 2 || !t) return t || o; const wide = gridOf(o.lines)?.[0].length || 0; return wide && (t.weak || wide > t.table[0].length) ? o : t; }; // 按字距读过了头、分不出列：听线的
       found.push({ page, caption, below: side('below'), above: side('above') });
     }
   });

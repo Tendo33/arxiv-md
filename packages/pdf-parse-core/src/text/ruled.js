@@ -46,7 +46,10 @@ function regionOf(p, caption, side, { linesOf, isCaption }) {
       if (got.length) {
         const text = linesOf(textIn(x0, x1, got.at(-1).y, l.y)).map((t) => ({ text: textOf(t.items), runs: runsOf(t) }));
         if (text.some((t) => isCaption(t.text))) break;
-        const prose = text.filter((t) => t.runs.length === 1 && t.runs[0].x1 - t.runs[0].x0 > width * 0.8 && wordsIn(t.text) >= 6);
+        // 一栏正文，或者从页面中间分开、几乎写满的两栏正文
+        const mid = p.width / 2;
+        const prose = text.filter((t) => wordsIn(t.text) >= 6 && t.runs.reduce((n, r) => n + r.x1 - r.x0, 0) > width * 0.8
+          && (t.runs.length === 1 || (width > p.width * 0.7 && !t.runs.some((r) => r.x0 < mid && r.x1 > mid))));
         if (prose.length >= 3 && prose.length > text.length * 0.5) break;
       }
       got.push({ y: l.y, parts: l.parts.filter((s) => s.x0 >= x0 - 4 && s.x1 <= x1 + 4), spans, full: spans.reduce((n, s) => n + s.x1 - s.x0, 0) > width * 0.92 });
@@ -124,6 +127,21 @@ function severalRows(lines, cols) {
   return values || (filled.length > 2 && filled.filter((c) => c.filter(Boolean).length >= Math.max(2, cols.length * 0.75)).length > filled.length * 0.6);
 }
 
+/** 短线只框出几个格子（底色标出显著的数），不是分行的线：没被切开的那一列里，同一段上下叠着三个以上的数 */
+function boxedCells(lines, cuts, cols) {
+  return cols.some((c, k) => {
+    const mid = (c.x0 + c.x1) / 2;
+    const mine = cuts.filter((t) => t.spans.some((s) => s.x0 < mid && s.x1 > mid));
+    const counts = new Map();
+    for (const l of lines) {
+      const text = textOf(l.runs.filter((r) => columnAt(cols, r.x0, r.x1) === k).flatMap((r) => r.items));
+      const part = mine.filter((t) => t.y > l.y).length;
+      if (text && isCount(text)) counts.set(part, (counts.get(part) || 0) + 1);
+    }
+    return [...counts.values()].some((n) => n >= 3);
+  });
+}
+
 /** 表头有两行，下面一行写得更全：上面那行横跨几列，是另一行；不然就是一格换的行 */
 function headRows({ lines, cuts }, cols) {
   if (cuts.length || lines.length < 2) return bandRows(lines, cuts, cols);
@@ -172,6 +190,7 @@ export function ruledTable(p, caption, side, deps) {
   const byLine = body.reduce((n, b) => n + b.cuts.length + 1, 0) < 3 || mixed > body.length * 0.25; // 线只分了几大段，不是一行一条
   const table = bands.flatMap((b, i) => {
     if (i === 0 && bands.length > 1) return headRows(b, cols);
+    if (b.cuts.length && boxedCells(b.lines, b.cuts, cols)) return deps.gridOf(b.lines, cols) || bandRows(b.lines, b.cuts, cols);
     if (!byLine && !(b.lines.length > 1 && !b.cuts.length && severalRows(b.lines, cols))) return pieces(b).flatMap((list) => bandRows(list, b.cuts, cols));
     if (cut(b)) return bandRows(b.lines, b.cuts, cols);
     if (drawn && firstEmpty(b.lines, cols)) return pieces(b).flatMap((list) => bandRows(list, [], cols));
