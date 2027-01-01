@@ -15,6 +15,7 @@ import { addAr5ivTurndownRules } from './ar5iv-turndown-rules.js';
 import {
   appendFootnotes,
   convertImageObjects,
+  dropNameIcons,
   finalizeReferences,
   fixEmptyMailto,
   preprocessNotes,
@@ -36,6 +37,7 @@ export function convertAr5ivDocument(doc, options = {}) {
   const footnotes = preprocessNotes(cleanedDoc);
   fixEmptyMailto(cleanedDoc);
   convertImageObjects(cleanedDoc);
+  dropNameIcons(cleanedDoc);
   preprocessLists(cleanedDoc);
   preprocessAr5ivElements(cleanedDoc, options);
   preprocessTables(cleanedDoc, mathMap);

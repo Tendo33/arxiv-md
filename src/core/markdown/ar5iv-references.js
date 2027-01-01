@@ -269,6 +269,26 @@ export function convertImageObjects(doc) {
     const img = doc.createElement('img');
     img.setAttribute('src', data);
     img.setAttribute('alt', node.getAttribute('aria-label') || node.getAttribute('title') || 'figure');
+    ['width', 'height'].forEach((side) => node.hasAttribute(side) && img.setAttribute(side, node.getAttribute(side)));
     node.replaceWith(img);
+  });
+}
+
+const ICON_SIZE = [8, 24]; // 像素：网页上和一行字差不多高；更小的（1×1）是网页标错了尺寸的真图
+
+/**
+ * 表格和图表标题里，名字前面的小图标（模型、机构的 logo）：网页上只有一行字高，到笔记里按原图大小显示（常见 640×640），把表格撑开。
+ * 名字就在后面，去掉不少信息。单独占一格的小图、数字或公式前的箭头、文字后面的标记有自己的意思，都留着。
+ */
+export function dropNameIcons(doc) {
+  doc.querySelectorAll('td img, th img, figcaption img').forEach((img) => {
+    const sides = ['width', 'height'].map((side) => Number(img.getAttribute(side)));
+    if (!sides.every((px) => px >= ICON_SIZE[0] && px <= ICON_SIZE[1])) return;
+    const cell = img.closest('td, th, figcaption');
+    const mark = doc.createTextNode('\uE000');
+    img.before(mark);
+    const [before, after] = cell.textContent.split('\uE000');
+    mark.remove();
+    if (/^\s*(?:(?:Table|Figure)\s+[\w.]+:?\s*)?$/.test(before) && /^\s*\p{L}/u.test(after) && !/^\s*(?:ARXIVMD|MATH(?:BLOCK|INLINE)START)/.test(after)) img.remove();
   });
 }
