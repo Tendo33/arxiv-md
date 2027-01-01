@@ -98,7 +98,7 @@ const PAGES = {
     const errors = [];
     preview.on('pageerror', (e) => errors.push(e.message));
     await preview.goto(`${base}/preview.html?tab=${tab}&url=${encodeURIComponent(PAPER)}`);
-    const checks = preview.locator('nav li input');
+    const checks = preview.locator('nav li:not(.group) input');
     await checks.first().waitFor({ timeout: 30000 });
     const total = await checks.count();
     assert.ok(total >= 5, `只有 ${total} 节`);
@@ -109,7 +109,7 @@ const PAGES = {
     const redo = preview.locator('[data-ask="redo"]');
     await redo.click();
     assert.equal(await redo.getAttribute('aria-pressed'), 'true');
-    const asked = await preview.locator('nav li input:checked').count();
+    const asked = await preview.locator('nav li:not(.group) input:checked').count();
     assert.ok(asked > 1 && asked < total, `按问题勾了 ${asked}/${total}`);
     assert.equal(await preview.textContent('#copy'), 'Copy and open ChatGPT');
     // 读剪贴板会弹授权框，没人点就一直等：改成记下写进去的内容
@@ -123,7 +123,7 @@ const PAGES = {
     assert.match(pasted, /^I want to reproduce this\..*\n\n---\n/);
     assert.match(pasted, /This is an excerpt\. Left out: .*References/);
     await redo.click(); // 再点一次就取消，全部勾回来
-    assert.equal(await preview.locator('nav li input:checked').count(), total);
+    assert.equal(await preview.locator('nav li:not(.group) input:checked').count(), total);
     assert.equal(await preview.textContent('#copy'), 'Copy');
     const everything = preview.locator('nav .tools button').last();
     await everything.click(); // None
@@ -133,13 +133,13 @@ const PAGES = {
     assert.match(await preview.textContent('#summary'), new RegExp(`[1-3](?: of |/)${total}`));
     await everything.click(); // All：全部展开后再量宽度
     // 只要一节：指到那一行，点一下「Only」，再点一下换回全部。用真的鼠标点，盖住了就会失败
-    const last = preview.locator('nav li').last();
+    const last = preview.locator('nav li:not(.group):not([hidden])').last();
     await last.hover();
     await last.locator('.only').click();
     assert.ok(await last.locator('input').isChecked());
     assert.match(await preview.textContent('#summary'), new RegExp(`[1-3](?: of |/)${total}`));
     await last.locator('.only').click();
-    assert.equal(await preview.locator('nav li input:checked').count(), total);
+    assert.equal(await preview.locator('nav li:not(.group) input:checked').count(), total);
     await preview.setViewportSize({ width: 390, height: 844 });
     await preview.waitForTimeout(500);
     const width = await preview.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);

@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Preview page: acknowledgements, funding, ethics and similar statements at the end of a paper share one row in the outline. One click leaves them all out; open the row to choose among them. “Main text only” no longer leaves out chapters such as Conclusions or Data collection that happen to stand under a statement, and recognises more kinds of statements.
 - Preview page: references are easier to look up. Numbers stand in a column of their own, entries sit closer together, and the addresses printed in them open with a click. Short numbers in tables (“42 (36.8)”) stay on one line where there is room. Exported notes do not change.
 - Text read from a PDF: fewer tables with their rows mixed up. Groups with their name halfway between the rows (“Gender”: Female, Male; before and after) used to be squeezed into one row, so a number no longer matched its name. Tables that stopped halfway are read to their end, a cell that goes on in the next line (“875/1307 vs.”, “0.41,”) stays one cell, and page footers no longer end up as table rows.
 - Text read from a PDF: more of the section headings are found, so the outline is closer to the paper's own. Headings over two or three lines, numbered ones on the same line as their text (“2.2.1 …”, PLOS) and the statements after the text (author contributions, data availability; BMJ, MDPI) used to end up inside a paragraph. The statements no longer count as part of the conclusion.
