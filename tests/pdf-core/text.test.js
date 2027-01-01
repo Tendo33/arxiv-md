@@ -168,6 +168,37 @@ describe('表格和公式', () => {
     expect(out).toContain('> **Table 3** (PDF p. 1) A table that is a picture.');
   });
 
+  // 每一格是 [字, x]；rows 是 [和上一行的距离, ...格子]
+  const wrappedTable = (top, rows) => { let y = top; return rows.flatMap(([gap, ...cells]) => { y -= gap; return cells.map(([str, x, w]) => ({ str, x, y, w: w || str.length * 4, size: 8 })); }); };
+  const tableOf = (md) => md.split('\n').filter((l) => l.startsWith('|') && !/^\|[ :|-]+\|$/.test(l));
+
+  test('单元格写成好几行：行内近、行间远，按列接回一行；上下居中、没对齐的也归到那一行', () => {
+    const rows = [[14, ['Study', 50], ['Design', 200], ['Finding', 350]]];
+    const all = [1, 2, 3, 4, 5, 6, 7];
+    for (const n of all) {
+      rows.push([15, ['Open trials and', 200], ['Symptoms became', 350]]);
+      if (n === 3) rows.push([4.5, ['Authors3 et al.', 50]], [5.5, ['controlled', 200], ['less severe after', 350]], [10, ['studies', 200], ['training', 350]]);
+      else rows.push([10, [`Authors${n} et al.`, 50], ['controlled', 200], ['less severe after', 350]], [10, ['studies', 200], ['training', 350]]);
+    }
+    const { markdown } = layoutPdfText([page([...body(760, 4), item('Table 1. Included studies.', 690, 10, true), ...wrappedTable(690, rows), ...body(400, 4)])]);
+    expect(tableOf(markdown)).toEqual(['| Study | Design | Finding |', ...all.map((n) => `| Authors${n} et al. | Open trials and controlled studies | Symptoms became less severe after training |`)]);
+  });
+
+  test('第一格也换行、行距只差一点、最后一列是长句子：还是一张表，字不掉到正文里', () => {
+    const long = 'Create a legislative mandate, partner with citizen groups and evaluate the results';
+    const rows = [[14, ['Article', 50], ['Year', 130], ['Recommendations', 200]]];
+    for (const n of [1, 2, 3, 4, 5]) rows.push([11.7, [`Baum${n} et al.,`, 50], [`201${n}`, 130], [long, 200, 340]], [10, [`201${n} [1${n}]`, 50], ['in all policy efforts through partnership with many academics', 200, 250]]);
+    const { markdown } = layoutPdfText([page([...body(760, 4), item('Table 2. Articles.', 690, 10, true), ...wrappedTable(690, rows), ...body(400)])]);
+    expect(tableOf(markdown)).toEqual(['| Article | Year | Recommendations |', ...[1, 2, 3, 4, 5].map((n) => `| Baum${n} et al., 201${n} [1${n}] | 201${n} | ${long} in all policy efforts through partnership with many academics |`)]);
+  });
+
+  test('行距有松有紧，但挨着的两行同一列都是数：是两行，不合并', () => {
+    const rows = [[14, ['Task', 50], ['Small', 200], ['Large', 300]]];
+    for (const n of [1, 2, 3, 4]) rows.push([15, [`Group${n}`, 50], [`1${n}.1`, 200], [`2${n}.1`, 300]], [10, [`3${n}.2`, 200], [`4${n}.2`, 300]]);
+    const { markdown } = layoutPdfText([page([...body(760, 4), item('Table 3. Scores.', 690, 10, true), ...wrappedTable(690, rows), ...body(400)])]);
+    expect(tableOf(markdown)).toHaveLength(9);
+  });
+
   test('按章编号的图表（Figure 2.2、Table A.1）名字不切开', () => {
     const out = md([...text(700, 6), cell('Figure 2.2: A picture.', 50, 600), ...text(570, 3), cell('Table A.1. Settings.', 50, 510), ...text(480, 3)]);
     expect(out).toContain('> **Figure 2.2** A picture.');

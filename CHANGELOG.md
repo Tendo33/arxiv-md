@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Tables in a PDF whose cells run over several lines come out with one row per entry, also when names are centred in their row, when the first column wraps too, and when the last column holds long sentences. Before, a row fell apart into two or three, or the long column ended up in the text below the table.
 - A question brings what it needs more often: papers of up to about 60,000 characters go along whole, a question of your own also brings data availability, funding and similar notes, the core idea of a paper whose headings are its findings brings those findings, and more Chinese words find their section in an English paper.
 - Formulas with `\nicefrac` display: it is written as `\tfrac`, which KaTeX and MathJax know. “32×32” displays in Obsidian, which does not take `32$\times$32` for a formula.
 - Text read out of a PDF keeps superscripts and subscripts: `R<sup>e</sup>`, `10<sup>−3</sup>` and `x<sub>i</sub>` instead of Re, 10−3 and xi, and footnote or reference numbers no longer stick to the word before them (`^` and `_` in displayed formulas). Words with the letters ff or fi stored under the font's own numbers are whole again (“effects”, not “e▯ects”). Tables in small type a little below their caption are no longer missed, headers run together over several columns are split, and sentences cut by figures or pages of tables are joined.

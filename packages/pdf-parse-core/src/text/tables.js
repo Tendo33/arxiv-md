@@ -47,8 +47,13 @@ function splitHeader(it, cols) {
 
 const wordsIn = (text) => (text.match(/\p{L}{2,}/gu) || []).length;
 
+/** 右边一列写的是长句子：前面还有别的格子，长的那一截又正好从上面某一列的左边写起 */
+const longCell = (line, run, got) => line.runs.indexOf(run) > 0 && run.x0 - line.runs[line.runs.indexOf(run) - 1].x1 > line.size * 0.9
+  && got.some((l) => l.runs.length > 1 && l.runs.slice(1).some((r) => Math.abs(r.x0 - run.x0) < 1));
+
 /** 这一行是表格的一行、一句正文，还是看不出来（表格里的小标题、单元格换的行） */
-function kindOf(line, { x0, x1, body }, left = x0) {
+function kindOf(line, { x0, x1, body }, got = []) {
+  const left = got.length ? Math.min(...got.map((l) => l.runs[0].x0)) : Infinity;
   const { runs } = line;
   const width = x1 - x0;
   const text = textOf(line.items);
@@ -57,9 +62,24 @@ function kindOf(line, { x0, x1, body }, left = x0) {
   if (runs.length === 1 && left > x0 - 1 && runs[0].x0 > left + line.size * 3 && runs[0].x0 > x0 + line.size * 3) return 'single'; // 靠里的一列换的行
   const gaps = runs.slice(1).map((r, i) => r.x0 - runs[i].x1);
   const long = runs.some((r) => r.x1 - r.x0 > width * 0.55 && wordsIn(textOf(r.items)) >= 6);
+  if (got.length && runs.length > 1 && longCell(line, runs.at(-1), got)) return 'row';
   if (long || (wordsIn(text) >= 8 && Math.max(0, ...gaps) < line.size * 1.3)) return 'prose';
   if (runs.length < 2 || (runs.length === 2 && EQUATION_NUMBER.test(textOf(runs[1].items)))) return 'single';
   return 'row';
+}
+
+/** 右半边全是长句子，可每一行都和左边的格子在同一条线上，行距也跟着左边一会儿松一会儿紧：是表格的最后一列，不是旁边那一栏正文 */
+function lastColumn(lines, isRight) {
+  const yOf = (r) => r.items[0].y; // 自己的高度：两栏的字高低差一点也会算成同一行
+  const right = lines.map((l) => ({ run: l.runs.find(isRight), rest: l.runs.filter((r) => !isRight(r)) })).filter((l) => l.run);
+  const level = right.filter((l) => l.rest.some((r) => Math.abs(yOf(r) - yOf(l.run)) < 0.3));
+  const loose = right.filter((l) => l.rest.length && !level.includes(l));
+  const gaps = right.slice(1).map((l, i) => yOf(right[i].run) - yOf(l.run));
+  const usual = median(gaps);
+  const at = median(right.map((l) => l.run.x0));
+  return right.length >= 4 && level.length >= right.length * 0.6 && loose.length <= right.length * 0.1
+    && gaps.filter((g) => Math.abs(g - usual) > usual * 0.08).length >= gaps.length * 0.25
+    && right.filter((l) => Math.abs(l.run.x0 - at) < 1).length >= right.length * 0.9;
 }
 
 /** 表头上面横跨几列的那一行（「Dev Set」）：不靠左边，只有几个字 */
@@ -75,7 +95,7 @@ function grow(lines, from, step, area) {
   for (let i = from.i + step; i >= 0 && i < lines.length; i += step) {
     const line = lines[i];
     const gap = Math.abs(y - line.y);
-    const kind = kindOf(line, area, got.length ? Math.min(...got.map((l) => l.runs[0].x0)) : Infinity);
+    const kind = kindOf(line, area, got);
     if (kind === 'caption') break;
     if (!got.length) {
       if (kind !== 'row') { // 表注自己的后几行；表格上面、表注和表格之间的说明
@@ -131,8 +151,67 @@ function columnsOf(lines) {
 
 const NUMERIC = /^[-−–+]?[\d.,]+(?:\s?[×x%±].*)?$/;
 
+/** 同一列上下都是数：是两行，不是一格换了行 */
+const numbersUnder = (cells, above) => cells.some((c, k) => NUMERIC.test(unmarked(c)) && NUMERIC.test(unmarked(above[k])));
+
+/** 数，或者「✓」「+」「★」这样单独一个记号 */
+const isValue = (c) => NUMERIC.test(unmarked(c)) || /^[^\p{L}\p{P}]\p{Ll}?$/u.test(unmarked(c));
+
+/** 挨得近也是新的一行：记号下面还是记号，或者小标题（只有第一格）下面来了一整行 */
+const startsRow = (cells, above) => cells.some((c, k) => isValue(c) && isValue(above[k]))
+  || Boolean(cells[0] && above[0] && above.filter(Boolean).length === 1 && cells.filter(Boolean).length > 2);
+
+/** 接上单元格里换的行；行末断开的词合回去 */
+const joinCell = (a, b) => (a && b ? `${a.replace(/(\p{Ll})-$/u, '$1')}${/\p{Ll}-$/u.test(a) && /^\p{Ll}/u.test(b) ? '' : ' '}${b}` : a || b);
+
+/**
+ * 单元格里的行距和行与行之间的距离是两个不同的数（10 和 15），而且各出现好几次：返回中间的分界。分不清就是 0。
+ * 看最常见的两个，不看最小的：几列没对齐时会冒出更小的数
+ */
+function leadingLimit(rows, size) {
+  const gaps = rows.slice(1).map((r, i) => rows[i].y - r.y);
+  if (gaps.filter((g) => g < size * 0.8).length > gaps.length * 0.1) return 0; // 公式拆成的上下几块：行距说明不了什么
+  const counts = new Map();
+  gaps.forEach((gap) => { const g = Math.round(gap * 2) / 2; if (g >= size) counts.set(g, (counts.get(g) || 0) + 1); });
+  const near = (g) => [...counts].reduce((n, [x, k]) => n + (Math.abs(x - g) <= 0.5 ? k : 0), 0);
+  const common = [...counts.keys()].sort((a, b) => near(b) - near(a) || a - b);
+  const other = common.find((g) => Math.max(g, common[0]) / Math.min(g, common[0]) >= 1.12);
+  if (!other || near(other) < 2) return 0;
+  const limit = (common[0] + other) / 2;
+  const close = rows.map((r, i) => [r, rows[i - 1]]).filter(([r, above]) => above && above.y - r.y <= limit);
+  const filled = (r) => r.cells.filter(Boolean).length;
+  const goesOn = close.filter(([r, above]) => !r.cells[0] || filled(r) < filled(above)).length; // 第一格也会换行（「Baum et al.,」下面「2011 [13]」）
+  const own = close.filter(([r, above]) => startsRow(r.cells, above.cells)).length;
+  return goesOn >= 2 && goesOn >= close.length * 0.5 && own <= close.length * 0.1 ? limit : 0;
+}
+
+/** 整张表都是多行的单元格：每一格看自己那一列的上一行，离得近就是接着写，离得远就是新的一行。同一行里几格的小行也这样分开 */
+function joinByColumn(rows, limit) {
+  const out = [];
+  const last = []; // 每一列最近的一格：在哪一行、写到哪儿
+  rows.forEach((r, i) => {
+    const filled = r.cells.map((c, k) => (c ? k : -1)).filter((k) => k >= 0);
+    const own = i && startsRow(r.cells, rows[i - 1].cells);
+    const on = own ? [] : filled.filter((k) => last[k] && last[k].y - r.y <= limit);
+    const gap = i ? rows[i - 1].y - r.y : Infinity;
+    const above = out.at(-1);
+    // 上下居中的格子：和这一行别的格子错开，那一格又还空着
+    const fits = (k) => above && !above.cells[k] && gap <= limit && (on.some((j) => last[j].row === above) || on.length === 0);
+    const fresh = filled.filter((k) => !on.includes(k));
+    const whole = fresh.length && fresh.every(fits) ? above : null;
+    let row = whole;
+    for (const k of on) { const at = last[k]; at.row.cells[k] = joinCell(at.row.cells[k], r.cells[k]); at.y = r.y; }
+    if (fresh.length && !row) { row = { y: r.y, cells: r.cells.map(() => '') }; out.push(row); }
+    if (fresh.includes(0) && row !== above) last.length = 0; // 第一列写了新的名字：上面各列都到此为止
+    for (const k of fresh) { row.cells[k] = r.cells[k]; last[k] = { row, y: r.y }; }
+  });
+  return out;
+}
+
 /** 单元格里的字换了行：第一列空着、又紧挨着上一行的，并回上一行 */
 function joinWrapped(rows, size) {
+  const limit = leadingLimit(rows, size);
+  if (limit) return joinByColumn(rows, limit);
   const gaps = rows.slice(1).map((r, i) => rows[i].y - r.y);
   const tight = Math.min(...gaps.filter((g) => g > size * 0.5));
   const close = (i) => gaps[i - 1] <= Math.max(tight * 1.2, size * 1.05);
@@ -143,10 +222,10 @@ function joinWrapped(rows, size) {
   const out = [];
   rows.forEach((r, i) => {
     const above = out.at(-1);
-    const numbers = above && r.cells.some((c, k) => NUMERIC.test(unmarked(c)) && NUMERIC.test(unmarked(above.cells[k]))); // 同一列上下都是数：是两行
+    const numbers = above && numbersUnder(r.cells, above.cells);
     const part = above && !numbers && close(i) && (wrapped || (!r.cells[0] && filled(r) < filled(above) && i > 1 && r.cells.some((c) => /^[\p{Ll}(]/u.test(c)) && !r.cells.some((c) => /^[-−–]?[\d.]+%?$/.test(unmarked(c))))
       || (r.cells[0] && filled(r) === 1 && /^[\p{Ll}(]/u.test(r.cells[0]) && filled(above) > 1));
-    if (part) above.cells = above.cells.map((c, k) => (c && r.cells[k] ? `${c.replace(/(\p{Ll})-$/u, '$1')}${/\p{Ll}-$/u.test(c) && /^\p{Ll}/u.test(r.cells[k]) ? '' : ' '}${r.cells[k]}` : c || r.cells[k])); else out.push({ ...r });
+    if (part) above.cells = above.cells.map((c, k) => joinCell(c, r.cells[k])); else out.push({ ...r });
   });
   return out;
 }
@@ -204,10 +283,11 @@ export function findTables(pages, { linesOf, body, font }) {
       }
       // 表注只占半栏：旁边那半也得是表格，才当成横跨两栏的表；是正文、是另一张表的，只在这一栏里找
       const across = (o) => {
-        const beside = o.lines.map((l) => l.runs.filter((r) => (half.x0 ? r.x0 < mid * 0.97 : r.x1 > mid * 1.03))).filter((l) => l.length);
+        const isBeside = (r) => (half.x0 ? r.x0 < mid * 0.97 : r.x1 > mid * 1.03);
+        const beside = o.lines.map((l) => l.runs.filter(isBeside)).filter((l) => l.length);
         const ys = o.lines.map((l) => l.y);
         const prose = beside.filter((l) => l.length === 1 && l[0].x1 - l[0].x0 > mid * 0.6);
-        return beside.length >= o.lines.length * 0.6 && prose.length < beside.length * 0.3
+        return beside.length >= o.lines.length * 0.6 && (prose.length < beside.length * 0.3 || (!half.x0 && lastColumn(o.lines, isBeside)))
           && !p.segs.some((s) => s !== caption && TABLE_CAPTION.test(s.text) && s.y > Math.min(caption.y, ...ys) - caption.size * 4 && s.y < Math.max(caption.y, ...ys) + caption.size * 4 && (half.x0 ? s.x1 <= mid * 1.03 : s.x0 >= mid * 0.97));
       };
       const most = (side) => options.map((o) => o[side]).find((o, i) => o.rows >= 2 && (i || !half || across(o))) || { lines: [], rows: 0 };
