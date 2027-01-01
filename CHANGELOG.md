@@ -88,6 +88,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Preview page: more mentions open their reference: raised ones in square brackets such as [4,7–9], those right after a year or a two-letter name, and both ends of “[11]–[16]”.
+- PDF text: a raised or lowered opening bracket stays with what it opens, so notes read `<sup>[1]</sup>` instead of `[<sup>1]</sup>`, and likewise in formulas.
 - PDFs: pages that hold a full-width abstract or table above two columns are read column by column. The lines of the two columns no longer alternate.
 - Drawings saved with a note look like they do on the web page: labels of several lines no longer run together over the next one, and bold and coloured words are kept.
 - Figures drawn on the web page itself (TikZ, commutative diagrams, circuits) are no longer lost. The note links to the drawing on arXiv and lists the text in it. When you save with images, the drawing is saved as an SVG file. Formulas that contain such a drawing display again.

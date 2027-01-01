@@ -240,6 +240,12 @@ describe('表格和公式', () => {
     expect(out).toContain('the risk R<sup>e</sup> of each w<sub>k,i</sub> is 10<sup>−3</sup> on the 4th try∗');
   });
 
+  test('上标带方括号（Medicine 的引用）：左括号也在上标里；正文大小的括号不动', () => {
+    const main = (str, x) => ({ str, x, y: 628, w: str.length * 5, size: 10, bold: false, font: 'Body' });
+    const out = md([...text(700, 6), main('It was seen.', 50), script('[', 110, 3.6), script('5,6', 113.5, 3.6), script(']', 124, 3.6), main(' The score (', 128), script('a', 188, 3.6), main(') is', 192), ...text(604, 6)]);
+    expect(out).toContain('It was seen.<sup>[5,6]</sup> The score (<sup>a</sup>) is');
+  });
+
   test('公式里写成 ^ 和 _；单元格里的上标也留着', () => {
     const at = (str, x, y, size = 10, font = 'CMMI10') => ({ str, x, y, w: str.length * size / 2, size, bold: false, font });
     expect(md([...text(700, 6), at('L = a', 200, 610), at('2', 225, 613.6, 7), at(' + b', 229, 610), at('ij', 249, 608.5, 7), ...text(570, 6)])).toMatch(/\[Formula, PDF p\. 1\] L = a\^2 \+ b_\{ij\}/);

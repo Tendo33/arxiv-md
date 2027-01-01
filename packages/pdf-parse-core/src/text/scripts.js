@@ -6,6 +6,7 @@ import { shownOnly } from './symbols.js';
 const SMALL = 0.8;
 const inked = (s) => s.replace(/\s/g, '');
 const PLAIN = /^[\s.,;:'’′*∗†‡§¶#°◦™®©"”“()[\]]*$/; // 星号、撇号、度数本来就在上面，不用标
+const OPEN = /^\s*[([]$/;
 const ORDINAL = /^(st|nd|rd|th)$/;
 
 const tagged = (kind, text) => `<${kind}>${text}</${kind}>`;
@@ -31,13 +32,15 @@ export function scripted(parts, { size, y, formula = false }) {
   };
   const groups = [];
   let at = null;
-  for (const p of parts) {
+  for (const [i, p] of parts.entries()) {
     if (!p.str) continue;
     const gap = at === null ? 0 : p.x - at;
     const last = groups.at(-1);
     // pdf.js 在上标前后补的窄空格，不是真空格
     if (!p.str.trim()) { if (last) { last.blank = true; last.space ||= (p.w || 0) > size * 0.15; at = p.x + (p.w || 0); } continue; }
     let kind = kindOf(p, last?.kind);
+    // 「[12]」整个在上面：左括号跟着后面的数字走
+    if (!kind && small(p) && OPEN.test(p.str)) { const next = parts.slice(i + 1).find((o) => o.str?.trim()); if (next && Math.abs(next.y - p.y) < size * 0.1) kind = kindOf(next, ''); }
     if (kind && ORDINAL.test(p.str.trim()) && /\d$/.test(last?.text || '')) kind = '';
     const script = kind || last?.kind;
     const space = at !== null && (last.space || (last.blank && !script) || /\s$/.test(last.text) || /^\s/.test(p.str) || gap > (script ? size * 0.22 : p.size * 0.15));
