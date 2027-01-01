@@ -204,12 +204,55 @@ function gridOf(lines, given = null) {
   return table.length >= 2 && several >= 2 && several >= table.length * 0.4 ? table : null;
 }
 
+/** 前 n 行按列合成一行，去掉空白：同一个表头，这一页折成两行、那一页写在一行，也算一样 */
+const headKey = (rows, n) => rows[0].map((_, k) => rows.slice(0, n).map((r) => r[k] || '').join('')).join('\u0001').replace(/\s+/g, '').toLowerCase();
+const HEAD_ROWS = [3, 2, 1];
+
+/**
+ * 表格写到页底、下一页接着写，又没有再印一遍表注：从下一页最上面一行读起，左右边和列数都对得上才接。
+ * @returns {{ rows: string[][], items: Set<object> } | null}
+ */
+function continuation(pages, at, { lines, rows }, { linesOf, body, isMargin }) {
+  const [p, next] = [pages[at], pages[at + 1]];
+  if (!next || next.width !== p.width) return null;
+  const x0 = Math.min(...lines.map((l) => l.runs[0].x0));
+  const x1 = Math.max(...lines.map((l) => l.runs.at(-1).x1));
+  const textOn = (page) => linesOf(page.items.filter((it) => it.str.trim() && end(it) > x0 && it.x < x1)).sort((a, b) => b.y - a.y).filter((l) => !isMargin(page, l));
+  const bottom = Math.min(...lines.map((l) => l.y));
+  if (textOn(p).some((l) => l.y < bottom - 1)) return null; // 表格下面还有字：写完了
+  const upper = textOn(next);
+  const [top] = upper;
+  if (!top || ANY_CAPTION.test(textOf(top.items))) return null;
+  const caption = { text: '', x0, x1, y: top.y + top.size * 1.2, size: top.size };
+  const fits = (list) => list?.length > 1 && list.some((l) => Math.abs(l.y - top.y) < 1)
+    && Math.abs(Math.min(...list.map((l) => l.runs[0].x0)) - x0) < top.size * 2 && Math.max(...list.map((l) => l.runs.at(-1).x1)) < x1 + top.size * 3;
+  const ruled = ruledTable(next, caption, 'below', { linesOf, isCaption: (text) => ANY_CAPTION.test(text), gridOf });
+  const mid = p.width / 2;
+  const area = x1 <= mid * 1.03 ? [0, mid] : x0 >= mid * 0.97 ? [mid * 0.97, p.width] : [0, p.width];
+  const around = next.items.filter((it) => it.str.trim() && it.x >= area[0] - 2 && end(it) <= area[1] + 2);
+  // 接过来的行里不能还有剩下的字：那张表更宽，是另一张
+  const whole = (list) => { const mine = new Set(list.flatMap((l) => l.items)); return !around.some((it) => !mine.has(it) && list.some((l) => Math.abs(l.y - it.y) < 3)); };
+  const wanted = (table) => table && table[0].length === rows[0].length;
+  const inside = linesOf(around).sort((a, b) => b.y - a.y).map((l) => ({ ...l, runs: runsOf(l) })).filter((l) => l.runs.length && l.y < caption.y);
+  const byText = () => {
+    const got = inside.length ? grow(inside, { i: -1, y: caption.y }, 1, { body, x0: Math.min(...inside.map((l) => l.runs[0].x0)), x1: Math.max(...inside.map((l) => l.runs.at(-1).x1)) }).lines : [];
+    return fits(got) ? { table: gridOf(got), lines: got } : null;
+  };
+  const found = [fits(ruled?.lines) && ruled, byText()].find((t) => t && wanted(t.table) && whole(t.lines));
+  if (!found) return null;
+  const low = Math.min(...found.lines.map((l) => l.y));
+  if (next.segs.some((o) => o.y > low && ANY_CAPTION.test(o.text))) return null; // 「Table 4. Cont.」写在表格左边或上面：有自己的表注
+  // 表头又印了一遍
+  const skip = HEAD_ROWS.find((n) => n < found.table.length && HEAD_ROWS.some((m) => m < rows.length && headKey(found.table, n) === headKey(rows, m))) || 0;
+  return { rows: found.table.slice(skip), lines: found.lines, items: new Set(found.lines.flatMap((l) => l.items)) };
+}
+
 /**
  * @param {{ width: number, items: object[], segs: object[], twoCol: boolean }[]} pages
- * @param {{ linesOf: (items: object[]) => { y: number, size: number, items: object[] }[], body: number, font: string }} deps
- * @returns {{ page: number, caption: object, rows: string[][], items: Set<object> }[]} items：进了表格的片段，不再当正文读
+ * @param {{ linesOf: (items: object[]) => { y: number, size: number, items: object[] }[], body: number, font: string, isMargin?: Function }} deps isMargin：页眉页脚
+ * @returns {{ page: number, caption: object | null, rows: string[][], items: Set<object> }[]} items：进了表格的片段，不再当正文读。caption 为 null：上一页那张表的后半截，行已经接在那张表里
  */
-export function findTables(pages, { linesOf, body, font }) {
+export function findTables(pages, { linesOf, body, font, isMargin = () => false }) {
   const found = [];
   pages.forEach((p, page) => {
     const mid = p.width / 2;
@@ -261,7 +304,17 @@ export function findTables(pages, { linesOf, body, font }) {
       if (!rows) continue;
       const items = new Set(lines.flatMap((l) => l.items));
       for (const it of items) used.add(it);
-      out.push({ page: f.page, caption: f.caption, rows, items });
+      const table0 = { page: f.page, caption: f.caption, rows, items };
+      out.push(table0);
+      let part = side === 'below' && { lines, rows };
+      for (let at = f.page; part; at += 1) {
+        part = continuation(pages, at, part, { linesOf, body, isMargin });
+        if (!part || [...part.items].some((it) => used.has(it))) break;
+        for (const it of part.items) used.add(it);
+        table0.rows = [...table0.rows, ...part.rows];
+        out.push({ page: at + 1, caption: null, rows: part.rows, items: part.items });
+        part.rows = rows; // 表头和列数都照第一页的比
+      }
       break;
     }
   }

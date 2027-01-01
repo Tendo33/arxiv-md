@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- A table in a PDF that runs on to the next page is one table, with its header once. Before, the rows on the next page became loose text unless the page repeated the caption. Tables and figure captions placed after the references (an appendix without a heading) are kept; before, such tables were lost and their captions ended up in the last reference.
 - Merged tables (kept as HTML) now keep bold, italics, code, superscripts, subscripts and outside links; bold is how papers mark the best result.
 - Logos in front of a name in a table or its caption are left out. The page shows them one line high; in a note they came out at full size (often 640×640) in every row. Small pictures with a cell of their own, in front of a number or after a name stay.
 - Citations in supplementary material that has a reference list of its own are footnotes too, instead of bare numbers such as `[1]`. Doubled commas in author–year citations (“Manski,, 2004”, “Yang et al., (2024)”) are gone.

@@ -394,12 +394,22 @@ function rejoin(blocks, body, leading, join) {
   }
 }
 
+/** 页脚的几截挨得近，连成了一行 */
+function inMarginText(margin, text) {
+  let rest = text.replace(/\d+/g, '#').toLowerCase();
+  for (const m of margin) if (m.length > 5) rest = rest.replace(m, '');
+  return !/[^\s#|·]/.test(rest);
+}
+
 function tablesOf(rawPages, pages) {
   const segs = pages.flatMap((p) => p.segs);
   const body = bodySize(segs);
   const text = segs.filter((s) => Math.abs(s.size - body) <= 0.6 && s.font);
   const font = text.length ? mostly(text.map((s) => ({ str: s.text, font: s.font })), (p) => p.font)[0] : '';
-  return findTables(pages.map((p, i) => ({ ...p, rules: rawPages[i].rules, items: (rawPages[i].items || []).filter((it) => it?.str && it.size > 0) })), { linesOf, body, font });
+  const margin = repeatedMarginLines(pages);
+  const isKnown = (t) => margin.has(t.replace(/\d+/g, '#').toLowerCase()) || /^\d{1,4}$/.test(t) || inMarginText(margin, t);
+  const isMargin = (p, l) => (l.y >= p.height * 0.92 || l.y <= p.height * 0.08) && p.segs.filter((o) => Math.abs(o.y - l.y) < 3).every((o) => isKnown(o.text)); // 整行一起看：表格比页脚窄
+  return findTables(pages.map((p, i) => ({ ...p, rules: rawPages[i].rules, items: (rawPages[i].items || []).filter((it) => it?.str && it.size > 0) })), { linesOf, body, font, isMargin });
 }
 
 /**
@@ -420,7 +430,7 @@ export function layoutPdfText(given) {
   for (const i of new Set(tables.map((t) => t.page))) {
     const mine = tables.filter((t) => t.page === i);
     pages[i] = { ...read({ ...rawPages[i], items: rawPages[i].items.filter((it) => !mine.some((t) => t.items.has(it))) }, i), twoCol: pages[i].twoCol };
-    for (const t of mine) {
+    for (const t of mine.filter((x) => x.caption)) {
       const s = pages[i].segs.find((o) => Math.abs(o.y - t.caption.y) < 2 && o.x0 === t.caption.x0);
       if (s) s.table = t.rows;
     }
@@ -432,7 +442,7 @@ export function layoutPdfText(given) {
   const ends = pages.map((p) => { const ys = p.segs.map((s) => s.y); const at = (y) => p.segs.filter((s) => Math.abs(s.y - y) < 1); return [at(Math.min(...ys)), at(Math.max(...ys))].map((l) => (l.length === 1 && /^\d{1,4}$/.test(l[0].text) ? l[0] : null)); });
   const numbered = [0, 1].map((n) => ends.filter((e) => e[n]).length >= Math.max(3, pages.length * 0.5));
   const isNumber = (s) => [0, 1].some((n) => numbered[n] && ends[s.page][n] === s);
-  const known = (text) => { let rest = text.replace(/\d+/g, '#').toLowerCase(); for (const m of margin) if (m.length > 5) rest = rest.replace(m, ''); return !/[^\s#|·]/.test(rest); }; // 页脚的几截挨得近，连成了一行
+  const known = (text) => inMarginText(margin, text);
   for (const p of pages) {
     for (const s of p.segs) {
       const inMargin = s.y >= p.height * 0.92 || s.y <= p.height * 0.08;
@@ -528,6 +538,25 @@ export function layoutPdfText(given) {
       continue;
     }
     if (inRefs) {
+      // 附录里的表格、图排在参考文献后面（也可能插在中间），前面没有「Appendix」：不是文献
+      if (s.table || (CAPTION.test(s.text) && !SENTENCE.test(s.text) && LABELED.test(s.text) && (!prev || prev.page !== s.page || prev.y - s.y > s.size * 1.6))) {
+        flush();
+        para = { type: 'caption', text: s.shown, first: s, last: s, table: s.table };
+        continue;
+      }
+      if (para?.type === 'caption') {
+        if (para.last.page === s.page && para.last.y > s.y && para.last.y - s.y < s.size * 1.6 && Math.abs(para.last.size - s.size) < 0.5) { para.text = join(para.text, s.shown); para.last = s; continue; }
+        flush();
+        if (!REF_NUMBER.test(s.text) && !(refs0 && !refs0.numbered && newRef(s))) {
+          const before = blocks.findLast((b) => b.type === 'ref');
+          // 插在中间的表格后面，那条文献接着写；排在最后的，是表格下面的注
+          if (before && before.last.page === s.page) { blocks.splice(blocks.indexOf(before), 1); para = before; } else { para = { type: 'paragraph', text: s.shown, first: s, last: s }; continue; }
+        }
+      }
+      if (para?.type === 'paragraph') {
+        if (!REF_NUMBER.test(s.text) && para.last.page === s.page && para.last.y > s.y && para.last.y - s.y < s.size * 1.6) { para.text = join(para.text, s.shown); para.last = s; continue; }
+        flush();
+      }
       // 参考文献：「1.」「[1]」开头或者悬挂缩进的第一行开始新条目
       if (!para && !refs0) refs0 = { numbered: REF_NUMBER.test(s.text), out: !next || next.col !== s.col || s.x0 <= next.x0 };
       const startsRef = REF_NUMBER.test(s.text) || (para && !refs0.numbered && newRef(s));
