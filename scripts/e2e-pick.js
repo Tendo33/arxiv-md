@@ -105,6 +105,17 @@ const PAGES = {
     await preview.waitForFunction((n) => [...document.querySelectorAll('article > section')].slice(1).filter((s) => s.childElementCount > 1).length === n, total, { timeout: 20000 });
     assert.equal(await preview.locator('.katex-error').count(), 0);
     assert.ok(await preview.locator('article math').count() > 5);
+    // 正文里的引用：真鼠标点一下，就地看到那条文献，页面不动；Esc 收起
+    const cite = preview.locator('article section a.cite').first();
+    await cite.scrollIntoViewIfNeeded();
+    const wasAt = await preview.evaluate(() => window.scrollY);
+    await cite.click();
+    const cited = preview.locator('article .cited');
+    await cited.waitFor({ state: 'visible', timeout: 5000 });
+    assert.ok((await cited.textContent()).startsWith((await cite.textContent()).trim()));
+    assert.equal(await preview.evaluate(() => window.scrollY), wasAt);
+    await preview.keyboard.press('Escape');
+    await cited.waitFor({ state: 'hidden', timeout: 5000 });
     // 按问题挑：勾好要带的部分，复制出去的是「问题 + 节选 + 没带上什么」
     const redo = preview.locator('[data-ask="redo"]');
     await redo.click();
