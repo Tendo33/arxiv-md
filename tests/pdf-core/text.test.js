@@ -66,6 +66,33 @@ describe('段落、标题和断词', () => {
     expect(text).toContain('It is pre-tested and fine-tuned under a constraint that is task-specific, read left-to-right with Kolmogorov-Arnold networks.');
   });
 
+  test('参考文献的字数比正文多：正文字号仍按正文算，段落的第一行不会变成标题', () => {
+    const refs = Array.from({ length: 30 }, (_, i) => line(`${i + 1}. Doe J. A reference printed smaller than the text of the paper (2020).`, 560 - i * 11, { size: 8 }));
+    const out = md([...filler(700), line('Furthermore, a new paragraph opens with a line like this', 610, { w: 300 }), ...filler(598, 1), line('References', 575, { bold: true, font: 'Body-Bold' }), ...refs]);
+    expect(out.match(/^#+ .*/gm)).toEqual(['## References']);
+  });
+
+  test('「2.1 | Study Sites」：竖线不要，编号和层级照旧；正文里的竖线不动', () => {
+    const head = (str, y) => line(str, y, { w: 120, size: 10, bold: true, font: 'Body-Bold' });
+    const out = md([...filler(720), head('2 | Methods', 636), head('2.1 | Study Sites', 612), ...filler(590), line('1 | Kept as it is in the text of the paper.', 518, { w: 300 })]);
+    expect(out).toContain('## 2 Methods\n\n### 2.1 Study Sites\n\nFiller');
+    expect(out).toContain('1 | Kept as it is');
+  });
+
+  test('正文后面的小节和它下面的字一样小，只是加粗：也是标题，不并进上一段和参考文献', () => {
+    const small = (str, y, more) => line(str, y, { size: 8, w: 300, ...more });
+    const head = (str, y) => small(str, y, { w: 90, bold: true, font: 'Body-Bold' });
+    const out = md([...filler(700, 12), head('Consent', 540), small('Every patient agreed in writing.', 525), head('Data Availability Statement', 500), small('The data are open.', 485),
+      head('References', 460), small('1. Doe J. A paper (2020).', 445), head('Supporting Information', 420), small('Additional files can be found online.', 405)]);
+    expect(out).toContain('## Consent\n\nEvery patient agreed in writing.\n\n## Data Availability Statement\n\nThe data are open.\n\n## References\n\n- Doe J. A paper (2020).\n\n## Supporting Information\n\nAdditional files');
+  });
+
+  test('和正文一样大的作者名单（Wiley）：不进正文，留在 byline 里', () => {
+    const out = layoutPdfText([page([line('A Study of Fish on Reefs', 760, { size: 18 }), line('Qing Hu1,2 | Bingkuan Zhu4 | Zhihang Ma2', 735), line('| Xiaolin Ma1', 723, { w: 60 }), line('ABSTRACT', 700, { size: 12, bold: true, font: 'Body-Bold' }), ...filler(680, 8)])]);
+    expect(out.markdown).toMatch(/^## ABSTRACT\n\nFiller/);
+    expect(out.byline).toEqual(['Qing Hu1,2 | Bingkuan Zhu4 | Zhihang Ma2', '| Xiaolin Ma1']);
+  });
+
   test('粗体小标题：自成一行的是标题，后面接着正文的加粗', () => {
     const text = md([...filler(700), line('and ends.', 628, { w: 50 }), line('Search strategy', 604, { w: 80, bold: true, font: 'Body-Bold' }), ...filler(592, 2), line('and ends.', 568, { w: 50 }),
       line('Contributions', 544, { w: 70, bold: true, font: 'Body-Bold' }), line('We propose a method', 544, { x: 126, w: 354 }), line('that works.', 532, { w: 60 })]);

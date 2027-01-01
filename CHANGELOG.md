@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Headings in PDFs are found more reliably. In papers with a long reference list the first line of every paragraph could become a heading; that is fixed. Numbered headings with a bar (“2.1 | Study Sites”, used by Wiley) are headings now, and so are the small sections after the text, such as data availability, ethics and supporting information, which used to run into the paragraph or the reference above them. A list of authors printed as large as the text stays out of the text.
 - On the preview page, tables with merged cells are easier to read: lines no longer stop halfway or change shade, rows of one group stand together, and groups in the header are underlined.
 - Underlined text stays underlined (`<u>`), in tables too: papers underline the second best result, and the caption says so, but the note had lost the lines. Struck-out text stays struck out. Letters underlined inside a word to spell an acronym are left plain, so the word can still be searched.
 - Tables with grouped headers say in every column which group it belongs to (“Total energy / Period 5”). Before, the group stood over its first column only and the second header row was an ordinary row of the table, so two columns called “Period 5” could not be told apart.

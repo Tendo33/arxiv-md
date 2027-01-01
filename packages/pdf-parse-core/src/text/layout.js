@@ -18,14 +18,18 @@ const LABELED = /^(?:fig(?:ure)?\.?|table)\s*(?:S|[A-Z]\.?)?\d+(?:\.\d+)*\s*[:|]
 /** 「Table 2 shows …」刚好在行首：是一句话，不是表注 */
 const SENTENCE = /^\S+ \S+ (shows?|lists?|presents?|reports?|summari[sz]es|gives?|provides?|compares?|illustrates?|depicts?|displays?|contains?|demonstrates?|describes?|includes?|outlines?|indicates?|highlights?|details|and|is|are|in|we)\b/i;
 const NUMBERED_HEADING = /^((?:\d+\.)*\d+)\.?\s+((?:[A-Z]|[a-z]{1,2}[A-Z])(?:[^.!?]|\.(?=\d)){1,100})$/; // 「3.3 fMRI-NF …」「2.1 mRNA …」也算
+const BARRED_NUMBER = /^((?:\d+\.)*\d+)\s*\|\s*(?=\p{L})/u;
 const LETTERED_HEADING = /^((?:[A-Z]|S\d+)(?:\.\d+)*)\.?\s+([A-Z](?:[^.!?]|\.(?=\d)){3,100})\.?$/; // 附录：A.1 …
 const KNOWN_HEADING = /^(abstract|introduction|background|results?|discussion|conclusions?|methods?|materials and methods|methods and materials|experimental( section| procedures)?|acknowledge?ments?|funding|author contributions|competing interests|conflicts? of interest|data availability|code availability|supplementary (information|material)|references?|bibliography)$/i;
 
 /** 正文之后的小节：和一级标题同级，字号小也不归到结论、讨论下面 */
-const BACK_HEADING = /^(declarations?|additional information|supporting information|supplementary (information|materials?)|abbreviations|publisher[’']s note|author disclaimer)$/i;
+const BACK_HEADING = /^(declarations?|additional information|supporting information|supplementary (information|materials?)|abbreviations|publisher[’']s note|author disclaimer|(data|code)( and (data|code|materials?))? availability( statement)?|availability of data and materials?|authors?[’']? contributions?|ethics( approval)?( statement)?|ethics approval and consent to participate|ethical approval|consent( for publication| to participate)?|(institutional review board|informed consent|transparency) statement|(declaration of )?(competing|conflicting) interests?|disclosures?|funding( information| statement)?)$/i;
 /** 作者名单：名字后面带单位编号，用逗号、& 或间隔号隔开 */
 const NAMES = /\p{Ll}\d+(,\s?\d+)*[*∗†‡]*\s*(,|&|·|$)/u;
 const isNames = (text) => NAMES.test(text) && /[,&·]/.test(text) && !/^\d/.test(text) && !/\p{Ll}{3,} \p{Ll}{3,}/u.test(text);
+
+/** 和正文一样大的作者名单：「Qing Hu1,2 | Bingkuan Zhu4 | …」，里面没有连着的三个小写单词 */
+const isAuthors = (text) => /\p{Lu}[\p{L}.’'‐-]*\p{Ll}\d+(,\s?\d+)*[*∗†‡]*\s*([|,·&]|$|\p{Lu})/u.test(text) && !/^\d/.test(text) && !/(^|\s)\p{Ll}{2,} \p{Ll}{2,} \p{Ll}{2,}/u.test(text);
 
 const REF_NUMBER = /^(\[\d+\]|\d+\.)\s/;
 const AFTER_REFS = /^(appendix|appendices|annex|supplement(ary|al)?|supporting information|附录|补充材料)(?![a-z])/i;
@@ -226,10 +230,13 @@ export function repeatedMarginLines(pages) {
   return new Set([...count].filter(([, n]) => n >= Math.max(2, pages.length * 0.4)).map(([k]) => k));
 }
 
-/** 正文字号：按字数加权的众数 */
+/** 正文字号：按字数加权的众数。参考文献印得小，条数多时字数会超过正文，所以只看「References」之前 */
 export function bodySize(segs) {
+  const refs = segs.findLastIndex((s) => REF_HEADING.test(s.text || ''));
+  const before = segs.slice(0, Math.max(0, refs));
+  const chars = (list) => list.reduce((n, s) => n + s.chars, 0);
   const w = new Map();
-  for (const s of segs) w.set(round(s.size), (w.get(round(s.size)) || 0) + s.chars);
+  for (const s of chars(before) > chars(segs) * 0.2 ? before : segs) w.set(round(s.size), (w.get(round(s.size)) || 0) + s.chars);
   let best = 10;
   let max = -1;
   for (const [size, n] of w) if (n > max) { max = n; best = size; }
@@ -278,6 +285,8 @@ function isHeading(s, body, prev, next, width) {
   if (s.bold && LETTERED_HEADING.test(t) && t.length <= 90 && ((prev && prev.page === s.page && prev.y - s.y > s.size * 1.4) || !sameColumn(prev, s, width))) return true;
   if (REF_HEADING.test(t) && next && /^(\[1\]|1\.)\s/.test(next.text)) return true; // 和正文一样大、紧挨着第一条
   if (KNOWN_HEADING.test(t.replace(/^[\d.\s]+/, '').replace(/[:.]$/, ''))) return s.bold || standalone || s.size >= body * 1.05;
+  // 正文后面的小节常和它下面的字一样小，只是加粗
+  if (BACK_HEADING.test(t.replace(/^[\d.\s]+/, '').replace(/[:.]$/, '')) && s.bold && (standalone || !sameColumn(prev, s, width) || prev.y - s.y > s.size * 1.3)) return true;
   // 编号标题（「3.2. Identity Mapping」）：粗体、单独成行，或者字号略大于正文（会议论文的小节标题只大一号、字体名看不出粗体）
   if (NUMBERED_HEADING.test(t) && (s.bold || standalone || s.size >= body * 1.05) && t.length <= 90) return true;
   return false;
@@ -463,7 +472,7 @@ export function layoutPdfText(given) {
   // 有的期刊摘要前面没有「Abstract」：到第一行正文为止
   const bylineEnd = firstKnown >= 0 ? firstKnown : all.findIndex((s) => s.page === 0 && Math.abs(s.size - body) < 0.5 && s.chars > 40);
   const isTitle = (s) => s.page === 0 && titleSize > 0 && s.size >= titleSize - 0.5 && s.y > height0 * 0.5;
-  const isTitleLine = (s, i) => isTitle(s) || (s.page === 0 && (i < bylineEnd && s.y > height0 * 0.5 && Math.abs(round(s.size) - body) >= 0.5 && s.size < titleSize - 0.5));
+  const isTitleLine = (s, i) => isTitle(s) || (s.page === 0 && (i < bylineEnd && s.y > height0 * 0.5 && (Math.abs(round(s.size) - body) >= 0.5 || isAuthors(s.text)) && s.size < titleSize - 0.5));
   const headingSizes = [...new Set(all.filter((s, i) => s.size >= body * 1.12 && !isTitleLine(s, i)).map((s) => round(s.size)))].sort((a, b) => b - a);
 
   const { cols, leading } = columnsOf(all, pages, body);
@@ -471,6 +480,8 @@ export function layoutPdfText(given) {
   const join = (a, b) => joinLine(a, b, vocabulary);
   const text0 = all.filter((s) => Math.abs(s.size - body) <= 0.6 && s.font);
   const font = text0.length ? mostly(text0.map((s) => ({ str: s.text, font: s.font })), (p) => p.font)[0] : '';
+  // 「2.1 | Study Sites」（Wiley）：编号和标题之间的竖线只是装饰
+  for (const s of all) if (s.bold || (s.font && s.font !== font)) s.text = s.text.replace(BARRED_NUMBER, '$1 ');
   const styles = new Map();
   for (const s of all) styles.set(styleOf(s), (styles.get(styleOf(s)) || 0) + 1);
   const texts = new Map();
