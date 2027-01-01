@@ -279,6 +279,13 @@ describe('作者自定义的命令按页面显示的字补上', () => {
   });
 });
 
+test('公式后面紧跟数字：数字并进公式，Obsidian 才认得出（32×32）', () => {
+  const m = (tex) => `<math alttext="${tex}" display="inline"><mi>x</mi></math>`;
+  expect(conv(`<p>on 32${m('\\times')}32 images, ${m('\\pm')}0.5 and ${m('x')} 2</p>`)).toContain('on 32$\\times32$ images, $\\pm0.5$ and $x$ 2');
+  expect(conv(`<p>about ${m('\\sim')}52,000 questions, ${m('x')}1, 2</p>`)).toContain('about $\\sim52{,}000$ questions, $x1$, 2');
+  renders('\\times32');
+});
+
 test('三个紧挨着的行内公式各自独立，中间那个不变成单独一段', () => {
   const m = (tex) => `<math alttext="${tex}" display="inline"><mi>x</mi></math>`;
   expect(conv(`<p>as ${m('H^{e}')}${m('Z_{1}')}${m('Y^{e}')} show</p>`)).toContain('as $H^{e}$ $Z_{1}$ $Y^{e}$ show');

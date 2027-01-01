@@ -21,6 +21,7 @@ test.each([
   ['结尾的控制空格（1909.03550）', '\\|x\\|^{2}\\ ', '\\|x\\|^{2}'],
   ['结尾连着两个控制空格（1909.03550）', '\\min_{X}\\ \\ ', '\\min_{X}'],
   ['矩阵行尾的 \\hfill（gr-qc/9712019）', '\\matrix{a\\hfill\\cr b\\hfill\\cr}', '\\begin{matrix}a\\\\ b\\end{matrix}'],
+  ['斜分数（2210.02747）', 't=\\nicefrac{{1}}{{3}}', 't=\\tfrac{{1}}{{3}}'],
   ['双线体的指示函数（1606.08415）', 'x\\mathds{1}_{x>0}+\\mathbbm{1}', 'x\\mathbb{1}_{x>0}+\\mathbb{1}'],
   ['结尾的换行保留', 'a\\\\', 'a\\\\'],
   ['plain TeX 矩阵（gr-qc/9712019）', '\\left(\\matrix{1&0\\cr 0&\\matrix{a\\cr b}\\cr}\\right)', '\\left(\\begin{matrix}1&0\\\\ 0&\\begin{matrix}a\\\\ b\\end{matrix}\\end{matrix}\\right)'],

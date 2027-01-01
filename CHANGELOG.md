@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Formulas with `\nicefrac` display: it is written as `\tfrac`, which KaTeX and MathJax know. “32×32” displays in Obsidian, which does not take `32$\times$32` for a formula.
 - Text read out of a PDF keeps superscripts and subscripts: `R<sup>e</sup>`, `10<sup>−3</sup>` and `x<sub>i</sub>` instead of Re, 10−3 and xi, and footnote or reference numbers no longer stick to the word before them (`^` and `_` in displayed formulas). Words with the letters ff or fi stored under the font's own numbers are whole again (“effects”, not “e▯ects”). Tables in small type a little below their caption are no longer missed, headers run together over several columns are split, and sentences cut by figures or pages of tables are joined.
 - On the preview page, a text without sections no longer says that the sections it needs get ticked.
 - Papers from the 1990s written in plain TeX have sections again: lines such as “**1. Introduction**” and “*2.1. Bosonic Strings*” become headings, so picking sections and asking about parts work for them. A footnote no longer cuts the sentence it belongs to in two.

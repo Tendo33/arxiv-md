@@ -255,6 +255,9 @@ export function cleanLatexFormula(latex) {
   // dsfont / bbm 宏包的双线体（指示函数 \mathds{1}），KaTeX 和 MathJax 都不认
   result = result.replace(/\\math(?:ds|bbm)(?![a-zA-Z])/g, '\\mathbb');
 
+  // units 宏包的斜分数，KaTeX 和 MathJax 都不认
+  result = result.replace(/\\nicefrac(?![a-zA-Z])\s*(?:\[[^\]]*\])?/g, '\\tfrac');
+
   // 6b. KaTeX 不支持的文本命令 / 交叉引用
   result = result.replace(/\\textsc\b/g, '\\text');
   result = result.replace(/\\textnormal(?![a-zA-Z])/g, '\\text');
@@ -297,11 +300,14 @@ export function restoreMathPlaceholders(markdown, mathMap) {
   const rendered = new Map();
   // 紧挨着的行内公式之间补一个空格：$a$$b$$c$ 里的 $$b$$ 会被当成独立公式，前后两条跟着坏掉
   return markdown.replace(/(MATHINLINESTART\d+MATHINLINEEND)(?=MATHINLINESTART)/g, '$1 ').replace(
-    /MATH(BLOCK|INLINE)START\d+MATH\1END/g,
-    (ph) => {
+    /MATHINLINESTART\d+MATHINLINEEND(?:\d+(?:,\d{3}(?!\d))*(?:\.\d+)?)?|MATHBLOCKSTART\d+MATHBLOCKEND/g,
+    (found) => {
+      // 结束的 $ 后面紧跟数字时，Obsidian 不认它是公式（32$\times$32）：把数字并进公式，成为 32$\times32$
+      const [, ph, digits] = /^(.*END)([\d.,]*)$/.exec(found);
+      if (digits && mathMap.has(ph)) return `$${cleanLatexFormula(mathMap.get(ph).latex).trim()}${digits.replace(/,/g, '{,}')}$`;
       if (rendered.has(ph)) return rendered.get(ph);
       const value = mathMap.get(ph);
-      if (!value) return ph;
+      if (!value) return found;
       const latex = cleanLatexFormula(value.latex).trim();
       // 函数替换保留字面 $，字符串替换会把 $$ 当成一个 $
       const out = value.isBlock ? `$$${latex}$$` : `$${latex}$`;
