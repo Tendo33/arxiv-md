@@ -8,10 +8,17 @@
 const HEADING_MAX_CHARS = 120;
 const REF_HEADING = /^(references?|bibliography|literature cited|works cited|参考文献)$/i;
 const CAPTION = /^(fig(?:ure)?\.?|table|extended data fig(?:ure)?\.?|supplementary fig(?:ure)?\.?)\s*(S?\d+[A-Za-z]?)\s*[.:|]?/i;
-const NUMBERED_HEADING = /^((?:\d+\.)*\d+)\.?\s+([A-Z](?:[^.!?]|\.(?=\d)){1,100})$/;
+const NUMBERED_HEADING = /^((?:\d+\.)*\d+)\.?\s+((?:[A-Z]|[a-z]{1,2}[A-Z])(?:[^.!?]|\.(?=\d)){1,100})$/; // 「3.3 fMRI-NF …」「2.1 mRNA …」也算
 const LETTERED_HEADING = /^((?:[A-Z]|S\d+)(?:\.\d+)*)\.?\s+([A-Z](?:[^.!?]|\.(?=\d)){3,100})\.?$/; // 附录：A.1 …
 const KNOWN_HEADING = /^(abstract|introduction|background|results?|discussion|conclusions?|methods?|materials and methods|methods and materials|experimental( section| procedures)?|acknowledge?ments?|funding|author contributions|competing interests|conflicts? of interest|data availability|code availability|supplementary (information|material)|references?|bibliography)$/i;
 
+/** 正文之后的小节：和一级标题同级，字号小也不归到结论、讨论下面 */
+const BACK_HEADING = /^(declarations?|additional information|supporting information|supplementary (information|materials?)|abbreviations|publisher[’']s note|author disclaimer)$/i;
+/** 作者名单：名字后面带单位编号，用逗号、& 或间隔号隔开 */
+const NAMES = /\p{Ll}\d+(,\s?\d+)*[*∗†‡]*\s*(,|&|·|$)/u;
+const isNames = (text) => NAMES.test(text) && /[,&·]/.test(text) && !/^\d/.test(text) && !/\p{Ll}{3,} \p{Ll}{3,}/u.test(text);
+
+const REF_NUMBER = /^(\[\d+\]|\d+\.)\s/;
 const AFTER_REFS = /^(appendix|appendices|annex|supplement(ary|al)?|supporting information|附录|补充材料)(?![a-z])/i;
 
 const round = (n) => Math.round(n * 2) / 2;
@@ -20,7 +27,7 @@ const round = (n) => Math.round(n * 2) / 2;
 export function looksLikeHeading(text) {
   const t = text.replace(/^(\d+\.)*\d+\.?\s+(?=\p{L}{2})/u, '').replace(/\s/g, '');
   const letters = (t.match(/\p{L}/gu) || []).length;
-  return /^[\p{Lu}\d§\u4e00-\u9fff]/u.test(t) && (letters > 3 || /^(\p{Lu}+|[\u4e00-\u9fff]+|\p{Lu}\p{Ll}+)$/u.test(t)) && letters >= t.length * 0.6 && !/[=<>∫∑√∂±≤≥≈∈→^{}|]/.test(t) && /[A-Za-z\u00c0-\u024f\u0370-\u04ff]{3}|[\u4e00-\u9fff]{2}/.test(text);
+  return /^([\p{Lu}\d§\u4e00-\u9fff]|\p{Ll}{1,2}\p{Lu}{2})/u.test(t) && (letters > 3 || /^(\p{Lu}+|[\u4e00-\u9fff]+|\p{Lu}\p{Ll}+)$/u.test(t)) && letters >= t.length * 0.6 && !/[=<>∫∑√∂±≤≥≈∈→^{}|]/.test(t) && /[A-Za-z\u00c0-\u024f\u0370-\u04ff]{3}|[\u4e00-\u9fff]{2}/.test(text);
 }
 
 const inked = (s) => s.replace(/\s/g, '').length;
@@ -167,6 +174,24 @@ export function orderSegments(segs, width) {
   return { segs: out, twoCol };
 }
 
+/**
+ * 参考文献排在双栏页面的下半截（Frontiers）：上半截先左后右读完，再读下半截。
+ * 看得出来的标志：右栏在「References」以下的字和第一条文献一样小，以上没有这么小的字
+ */
+function inReadingOrder(segs, width) {
+  const ordered = orderSegments(segs, width);
+  const head = ordered.twoCol && segs.find((s) => REF_HEADING.test(s.text) && s.x1 < width / 2);
+  const first = head && ordered.segs[ordered.segs.indexOf(head) + 1];
+  if (!first || first.size >= head.size) return ordered;
+  const right = segs.filter((s) => s.x0 >= width * 0.47);
+  const above = right.filter((s) => s.y > head.y + head.size);
+  const below = right.filter((s) => !above.includes(s));
+  const same = (s) => Math.abs(s.size - first.size) < 0.5;
+  if (above.filter((s) => !same(s)).length < above.length * 0.8 || !above.length || below.filter(same).length < Math.max(3, below.length * 0.7)) return ordered;
+  const part = (list) => orderSegments(list, width).segs;
+  return { segs: [...part(segs.filter((s) => s.y > head.y + head.size)), ...part(segs.filter((s) => s.y <= head.y + head.size))], twoCol: true };
+}
+
 /** 页眉页脚：页面最上 / 最下 8% 里、在至少 40% 的页面上重复出现（数字不计）的行段，以及单独的页码 */
 export function repeatedMarginLines(pages) {
   if (pages.length < 3) return new Set();
@@ -198,7 +223,8 @@ function headingLevel(s, body, sizes) {
   const appendix = s.text.match(LETTERED_HEADING);
   if (appendix && s.bold) return Math.min(4, 1 + appendix[1].split('.').length);
   // 不编号的常见节名（Abstract、References…）和一级编号节同级
-  if (KNOWN_HEADING.test(s.text.replace(/[:.]$/, ''))) return 2;
+  const name = s.text.replace(/[:.]$/, '');
+  if (KNOWN_HEADING.test(name) || BACK_HEADING.test(name)) return 2;
   const idx = sizes.findIndex((x) => x <= round(s.size));
   return Math.min(4, 2 + Math.max(0, idx));
 }
@@ -206,27 +232,27 @@ function headingLevel(s, body, sizes) {
 /** 同一栏里紧挨着的上一行 / 下一行（双栏页面上按阅读顺序的前一段可能在另一栏） */
 const sameColumn = (a, b, width) => a && b && a.page === b.page && Math.abs(a.x0 - b.x0) < width * 0.2;
 
+const family = (name) => name.split('-')[0];
 const ENDED = /[.?!:;)\]”"’]$/;
 
 /** 和正文差不多大、只换了字体的小标题：自成一行，上一段已经说完，下一行是正文 */
 function isStyledHeading(s, { body, font, styles }, prev, next, after, width) {
   const t = s.text;
-  if (!font || !s.font || s.font === font || s.size < body * 0.85 || t.length > 100 || /[.,;:]$/.test(t)) return false;
+  if (!font || !s.font || (s.page === 0 && isNames(t)) || s.font === font || s.size < body * 0.85 || t.length > 100 || /[.,;:]$/.test(t)) return false;
   if (!s.bold && styles.get(styleOf(s)) < 2) return false;
-  if (/\p{Ll}\d+(,\d+)*[*∗†‡]*\s*(,|&|$)/u.test(t) && /[,&]/.test(t)) return false; // 作者名单：名字后面带单位编号
   const close = (a, b) => sameColumn(a, b, width) && a.y > b.y && a.y - b.y < s.size * 1.6 && styleOf(a) === styleOf(b);
   if ((close(prev, s) && !prev.heading) || (close(s, next) && close(next, after))) return false; // 整段都是粗体（有的期刊的摘要）
   if (next?.boldStart && !ENDED.test(t) && s.y - next.y < s.size * 1.6) return false; // 粗体的引语换了行，后面接着正文
   if (!sameColumn(s, next, width) || s.y - next.y > s.size * 3 || s.y <= next.y) return false;
   if (sameColumn(prev, s, width) && prev.y - s.y < s.size * 1.6 && prev.font === font && !ENDED.test(prev.text)) return false;
-  const text = next.font === font || (!next.font && !next.bold);
+  const text = next.font === font || (!next.font && !next.bold) || (!next.bold && family(next.font) === family(font)); // 列表有时用细一号的同一种字体
   return (text && Math.abs(next.size - body) < 0.75 && /^[\p{Lu}\d“"(•]/u.test(next.text)) || (next.bold && next.size <= s.size && next.font !== font && looksLikeHeading(next.text));
 }
 
 function isHeading(s, body, prev, next, width) {
   const t = s.text;
   if (t.length > HEADING_MAX_CHARS || /[,;]$/.test(t)) return false;
-  if (CAPTION.test(t) || !looksLikeHeading(t)) return false;
+  if (CAPTION.test(t) || !looksLikeHeading(t) || (s.page === 0 && isNames(t))) return false;
   const bigger = s.size >= body * 1.12;
   const standalone = (!sameColumn(prev, s, width) || prev.y - s.y > s.size * 1.6) && (!sameColumn(next, s, width) || s.y - next.y > s.size * 1.3);
   if (bigger) return true;
@@ -347,7 +373,7 @@ function rejoin(blocks, body, leading, join) {
  */
 export function layoutPdfText(rawPages) {
   const pages = rawPages.map((p, i) => {
-    const ordered = orderSegments(segmentsOfPage(p), p.width);
+    const ordered = inReadingOrder(segmentsOfPage(p), p.width);
     return { width: p.width, height: p.height, twoCol: ordered.twoCol, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
   });
   const margin = repeatedMarginLines(pages);
@@ -374,8 +400,10 @@ export function layoutPdfText(rawPages) {
   const topMax = top.length ? Math.max(...top.map((s) => s.size)) : 0;
   const titleSize = topMax > body * 1.3 ? topMax : 0;
   const firstKnown = all.findIndex((s) => s.page === 0 && KNOWN_HEADING.test(s.text.replace(/^[\d.\s]+/, '').replace(/[:.]$/, '')));
+  // 有的期刊摘要前面没有「Abstract」：到第一行正文为止
+  const bylineEnd = firstKnown >= 0 ? firstKnown : all.findIndex((s) => s.page === 0 && Math.abs(s.size - body) < 0.5 && s.chars > 40);
   const isTitle = (s) => s.page === 0 && titleSize > 0 && s.size >= titleSize - 0.5 && s.y > height0 * 0.5;
-  const isTitleLine = (s, i) => isTitle(s) || (s.page === 0 && (firstKnown > 0 && i < firstKnown && s.y > height0 * 0.5 && Math.abs(round(s.size) - body) >= 0.5 && s.size < titleSize - 0.5));
+  const isTitleLine = (s, i) => isTitle(s) || (s.page === 0 && (i < bylineEnd && s.y > height0 * 0.5 && Math.abs(round(s.size) - body) >= 0.5 && s.size < titleSize - 0.5));
   const headingSizes = [...new Set(all.filter((s, i) => s.size >= body * 1.12 && !isTitleLine(s, i)).map((s) => round(s.size)))].sort((a, b) => b - a);
 
   const { cols, leading } = columnsOf(all, pages, body);
@@ -393,6 +421,15 @@ export function layoutPdfText(rawPages) {
   const blocks = [];
   let para = null;
   let inRefs = false;
+  // 没编号的参考文献：看第一条是首行顶格（后面几行缩进）还是首行缩进，后面每条照这个认；换栏换页时也按那一栏自己的左边线
+  let refs0 = null;
+  const refLines = (s) => all.filter((o) => o.col === s.col && Math.abs(o.size - s.size) < 0.5 && o.x0 > s.x0 - s.size * 5 && o.x0 < s.x0 + s.size * 5);
+  const newRef = (s) => {
+    const lines = refLines(s);
+    const base = Math.min(...lines.map((o) => o.x0));
+    const inset = (o) => o.x0 - base > s.size * 0.5;
+    return lines.some(inset) && inset(s) !== refs0.out && !/^(and|of|in|for|the|or|to|with)\s/.test(s.text);
+  };
   const flush = () => { if (para) { blocks.push(para); para = null; } };
   for (let i = 0; i < all.length; i++) {
     const s = all[i];
@@ -409,7 +446,8 @@ export function layoutPdfText(rawPages) {
       continue;
     }
     // 图里反复出现的标签字号也大；真标题不会同名出现三次
-    const label = !KNOWN_HEADING.test(s.text.replace(/[:.]$/, '')) && texts.get(s.text) >= 3;
+    const again = texts.get(s.text) >= 4;
+    const label = texts.get(s.text) >= 3 && (/^reference$/i.test(s.text) || !KNOWN_HEADING.test(s.text.replace(/[:.]$/, '')));
     const heading = !label && (plain || (!inRefs && !CAPTION.test(s.text) && looksLikeHeading(s.text) && isStyledHeading(s, { body, font, styles }, prev, next, all[i + 2], pages[s.page].width)));
     if (heading && (!inRefs || s.bold || s.size >= body * 1.12 || AFTER_REFS.test(s.text))) { // 参考文献后面还可能有附录
       // 跨行的大字号标题：和上一行同字号、紧挨着 → 接在一起
@@ -423,15 +461,19 @@ export function layoutPdfText(rawPages) {
       const text = s.text.replace(/[:.]$/, '');
       s.heading = true;
       if (!plain && !styled.includes(styleOf(s))) styled.push(styleOf(s));
-      const level = plain ? headingLevel(s, body, headingSizes) : Math.min(4, 3 + styled.indexOf(styleOf(s)));
-      blocks.push({ type: 'heading', level, text, from: s });
+      let level = plain || BACK_HEADING.test(text) ? headingLevel(s, body, headingSizes) : Math.min(4, 3 + styled.indexOf(styleOf(s)));
+      // 每个实验下面都有一个「Results」：是那一节里的小标题
+      const above = again && blocks.findLast((b) => b.type === 'heading' && !b.again);
+      if (above) level = Math.min(4, above.level + 1);
+      blocks.push({ type: 'heading', level, text, from: s, again });
       inRefs = REF_HEADING.test(text.replace(/^[\d.\s]+/, ''));
       continue;
     }
     if (inRefs) {
       // 参考文献：「1.」「[1]」开头或者悬挂缩进的第一行开始新条目
-      const startsRef = /^(\[\d+\]|\d+\.)\s/.test(s.text) || (para && prev && s.x0 < prev.x0 - s.size * 0.8);
-      if (!para || startsRef || prev.page !== s.page && /^(\[\d+\]|\d+\.)\s/.test(s.text)) { flush(); para = { type: 'ref', text: s.text, last: s }; } else { para.text = join(para.text, s.text); para.last = s; }
+      if (!para && !refs0) refs0 = { numbered: REF_NUMBER.test(s.text), out: !next || next.col !== s.col || s.x0 <= next.x0 };
+      const startsRef = REF_NUMBER.test(s.text) || (para && !refs0.numbered && newRef(s));
+      if (!para || startsRef ) { flush(); para = { type: 'ref', text: s.text, last: s }; } else { para.text = join(para.text, s.text); para.last = s; }
       continue;
     }
     const gap = para && para.last.page === s.page ? para.last.y - s.y : 0;

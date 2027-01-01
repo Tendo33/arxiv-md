@@ -79,6 +79,37 @@ describe('段落、标题和断词', () => {
     expect(text).not.toMatch(/^#/m);
   });
 
+  test('字号大的作者名单不当成标题；没有「Abstract」时进题录，不进正文', () => {
+    const { markdown, byline } = layoutPdfText([page([line('A Large Paper Title', 760, { size: 20 }), line('Ann Lee3, Bo Wu3,4, Cy Ray1,5', 730, { size: 12, w: 200 }), ...filler(700)])]);
+    expect(markdown).not.toMatch(/^#|Ann Lee/m);
+    expect(byline).toEqual(['Ann Lee3, Bo Wu3,4, Cy Ray1,5']);
+  });
+
+  test('编号标题可以以 fMRI、mRNA 开头；每个实验下面的「Results」归那一节', () => {
+    const at = (y, name) => [line(name, y, { size: 12, w: 120 }), ...filler(y - 20, 2), line('Results', y - 56, { size: 12, w: 40 }), ...filler(y - 76, 2)];
+    const text = md([...at(740, '3.1 fMRI-NF versus control'), ...at(600, '3.2 Heat equation'), ...at(460, '3.3 Wave equation'), ...at(320, '3.4 mRNA levels')]);
+    expect(text.match(/^#+ .*$/gm)).toEqual(['### 3.1 fMRI-NF versus control', '#### Results', '### 3.2 Heat equation', '#### Results', '### 3.3 Wave equation', '#### Results', '### 3.4 mRNA levels', '#### Results']);
+  });
+
+  test('参考文献排在双栏页面的下半截：右栏上半截的小节先读，文献不会归到它名下', () => {
+    const column = (x, from, n, size, word) => Array.from({ length: n }, (_, i) => line(`${word} ${i} (2020)`, from - i * 12, { x, w: 240, size }));
+    const text = md([...column(50, 740, 20, 10, 'left text'), line('References', 480, { size: 13, w: 60 }), ...column(50, 460, 12, 7, 'left ref'),
+      ...column(310, 740, 12, 10, 'right text'), line('Supplementary material', 580, { x: 310, size: 13, w: 130 }), ...column(310, 560, 4, 10, 'extra'), ...column(310, 460, 12, 7, 'right ref')]);
+    expect(text.match(/^#+ .*$/gm)).toEqual(['## Supplementary material', '## References']);
+    expect(text.indexOf('right ref 0')).toBeGreaterThan(text.indexOf('left ref 11'));
+    expect(text.indexOf('extra 3')).toBeLessThan(text.indexOf('## References'));
+  });
+
+  test('没编号的参考文献：首行缩进或悬挂缩进都按条分开，跨栏跨页也一样', () => {
+    const refs = (first, rest, from, n, name) => Array.from({ length: n }, (_, i) => [line(`${name} ${i}, A. (2020). A title that goes`, from - i * 24, { x: first, w: 200 }), line('on to the second line.', from - i * 24 - 12, { x: rest, w: 90 })]).flat();
+    for (const [first, rest] of [[58, 50], [50, 62]]) {
+      const pages = [page([...filler(740), line('References', 640, { size: 12, w: 60 }), ...refs(first, rest, 620, 5, 'Lee')]), page(refs(first, rest, 740, 5, 'Wu'))];
+      const { markdown, refs: count } = layoutPdfText(pages);
+      expect(count).toBe(10);
+      expect(markdown).toContain('- Lee 4, A. (2020). A title that goes on to the second line.\n- Wu 0, A. (2020). A title');
+    }
+  });
+
   test('首页左边的窄边栏不会插进正文', () => {
     const main = Array.from({ length: 12 }, (_, i) => line(`main ${i} text goes on`, 700 - i * 12, { x: 200, w: 350 }));
     const side = Array.from({ length: 10 }, (_, i) => line(`side ${i} note`, 699 - i * 12, { x: 40, w: 148, size: 8, font: 'Side' }));
