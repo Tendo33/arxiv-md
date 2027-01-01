@@ -13,7 +13,7 @@ export function pdfTextNote({ markdown, pages, read }, { paperInfo, pdfUrl, incl
   const about = [
     `# ${title || `arXiv:${arxivId}`}`,
     names.length && `**Authors:** ${names.join(', ')}`,
-    `> **PDF text layer / PDF 文字层** — this paper has no HTML version, so the text comes from its PDF${read < pages ? ` (first ${read} of ${pages} pages)` : ''}: formulas, tables and figures may be incomplete. PDF: <${pdfUrl}>`,
+    `> **PDF text layer / PDF 文字层** — this paper has no HTML version, so the text comes from its PDF${read < pages ? ` (first ${read} of ${pages} pages)` : ''}: formulas, tables and figures may be incomplete. Tables are rebuilt from where the words stand; a formula is only its loose symbols, marked [Formula, PDF p. N]. Check both on that page. PDF: <${pdfUrl}>`,
     abstract && !hasAbstract(markdown, abstract) && `## Abstract\n\n${abstract.trim()}`,
   ].filter(Boolean);
   const bibtex = exportOptions.appendBibtex ? `\n\n## BibTeX\n\n\`\`\`bibtex\n${buildArxivBibtex({ arxivId, title, authors: names, year }).trim()}\n\`\`\`` : '';

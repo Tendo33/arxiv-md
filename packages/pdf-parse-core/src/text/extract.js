@@ -6,6 +6,8 @@ export const MAX_FAST_PAGES = 300;
 // TeX 的粗体：NimbusRomNo9L-Medi、CMBX10、*-Bd；其他：Bold / Black / Heavy / Semibold / Demi
 const BOLD_FONT = /bold|black|heavy|semibold|demi|-medi\b|medium|cmbx|\bbx\d|-bd\b|,bd\b/i;
 
+const inkOf = (items) => items.reduce((n, it) => n + it.str.replace(/\s/g, '').length, 0);
+
 /** 让一让：pdf.js 和页面在同一个线程里，不让的话「取消」要等全部读完才收得到。setTimeout 在后台标签页里会被拖到一秒一次 */
 export const breathe = () => new Promise((resolve) => {
   const { port1, port2 } = new MessageChannel();
@@ -40,16 +42,24 @@ export async function extractPages(pdf, { maxPages = MAX_FAST_PAGES, signal, onP
       return fonts.get(fontName);
     };
     const items = [];
+    const sideways = { up: [], down: [] };
+    const [, , rawWidth, rawHeight] = page.view || [0, 0, viewport.width, viewport.height];
     for (const it of tc.items || []) {
       if (!it || typeof it.str !== 'string' || !it.transform) continue;
       const [a, b, c, d, e, f] = it.transform;
-      // 旋转的文字（页边的 arXiv 编号、水印、竖排表头）不是正文
-      if (Math.abs(b) > Math.abs(a) * 0.2 || Math.abs(c) > Math.abs(d) * 0.2) continue;
+      const turned = Math.abs(b) > Math.abs(a) * 0.2 || Math.abs(c) > Math.abs(d) * 0.2;
       const size = Math.hypot(c, d) || it.height || 0;
       const font = realName(it.fontName);
-      items.push({ str: unicodeOf(it.str), x: e, y: f, w: it.width || 0, size, bold: BOLD_FONT.test(font), font });
+      const item = { str: unicodeOf(it.str), x: e, y: f, w: it.width || 0, size, bold: BOLD_FONT.test(font), font };
+      if (!turned) items.push(item);
+      else if (Math.abs(a) < Math.abs(b) * 0.1) (b > 0 ? sideways.up : sideways.down).push(b > 0 ? { ...item, x: f, y: rawWidth - e } : { ...item, x: rawHeight - f, y: e });
     }
-    pages.push({ width: viewport.width, height: viewport.height, items });
+    pages.push({ width: viewport.width, height: viewport.height, number: i, items });
+    // 横着排的整页表格：转正了单独当一页读。页边的 arXiv 编号、水印、图里竖着的坐标名字数少，不是正文，不要
+    for (const list of Object.values(sideways)) {
+      const n = inkOf(list);
+      if (n >= 1000 || (n >= 200 && n > inkOf(items))) pages.push({ width: rawHeight, height: rawWidth, number: i, items: list });
+    }
     if (page.cleanup) page.cleanup();
     onPage?.(i, n);
   }

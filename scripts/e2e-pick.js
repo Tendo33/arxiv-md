@@ -171,7 +171,7 @@ const PAGES = {
     }, { id: tab, index: 0, url: PAPER, title: 'DPO', status: 'complete' });
     await popup.goto(`${base}/popup.html`);
     await popup.check('#together', { timeout: 10000 });
-    assert.match(await popup.textContent('.ask-many'), /Include tab: /);
+    assert.match(await popup.textContent('.ask-many'), /Also ask about: /);
     await popup.click('[data-ask="compare"]');
     await popup.waitForFunction(() => window.copiedText, null, { timeout: 60000 });
     const together = await popup.evaluate(() => window.copiedText);

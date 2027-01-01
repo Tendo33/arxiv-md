@@ -52,7 +52,7 @@ describe('段落、标题和断词', () => {
 
   test('隔着单独成行的公式时不接，公式留在原来的位置', () => {
     const text = md([...filler(700), line('the value is given by', 628, { w: 110 }), line('E = mc + b', 600, { x: 220, w: 60 }), line('where m is the mass.', 572, { w: 110 })]);
-    expect(text).toMatch(/given by\n\nE = mc \+ b\n\nwhere m is the mass/);
+    expect(text).toMatch(/given by\n\n\[Formula, PDF p\. 1\] E = mc \+ b\n\nwhere m is the mass/);
   });
 
   test('上标和下标不会自成一行，把一段话切开', () => {
@@ -136,4 +136,61 @@ describe('段落、标题和断词', () => {
 test('打开 PDF 时要了字体真名', () => {
   const source = require('fs').readFileSync(require('path').join(__dirname, '../../src/offscreen/pdf-text.js'), 'utf8');
   expect(source).toMatch(/getDocument\(\{[^}]*fontExtraProperties: true/);
+});
+
+describe('表格和公式', () => {
+  const cell = (str, x, y, size = 9) => ({ str, x, y, w: str.length * size * 0.5, size, bold: false, font: 'Body' });
+  const row = (y, cells, xs = [60, 200, 260, 320]) => cells.flatMap((c, i) => (c ? [cell(c, xs[i], y)] : []));
+  const text = (from, n, x = 50, w = 430) => Array.from({ length: n }, (_, i) => ({ str: `Filler line ${i} keeps the usual size and the usual left edge of this page,`, x, y: from - i * 12, w, size: 10, bold: false, font: 'Body' }));
+  const md = (items, more = {}) => layoutPdfText([{ ...page(items), ...more }]).markdown;
+  const grid = '| Model | Dev | Test |\n| --- | --- | --- |\n| Small | 84.6 | 83.4 |\n| Large | 86.7 | 85.9 |';
+  const rows = (top) => [...row(top, ['Model', 'Dev', 'Test']), ...row(top - 12, ['Small', '84.6', '83.4']), ...row(top - 24, ['Large', '86.7', '85.9'])];
+
+  test('表格按列还原，跟在表注后面，写明在 PDF 第几页', () => {
+    const out = md([...text(700, 6), cell('Table 1. Results on two sets.', 50, 600), ...rows(584), ...text(520, 6)], { number: 7 });
+    expect(out).toContain(`> **Table 1** (PDF p. 7) Results on two sets.\n\n${grid}\n\nFiller line 0`);
+  });
+
+  test('表注在表格下面的也认得出', () => {
+    expect(md([...text(700, 6), ...rows(610), cell('Table 1. Results on two sets.', 50, 568), ...text(530, 6)])).toContain(`**Table 1** (PDF p. 1) Results on two sets.\n\n${grid}`);
+  });
+
+  test('双栏页面上半栏宽的表格不会带进旁边一栏的正文', () => {
+    const left = [...text(700, 12, 50, 235), cell('Table 1. Results on two sets.', 50, 530), ...row(514, ['Model', 'Dev', 'Test'], [60, 160, 220]), ...row(502, ['Small', '84.6', '83.4'], [60, 160, 220]), ...row(490, ['Large', '86.7', '85.9'], [60, 160, 220]), ...text(450, 12, 50, 235)];
+    const out = md([...left, ...text(700, 32, 315, 235)]);
+    expect(out).toContain(grid);
+    expect(out.match(/Filler line/g)).toHaveLength(56);
+  });
+
+  test('「Table 2 shows …」是正文；表注下面没有分栏的字，就不硬拼成表格', () => {
+    const out = md([...text(700, 3), { ...cell('Table 2 shows that the larger model wins on every set we tried here.', 50, 640, 10), w: 430 }, ...text(628, 6), cell('Table 3. A table that is a picture.', 50, 520), ...text(490, 6)]);
+    expect(out).not.toMatch(/\*\*Table 2|\n\|/);
+    expect(out).toContain('> **Table 3** (PDF p. 1) A table that is a picture.');
+  });
+
+  test('按章编号的图表（Figure 2.2、Table A.1）名字不切开', () => {
+    const out = md([...text(700, 6), cell('Figure 2.2: A picture.', 50, 600), ...text(570, 3), cell('Table A.1. Settings.', 50, 510), ...text(480, 3)]);
+    expect(out).toContain('> **Figure 2.2** A picture.');
+    expect(out).toContain('> **Table A.1** (PDF p. 1) Settings.');
+  });
+
+  test('分成几截的公式合成一块，编号跟着它', () => {
+    const at = (str, x, y, font = 'CMMI10') => ({ str, x, y, w: str.length * 5, size: 10, bold: false, font });
+    const out = md([...text(700, 6), at('L(x) = a + b', 200, 610), at('i=1', 210, 600, 'CMR7'), at('(2.1)', 450, 610, 'Body'), ...text(570, 6)]);
+    expect(out).toMatch(/\n\n\[Formula, PDF p\. 1\] L\(x\) = a \+ b \(2\.1\) i=1\n\nFiller/);
+  });
+
+  test('横着排的整页表格转正了再读；页边竖着的编号仍然不要', async () => {
+    const turned = (str, x, y) => ({ str, transform: [0, 9, -9, 0, 600 - y, x], width: str.length * 4.5, fontName: 'f' });
+    const upright = (str, y) => ({ str, transform: [10, 0, 0, 10, 50, y], width: 430, fontName: 'f' });
+    const names = Array.from({ length: 16 }, (_, i) => [`Study number ${i}`, `${80 + i}.5`, `${70 + i}.25`]);
+    const sheet = [turned('Table 1. Every study in the review.', 50, 540), ...[['Study', 'Dev', 'Test'], ...names].flatMap((r, i) => r.map((c, k) => turned(c, [60, 260, 340][k], 524 - i * 12)))];
+    const content = [[...Array.from({ length: 9 }, (_, i) => upright(`Body text line ${i} that is long enough to count as the usual size`, 700 - i * 12)), turned('arXiv:2401.00001v1 [cs.LG] 1 Jan 2024', 200, 580)], sheet];
+    const pages = await extractPages({ numPages: 2, getPage: async (n) => ({ view: [0, 0, 600, 800], getViewport: () => ({ width: 600, height: 800 }), getTextContent: async () => ({ items: content[n - 1] }), getOperatorList: async () => {}, commonObjs: { get: () => ({ name: 'Body' }) } }) });
+    expect(pages.map((p) => [p.number, p.width])).toEqual([[1, 600], [2, 600], [2, 800]]);
+    const out = layoutPdfText(pages);
+    expect(out.markdown).toContain('> **Table 1** (PDF p. 2) Every study in the review.\n\n| Study | Dev | Test |\n| --- | --- | --- |\n| Study number 0 | 80.5 | 70.25 |');
+    expect(out.markdown).not.toContain('arXiv:2401');
+    expect(out.pages).toBe(2);
+  });
 });

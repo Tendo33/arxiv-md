@@ -3,11 +3,16 @@
 // 步骤：同一行的片段拼成行段（中间空得很开就拆成两段）→ 判断单栏 / 双栏，按阅读顺序排 → 去掉每页重复的页眉页脚和页码
 //   → 按字号、字体和编号认出标题 → 按行距和首行缩进分段、接上断词 → 图注、列表、参考文献单独处理
 //   → 被图、脚注、换页隔开的半段话接回去。
-// 公式、表格只能保留成文字；要版面完整请用 PaddleOCR 解析。
+// 表格按列还原（tables.js）；单独成行的公式只能保留成一行文字，写明在 PDF 第几页。要版面完整请用 PaddleOCR 解析。
+
+import { MATH_FONT, findFormulas } from './formulas.js';
+import { findTables, tableMarkdown } from './tables.js';
 
 const HEADING_MAX_CHARS = 120;
 const REF_HEADING = /^(references?|bibliography|literature cited|works cited|参考文献)$/i;
-const CAPTION = /^(fig(?:ure)?\.?|table|extended data fig(?:ure)?\.?|supplementary fig(?:ure)?\.?)\s*(S?\d+[A-Za-z]?)\s*[.:|]?/i;
+const CAPTION = /^(fig(?:ure)?\.?|table|extended data fig(?:ure)?\.?|supplementary fig(?:ure)?\.?)\s*((?:S|[A-Z]\.?)?\d+(?:\.\d+)*[A-Za-z]?|[IVX]+(?![A-Za-z]))\s*[.:|]?/i;
+/** 「Table 2 shows …」刚好在行首：是一句话，不是表注 */
+const SENTENCE = /^\S+ \S+ (shows?|lists?|presents?|reports?|summari[sz]es|gives?|provides?|compares?|illustrates?|depicts?|displays?|contains?|demonstrates?|describes?|includes?|outlines?|indicates?|highlights?|details|and|is|are|in|we)\b/i;
 const NUMBERED_HEADING = /^((?:\d+\.)*\d+)\.?\s+((?:[A-Z]|[a-z]{1,2}[A-Z])(?:[^.!?]|\.(?=\d)){1,100})$/; // 「3.3 fMRI-NF …」「2.1 mRNA …」也算
 const LETTERED_HEADING = /^((?:[A-Z]|S\d+)(?:\.\d+)*)\.?\s+([A-Z](?:[^.!?]|\.(?=\d)){3,100})\.?$/; // 附录：A.1 …
 const KNOWN_HEADING = /^(abstract|introduction|background|results?|discussion|conclusions?|methods?|materials and methods|methods and materials|experimental( section| procedures)?|acknowledge?ments?|funding|author contributions|competing interests|conflicts? of interest|data availability|code availability|supplementary (information|material)|references?|bibliography)$/i;
@@ -61,13 +66,8 @@ function boldLead(parts) {
   return n < parts.length && text.length <= 80 && looksLikeHeading(text) ? text : '';
 }
 
-/**
- * 同一页的片段 → 行段：y 相近的放一行；行内两个片段之间空隙超过 2.5 个字宽就拆开。
- * 双栏之间的空隙常常不到 2.5 个字宽（会议论文约 2 个字宽）：空隙跨过页面中线、又超过 1 个字宽时也拆开
- */
-export function segmentsOfPage(page) {
-  const mid = (page.width || 0) / 2;
-  const items = (page.items || []).filter((it) => it && typeof it.str === 'string' && it.str.length && it.size > 0);
+/** 同一页的片段 → 一行一行（不分栏） */
+function linesOf(items) {
   // 上标、下标、行内的小分数：先排好正常大小的字，再把小字放回离它最近的那一行，不然会自成一行，把一段话切开
   const usual = items.length ? mostly(items, (it) => round(it.size))[0] : 0;
   const small = (it) => it.size < usual * 0.8;
@@ -87,6 +87,17 @@ export function segmentsOfPage(page) {
     const line = lines.find((l) => l.small && Math.abs(l.y - it.y) <= Math.max(l.size, it.size) * 0.45);
     if (line) { line.items.push(it); line.size = Math.max(line.size, it.size); } else lines.push({ y: it.y, size: it.size, items: [it], small: true });
   }
+  return lines;
+}
+
+/**
+ * 同一页的片段 → 行段：y 相近的放一行；行内两个片段之间空隙超过 2.5 个字宽就拆开。
+ * 双栏之间的空隙常常不到 2.5 个字宽（会议论文约 2 个字宽）：空隙跨过页面中线、又超过 1 个字宽时也拆开
+ */
+export function segmentsOfPage(page) {
+  const mid = (page.width || 0) / 2;
+  const items = (page.items || []).filter((it) => it && typeof it.str === 'string' && it.str.length && it.size > 0);
+  const lines = linesOf(items);
   const edge = sideEdge(items, page.width || 0);
   const segs = [];
   for (const line of lines) {
@@ -127,6 +138,7 @@ export function segmentsOfPage(page) {
     s.font = n >= s.chars * 0.9 ? font : '';
     s.boldStart = !s.bold && Boolean(s.parts.find((p) => p.str.trim())?.bold);
     s.lead = s.bold ? '' : boldLead(s.parts);
+    s.math = s.parts.reduce((m, p) => m + (MATH_FONT.test(p.font || '') ? inked(p.str) : 0), 0) / Math.max(1, s.chars);
     delete s.parts;
   }
   const kept = segs.filter((s) => s.text);
@@ -365,17 +377,37 @@ function rejoin(blocks, body, leading, join) {
   }
 }
 
+function tablesOf(rawPages, pages) {
+  const segs = pages.flatMap((p) => p.segs);
+  const body = bodySize(segs);
+  const text = segs.filter((s) => Math.abs(s.size - body) <= 0.6 && s.font);
+  const font = text.length ? mostly(text.map((s) => ({ str: s.text, font: s.font })), (p) => p.font)[0] : '';
+  return findTables(pages.map((p, i) => ({ ...p, items: (rawPages[i].items || []).filter((it) => it?.str && it.size > 0) })), { linesOf, body, font });
+}
+
 /**
- * @param {{width:number, height:number, items:object[]}[]} rawPages
+ * @param {{width:number, height:number, number?:number, items:object[]}[]} rawPages number：在 PDF 里是第几页（横排的部分单独成页，和原页同号）
  * 第一页上的论文标题不输出（导出时用文章页的题录写标题）
  * @returns {{ markdown:string, title:string, byline:string[], pages:number, chars:number, twoColumn:boolean, headings:number, refs:number }}
  *   title、byline：第一页上没有输出的标题和作者、单位，没有题录可用时由调用方写回去
  */
 export function layoutPdfText(rawPages) {
-  const pages = rawPages.map((p, i) => {
+  const read = (p, i) => {
     const ordered = inReadingOrder(segmentsOfPage(p), p.width);
-    return { width: p.width, height: p.height, twoCol: ordered.twoCol, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
-  });
+    return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
+  };
+  const pages = rawPages.map(read);
+  // 表格先挑出来，剩下的再按正文读；表格跟在自己的表注后面
+  const tables = tablesOf(rawPages, pages);
+  for (const i of new Set(tables.map((t) => t.page))) {
+    const mine = tables.filter((t) => t.page === i);
+    pages[i] = { ...read({ ...rawPages[i], items: rawPages[i].items.filter((it) => !mine.some((t) => t.items.has(it))) }, i), twoCol: pages[i].twoCol };
+    for (const t of mine) {
+      const s = pages[i].segs.find((o) => Math.abs(o.y - t.caption.y) < 2 && o.x0 === t.caption.x0);
+      if (s) s.table = t.rows;
+    }
+  }
+  const pageMark = (s) => `PDF p. ${pages[s.page].number}`;
   const margin = repeatedMarginLines(pages);
   const all = [];
   // 每页最上或最下那一行都是一个数字：页码，不管印在多高的地方
@@ -418,6 +450,8 @@ export function layoutPdfText(rawPages) {
   const styled = []; // 只靠字体认出来的小标题：先出现的样式高一级
   const edge = (s) => cols.get(s.col) || { left: s.x0, right: s.x1 };
 
+  const formulas = findFormulas(all, { cols, body, leading, skip: (s, i) => isTitleLine(s, i) || Boolean(s.table) || CAPTION.test(s.text) });
+
   const blocks = [];
   let para = null;
   let inRefs = false;
@@ -436,6 +470,12 @@ export function layoutPdfText(rawPages) {
     const prev = all[i - 1];
     const next = all[i + 1];
     if (isTitleLine(s, i)) continue;
+    const formula = !inRefs && formulas.get(s);
+    if (formula) {
+      flush();
+      if (blocks.at(-1)?.formula !== formula) blocks.push({ type: 'formula', formula, text: formula.text, first: formula.first, last: formula.last });
+      continue;
+    }
     const plain = isHeading(s, body, prev, next, pages[s.page].width);
     const lastBlock = blocks[blocks.length - 1];
     // 小标题的第二行：和第一行同字体、同字号，紧挨着
@@ -486,7 +526,7 @@ export function layoutPdfText(rawPages) {
     const ended = para && ENDED.test(para.last.text);
     // 正文里的「Table 1」刚好换到行首：和上一行同字体、同字号、正常行距，上一行又没说完
     const running = para && para.type !== 'caption' && !ended && styleOf(para.last) === styleOf(s) && (moved || gap < leading * 1.25);
-    const caption = CAPTION.test(s.text) && !running && !/^\S+\s+\S+\s*[),;]/.test(s.text) && (!para || prev.y - s.y > s.size * 1.3 || prev.page !== s.page || moved);
+    const caption = Boolean(s.table) || (CAPTION.test(s.text) && !SENTENCE.test(s.text)) && !running && !/^\S+\s+\S+\s*[),;]/.test(s.text) && (!para || prev.y - s.y > s.size * 1.3 || prev.page !== s.page || moved);
     const short = para && para.last.x1 < edge(para.last).right - s.size * 2;
     const starts = para && para.type !== 'caption' && isBody && !caption && (bullet
       || (ITEM.test(s.text) && ended && (short || moved || Math.abs(s.x0 - para.last.x0) > s.size * 0.3))
@@ -494,13 +534,13 @@ export function layoutPdfText(rawPages) {
       || (indented && (moved || para.last.x0 - left < s.size * 0.5 || para.last.x1 < right - s.size * 2) && (ended || short || moved) && !/^\p{Ll}/u.test(s.text))
       || (moved && ended && short && /^[\p{Lu}“"]/u.test(s.text))
       || (!moved && ended && gap > leading * 1.2 * Math.max(1, s.size / body)));
-    const newPara = !para || caption || starts || (para.last.page === s.page && gap > Math.max(para.last.size, s.size) * 1.75)
+    const newPara = !para || caption || starts || (para.type === 'caption' && para.last.page !== s.page) || (para.last.page === s.page && gap > Math.max(para.last.size, s.size) * 1.75)
       || Math.abs(round(para.last.size) - round(s.size)) >= 1.5;
     if (newPara) {
       flush();
       const type = caption ? 'caption' : isBody && (bullet || ITEM.test(s.text)) ? 'item' : 'paragraph';
       const text = type === 'paragraph' && s.lead ? `**${s.lead}** ${s.text.slice(s.lead.length).trim()}` : s.text;
-      para = { type, text, first: s, last: s, indented: indented || bullet };
+      para = { type, text, first: s, last: s, indented: indented || bullet, table: s.table };
     } else {
       if (para.type === 'item' && para.hang === undefined && !moved) para.hang = s.x0;
       para.text = join(para.text, s.text);
@@ -517,8 +557,11 @@ export function layoutPdfText(rawPages) {
     if (b.type === 'heading') md.push(`${'#'.repeat(b.level)} ${b.text}`);
     else if (b.type === 'caption') {
       const m = b.text.match(CAPTION);
-      md.push(`> **${m[0].trim().replace(/[.:|]$/, '')}** ${b.text.slice(m[0].length).trim()}`.trimEnd());
-    } else if (b.type === 'ref') {
+      const name = m ? m[0].trim().replace(/[.:|]$/, '') : '';
+      md.push(name ? `> **${name}** ${[/^(table|supplementary table|extended data table)/i.test(name) && `(${pageMark(b.first)})`, b.text.slice(m[0].length).trim()].filter(Boolean).join(' ')}`.trimEnd() : `> ${b.text} (${pageMark(b.first)})`);
+      if (b.table) md.push(tableMarkdown(b.table));
+    } else if (b.type === 'formula') md.push(`[Formula, ${pageMark(b.first)}] ${b.text}`);
+    else if (b.type === 'ref') {
       refs += 1;
       md.push(`- ${b.text.replace(/^(\[\d+\]|\d+\.)\s*/, '')}`);
     } else if (b.type === 'item' && BULLET.test(b.text)) md.push(`- ${b.text.replace(BULLET, '')}`);
@@ -530,8 +573,8 @@ export function layoutPdfText(rawPages) {
     markdown,
     title: all.filter(isTitle).map((s) => s.text).join(' '),
     byline: all.filter((s, i) => isTitleLine(s, i) && !isTitle(s)).map((s) => s.text),
-    pages: pages.length,
-    chars: all.reduce((n, s) => n + s.chars, 0),
+    pages: new Set(pages.map((p) => p.number)).size,
+    chars: all.reduce((n, s) => n + s.chars, 0) + tables.reduce((n, t) => n + inked(t.rows.flat().join('')), 0),
     twoColumn: pages.filter((p) => p.twoCol).length > pages.length / 2,
     headings: blocks.filter((b) => b.type === 'heading').length,
     refs,

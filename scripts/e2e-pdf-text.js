@@ -22,7 +22,9 @@ function makePdf(lines) {
   const kids = [];
   for (let p = 1; p <= PAGES; p += 1) {
     const text = Array.from({ length: lines }, (_, l) => `(Page ${p} line ${l} the quick brown fox jumps over the lazy dog) Tj T*`).join('\n');
-    const stream = `BT /F1 10 Tf 72 740 Td 11 TL\n${text}\nET`;
+    // 第一页末尾有一张表：存下来应该还是一张表，写明在第几页
+    const table = lines && p === 1 ? [['Table 1. Scores of the fox.'], ['Model', 'Dev', 'Test'], ['Small', '84.6', '83.4'], ['Large', '86.7', '85.9']].flatMap((row, y) => row.map((cell, x) => `BT /F1 9 Tf ${72 + x * 120} ${270 - y * 13} Td (${cell}) Tj ET`)).join('\n') : '';
+    const stream = `BT /F1 10 Tf 72 740 Td 11 TL\n${text}\nET\n${table}`;
     objs.push(`<</Length ${stream.length}>>stream\n${stream}\nendstream`);
     objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 3 0 R>>>>/Contents ${objs.length} 0 R>>`);
     kids.push(`${objs.length} 0 R`);
@@ -82,6 +84,7 @@ async function run(lang, pdf, check) {
         return view;
       },
       opened: () => sw.evaluate(() => globalThis.e2eOpened), files: () => sw.evaluate(async () => (await chrome.downloads.search({})).length),
+      text: async () => fs.readFileSync(await sw.evaluate(async () => (await chrome.downloads.search({}))[0].filename), 'utf8'),
     });
   } finally {
     await ctx.close();
@@ -92,7 +95,7 @@ async function run(lang, pdf, check) {
 
 (async () => {
   for (const lang of ['zh', 'en']) {
-    await run(lang, makePdf(40), async ({ strip, preview, opened, files }) => {
+    await run(lang, makePdf(40), async ({ strip, preview, opened, files, text }) => {
       const ask = strip.locator('[data-ask="core"]');
       const settled = strip.locator('.card:not([data-tone="working"])');
       // 读到一半取消：什么也没复制，还能再问
@@ -115,6 +118,8 @@ async function run(lang, pdf, check) {
       await strip.locator('.card[data-tone="good"]', { hasText: lang === 'zh' ? '已保存 PDF 里的文字' : 'Saved the text of the PDF' }).waitFor({ timeout: 60000 });
       assert.match(await strip.locator('.card').textContent(), /\.md.*40/);
       assert.equal(await files(), 1, `${lang}：没有存下 Markdown`);
+      const saved = await text();
+      assert.ok(saved.includes('> **Table 1** (PDF p. 1) Scores of the fox.\n\n| Model | Dev | Test |\n| --- | --- | --- |\n| Small | 84.6 | 83.4 |'), `${lang}：PDF 里的表格没有还原：${saved.slice(saved.indexOf('Scores') - 60, saved.indexOf('Scores') + 200)}`);
       // 预览页：PDF 的文字不算缺，旁边列出要问公式、图表时怎么带上 PDF；选了问题就能一起打开
       const view = await preview();
       await view.locator('#status.is-info .steps li').first().waitFor({ timeout: 60000 });
