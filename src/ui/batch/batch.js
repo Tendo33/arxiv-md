@@ -4,7 +4,7 @@ import { isHopeless } from '@core/pdf-text';
 import { applyThemePreference } from '@core/export-options';
 import { findArxivIds } from '@core/arxiv-ids';
 import { BATCH_KEY, MAX_BATCH } from '@config/constants';
-import { unlockFolder } from '@utils/folder-store';
+import { readSaved, unlockFolder } from '@utils/folder-store';
 import { saveErrorText, saveTarget, saveText } from '@utils/save-panel';
 import storage from '@utils/storage';
 import { h, icon, setText } from '@utils/ui-dom';
@@ -22,9 +22,36 @@ let openPapers = [];
 let picks = []; // 从列表页读到的论文
 let revealQueue = false; // 刚从列表里加了论文：队列一画出来就滚过去
 let batch = { status: 'idle', items: [] };
+const files = new Map(); // 下载编号 → 文件还在不在；浏览器没有记录的不在里面，那样点不开
+const gone = new Set(); // 笔记文件夹里点开时才发现不在了的
 
 const t = (key, vars = {}) => Object.entries(vars).reduce((text, [name, value]) => text.replace(`{${name}}`, value), translations[lang][key]);
 const send = (op, extra = {}) => chrome.runtime.sendMessage({ type: 'BATCH', op, ...extra }).catch(() => {});
+
+const isSaved = (id) => batch.items.some((x) => x.id === id && x.state === 'done');
+const isGone = (item) => (item.downloadId == null ? gone.has(item.path) : files.get(item.downloadId) === false);
+
+/** 存好的文件还在不在。浏览器被问到时才去看磁盘，看完再用事件告诉我们 */
+async function checkFiles() {
+  const ids = batch.items.filter((x) => x.state === 'done' && x.downloadId != null).map((x) => x.downloadId);
+  if (!ids.length || !chrome.downloads?.show) return;
+  const before = JSON.stringify([...files]);
+  for (const id of ids) {
+    const [item] = await chrome.downloads.search({ id }).catch(() => []);
+    if (item) files.set(id, item.exists !== false); else files.delete(id);
+  }
+  if (JSON.stringify([...files]) !== before) renderQueue();
+}
+
+/** 下载的在文件夹里指给用户看；笔记文件夹里的浏览器指不出来，直接打开看 */
+async function openSaved(item) {
+  if (item.downloadId != null) { chrome.downloads.show(item.downloadId); return; }
+  const file = await readSaved(item.path).catch(() => null);
+  if (!file) { gone.add(item.path); renderQueue(); return; }
+  const url = URL.createObjectURL(new Blob([file], { type: 'text/plain;charset=utf-8' }));
+  window.open(url);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 
 /** 权限要在点击里恢复；没恢复就让后台停在第一篇并说明原因 */
 async function saveKind() {
@@ -35,24 +62,38 @@ async function saveKind() {
 function renderForm() {
   const { ids, unknownLines } = findArxivIds($('ids').value);
   const pasted = splitByRoom(ids.map((id) => ({ id })));
-  const tabs = splitByRoom(openPapers);
+  const tabs = splitByRoom(openPapers.filter((paper) => !isSaved(paper.id)));
+  const again = pasted.fit.filter((paper) => isSaved(paper.id)).length;
   $('add').disabled = !pasted.fit.length;
   $('add').textContent = ids.length ? t('batch_add', { n: pasted.fit.length }) : t('batch_add_none');
   $('found').textContent = [
     (pasted.rest.length || tabs.rest.length) && t('batch_limit', { n: MAX_BATCH }),
     unknownLines && t('batch_unknown', { n: unknownLines }),
+    again && t('batch_again', { n: again }),
   ].filter(Boolean).join(lang === 'zh' ? '，' : '. ');
-  $('tabs').classList.toggle('hidden', !openPapers.length);
+  $('skip').classList.toggle('hidden', !again);
+  $('tabs').classList.toggle('hidden', !tabs.fit.length && !tabs.rest.length);
   $('tabs').disabled = !tabs.fit.length;
   $('tabs').textContent = t('batch_tabs', { n: tabs.fit.length });
   $('targetText').textContent = target.kind ? t('batch_target_named', { name: target.name }) : t('batch_target_download');
   $('chooseFolder').classList.toggle('hidden', Boolean(target.kind));
 }
 
+/** 存到了哪：能点开的是按钮 */
+function itemFile(item) {
+  const name = item.path;
+  if (item.state !== 'done' || !name) return null;
+  if (isGone(item)) return h('span', { class: 'at gone' }, t('batch_gone', { name }), ' ', h('button', { class: 'link', text: t('batch_save_again'), onclick: async () => send('add', { papers: [{ id: item.id, title: item.title }], target: await saveKind() }) }));
+  const shows = item.downloadId != null && files.has(item.downloadId);
+  if (!shows && item.target !== 'folder') return h('span', { class: 'at', text: name });
+  const label = t(shows ? 'batch_show' : 'batch_open_file', { name });
+  return h('button', { class: 'file', title: label, 'aria-label': label, onclick: () => openSaved(item) }, icon(shows ? 'folder' : 'external', 14), h('span', { text: name }));
+}
+
 function itemNote(item) {
   if (item.state === 'failed') return t(PAGE_ERROR[item.code] || 'batch_err_other');
   if (item.state !== 'done') return '';
-  return [item.path, item.fromPdf && t('batch_from_pdf'), item.incomplete && t('batch_incomplete'), item.imagesFailed && saveText(lang)('imagesFailed', { failed: item.imagesFailed })].filter(Boolean).join(' · ');
+  return [item.fromPdf && t('batch_from_pdf'), item.incomplete && t('batch_incomplete'), item.imagesFailed && saveText(lang)('imagesFailed', { failed: item.imagesFailed })].filter(Boolean).join(' · ');
 }
 
 /** 重试没用的一篇：从这里去看 PDF，或去论文页转换 */
@@ -64,15 +105,17 @@ function itemWays({ id, state, code }) {
 
 function itemRow(item) {
   const { id, state } = item;
-  const partial = Boolean(item.incomplete);
+  const partial = Boolean(item.incomplete) || (state === 'done' && isGone(item));
   const mark = { waiting: () => icon('clock', 18), running: () => h('span', { class: 'spinner', 'aria-hidden': 'true' }), failed: () => icon('alert', 18), done: () => icon(partial ? 'alert' : 'check', 18) }[state]();
   mark.classList.add('mark');
   const note = itemNote(item);
   const remove = t('batch_remove', { id });
   return h('li', { 'data-state': state, class: partial && 'is-partial' }, mark,
-    h('div', {}, h('a', { href: `https://arxiv.org/abs/${id}`, target: '_blank', rel: 'noreferrer', text: item.title || `arXiv:${id}` }), h('span', { class: note ? 'note' : 'note sr-only', text: note || t(`batch_${state}`) }), itemWays(item)),
+    h('div', {}, h('a', { href: `https://arxiv.org/abs/${id}`, target: '_blank', rel: 'noreferrer', text: item.title || `arXiv:${id}` }), itemFile(item), h('span', { class: note ? 'note' : 'note sr-only', text: note || t(`batch_${state}`) }), itemWays(item)),
     state !== 'running' && h('button', { class: 'icon-btn remove', title: remove, 'aria-label': remove, onclick: () => send('remove', { id }) }, icon('close', 15)));
 }
+
+const lastSaved = () => batch.items.findLast((x) => x.state === 'done' && files.get(x.downloadId));
 
 function renderQueue() {
   const { items, status, reason, folder } = batch;
@@ -95,6 +138,7 @@ function renderQueue() {
   const hopeless = items.filter((x) => x.state === 'failed' && isHopeless(x.code)).length;
   $('retry').classList.toggle('hidden', !over || failed === hopeless);
   $('retry').textContent = t('batch_retry_failed', { n: failed - hopeless });
+  $('show').classList.toggle('hidden', !over || !lastSaved());
   $('hopeless').classList.toggle('hidden', !over || !hopeless);
   $('hopeless').textContent = t(failed === hopeless ? 'batch_hopeless_all' : 'batch_hopeless', { n: hopeless });
   $('clear').classList.toggle('hidden', status === 'running' || running > 0);
@@ -224,6 +268,11 @@ async function init() {
   chrome.storage.sync.get({ themePreference: 'auto' }, (s) => applyThemePreference(s.themePreference));
 
   $('ids').addEventListener('input', renderForm);
+  $('skip').addEventListener('click', () => {
+    $('ids').value = findArxivIds($('ids').value).ids.filter((id) => !isSaved(id)).join('\n');
+    renderForm();
+    $('ids').focus();
+  });
   $('form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const { ids } = findArxivIds($('ids').value);
@@ -241,23 +290,27 @@ async function init() {
   $('continue').addEventListener('click', async () => send('start', { target: await saveKind() }));
   $('retry').addEventListener('click', async () => send('retry', { target: await saveKind() }));
   $('clear').addEventListener('click', () => send('clear'));
+  $('show').addEventListener('click', () => openSaved(lastSaved()));
+  chrome.downloads?.onChanged?.addListener(({ id, exists }) => { if (exists && files.has(id)) { files.set(id, exists.current); renderQueue(); } });
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes[BATCH_KEY]) return;
     batch = { ...batch, ...changes[BATCH_KEY].newValue };
+    for (const item of batch.items) if (item.state !== 'done') gone.delete(item.path);
     renderQueue();
     renderForm();
+    checkFiles();
     if (picks.length) renderPickCount();
     if (!revealQueue || !batch.items.length) return;
     revealQueue = false;
     $('queue').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
-  window.addEventListener('focus', () => { loadTarget(); loadTabs(); }); // 从设置页选完文件夹、又开了论文之后回来
+  window.addEventListener('focus', () => { loadTarget(); loadTabs(); checkFiles(); }); // 从设置页选完文件夹、又开了论文之后回来
   batch = { ...batch, ...(await chrome.storage.local.get(BATCH_KEY))[BATCH_KEY] };
   renderQueue();
   renderForm();
   const from = paperListUrl(new URLSearchParams(location.search).get('from'));
-  await Promise.all([loadTarget(), loadTabs(), from && bindPicker(from)]);
+  await Promise.all([loadTarget(), loadTabs(), checkFiles(), from && bindPicker(from)]);
 }
 
 init();

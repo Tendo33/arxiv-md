@@ -16,6 +16,9 @@ form { display: grid; gap: 10px; }
 form > label { font-size: var(--t-l); font-weight: 600; }
 form p { color: var(--ink-2); font-size: var(--t-m); text-wrap: pretty; }
 form p:empty { display: none; }
+.said { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.said:not(:has(p:not(:empty))) { display: none; }
+.said .link { min-height: 28px; font-size: var(--t-m); }
 textarea.field { min-height: 128px; padding: 12px 14px; font: 13.5px/1.7 var(--mono); }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .btn { min-height: 40px; padding-inline: 18px; font-variant-numeric: tabular-nums; }
@@ -56,7 +59,13 @@ textarea.field { min-height: 128px; padding: 12px 14px; font: 13.5px/1.7 var(--m
 #list a { display: inline-block; margin-block: -4px; padding-block: 4px; color: var(--ink); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
 #list a:hover { text-decoration: underline; }
 [data-state="waiting"] a { font-weight: 400; }
-.note { display: block; color: var(--ink-2); font-size: var(--t-s); line-height: 1.55; overflow-wrap: anywhere; }
+.note, .at { display: block; color: var(--ink-2); font-size: var(--t-s); line-height: 1.55; overflow-wrap: anywhere; }
+.file { display: flex; width: fit-content; align-items: baseline; gap: 6px; max-width: 100%; margin-left: -6px; padding: 3px 6px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font: inherit; font-size: var(--t-s); line-height: 1.55; text-align: start; cursor: pointer; }
+.file svg { flex: none; align-self: start; margin-top: 3px; }
+.file span { overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--control-line); text-underline-offset: 3px; }
+.file:hover { background: var(--fill); color: var(--ink); }
+#list .gone { color: var(--warn); }
+.gone .link { min-height: 0; padding: 0 4px; font-size: inherit; }
 .ways { display: flex; flex-wrap: wrap; gap: 0 16px; }
 #list .ways a { margin: 0; padding: 4px 0; font-size: var(--t-s); font-weight: 400; text-decoration: underline; text-decoration-color: var(--control-line); text-underline-offset: 3px; }
 #list .ways a:hover { text-decoration-color: currentColor; }

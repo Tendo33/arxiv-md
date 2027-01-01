@@ -73,6 +73,21 @@ const PAGES = {
     assert.ok(await failures.isVisible('#hopeless'));
     assert.equal(await failures.locator('#list .ways a').first().getAttribute('href'), 'https://arxiv.org/pdf/2401.00003');
     assert.deepEqual(await failures.locator('#list li').evaluateAll((rows) => rows.map((li) => li.dataset.state)), ['failed', 'failed', 'done']);
+    // 存好的文件点得开；真的删掉以后说明不在了
+    const fileId = await sw.evaluate(() => chrome.downloads.download({ url: 'data:text/markdown,hello', filename: 'e2e-open.md' }));
+    await failures.waitForFunction(async (id) => (await chrome.downloads.search({ id }))[0]?.state === 'complete', fileId, { timeout: 10000 });
+    await failures.evaluate((id) => {
+      chrome.downloads.show = (x) => { window.shown = x; };
+      return chrome.storage.local.set({ batchExport: { status: 'idle', reason: '', folder: '', items: [{ id: '2401.00001', title: 'Saved', state: 'done', path: 'e2e-open.md', target: 'download', downloadId: id }] } });
+    }, fileId);
+    await failures.click('#list .file');
+    assert.equal(await failures.evaluate(() => window.shown), fileId);
+    assert.ok(await failures.isVisible('#show'));
+    await sw.evaluate((id) => chrome.downloads.removeFile(id), fileId);
+    await failures.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await failures.waitForSelector('#list .gone', { timeout: 10000 });
+    assert.match(await failures.textContent('#list .gone'), /e2e-open\.md was moved or deleted/);
+    await failures.evaluate(() => chrome.runtime.sendMessage({ type: 'BATCH', op: 'clear' }));
     await failures.close();
 
     const paper = await ctx.newPage();

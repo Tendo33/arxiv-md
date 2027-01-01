@@ -293,8 +293,8 @@ async function runForPage({ url, id } = {}, info, work) {
       const { errorCode, error, downloadFailure, folder, pdfError } = result;
       throw Object.assign(new Error(error || ''), { code: errorCode, details: { downloadFailure, folder, pdfError } });
     }
-    const { filename, target, images, imagesFailed, incomplete, fromPdf } = result;
-    return { filename, target, images, imagesFailed, incomplete, fromPdf };
+    const { filename, target, downloadId, images, imagesFailed, incomplete, fromPdf } = result;
+    return { filename, target, downloadId, images, imagesFailed, incomplete, fromPdf };
   }, id);
   if (job.state === 'done' && job.result?.filename) remember({ title: info.title, ok: true, filename: result?.filename, downloadId: result?.downloadId });
   else if (job.state === 'failed' && !NOT_A_FAILURE.has(job.error.code)) remember({ title: info.title, ok: false });

@@ -36,7 +36,7 @@ test('图片没下全：说清楚，不当成完全成功', async () => {
   await ui.click('save');
   expect(ui.$('outcome').className).toContain('is-warn');
   expect(ui.text('outcome')).toContain('2');
-  expect(ui.text('again')).toBe('重新取一遍再存'); // 再按一次能补上的才这么说
+  expect(ui.text('again')).toBe('重新取一遍，另存一份'); // 再按一次能补上的才这么说
 });
 
 test('正文少了几节：保存时照实说，给出 PDF；提问时可以连 PDF 一起打开', async () => {
@@ -45,7 +45,7 @@ test('正文少了几节：保存时照实说，给出 PDF；提问时可以连 
   await ui.click('save');
   expect(ui.$('outcome').className).toContain('is-warn');
   expect(ui.text('outcome')).toContain('可能少了几节');
-  expect(ui.text('again')).toBe('再存一份'); // HTML 版本身缺的，再取也一样
+  expect(ui.text('again')).toBe('再存一份（不覆盖）'); // HTML 版本身缺的，再取也一样
   expect(ui.$('open-pdf').href).toMatch(/^https:\/\/arxiv\.org\/pdf\/\d/);
   await ui.click(ui.document.querySelector('[data-ask="core"]'));
   expect(create).not.toHaveBeenCalled();

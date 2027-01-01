@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Batch export: click a saved file to show it in its folder (a note in your notes folder opens in a tab). A file that was moved or deleted says so and can be exported again, papers saved before are announced before they make a second copy, and “Add open paper tabs” skips them.
+- After a save the popup offers “Show in folder”, which was missing here, and gives the name the file really got, such as “Title (1).md” for a second copy.
 - Asking about a PDF picks the right sections more often: author lists are no longer taken for headings, subheadings such as “3.3 fMRI-NF …” are recognised, references laid out below a two-column page stay under References with one line per reference, and an abstract without a heading counts as the abstract.
 - On the preview page, the big button now brings what the text lacks by itself: with a question chosen it reads “Copy and open ChatGPT and the PDF” (or the images), so the PDF is no longer easy to miss. Going with the text only is one click in the message below.
 - Text read out of a PDF keeps its shape: paragraphs start where the paper starts them and continue across pages, columns, figures and footnotes; bold subheadings are recognised again; hyphens that belong to a word (`pre-trained`, `state-of-the-art`) stay; a narrow sidebar on the first page no longer lands inside the abstract; bullets become lists; the appendix after the references is no longer swallowed by them.

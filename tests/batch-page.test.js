@@ -8,7 +8,7 @@ const HTML = fs.readFileSync(path.join(__dirname, '../src/ui/batch/batch.html'),
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 60); });
 const entry = (n, html = true) => `<dt><a href="/abs/2612.${n}">arXiv:2612.${n}</a> [<a href="/pdf/2612.${n}">pdf</a>${html ? `, <a href="/html/2612.${n}">html</a>` : ''}]</dt><dd><div class="list-title">Title: Paper ${n}</div></dd>`;
 
-async function open({ items = [], list = '', tabs = [], offscreen } = {}) {
+async function open({ items = [], list = '', tabs = [], offscreen, downloads } = {}) {
   jest.resetModules();
   const { window, document } = parseHTML(HTML);
   // linkedom 的 :checked 只看属性
@@ -27,6 +27,7 @@ async function open({ items = [], list = '', tabs = [], offscreen } = {}) {
       runtime: { sendMessage: async (message) => { sent.push(message); return {}; }, getURL: (x) => x, getManifest: () => ({ version: '0' }) },
       tabs: { query: async () => tabs, create: () => {} },
       offscreen,
+      downloads,
     },
   });
   require('../src/ui/batch/batch.js');
@@ -67,7 +68,7 @@ test('where PDFs can be read, a paper without HTML is one of the selected, and s
   page.fire(page.$('pickAll'), 'change');
   expect([...page.$('pickList').querySelectorAll('input')].map((box) => box.checked)).toEqual([true, true]);
   expect(page.$('pickList').textContent).toContain('the text of its PDF is used');
-  expect(document.body.textContent).toMatch(/A\.md · From the PDF; formulas and tables/);
+  expect(document.body.textContent).toMatch(/A\.md\s*From the PDF; formulas and tables/);
   expect(document.body.textContent).toMatch(/seems to be a scan.*MinerU or PaddleOCR/);
 });
 
@@ -143,4 +144,39 @@ test('open paper tabs are only offered as far as they fit', async () => {
   page.fire(page.$('tabs'), 'click');
   await settle();
   expect(page.added()[0].papers).toHaveLength(2);
+});
+
+test('a saved file can be shown in its folder; one that is gone says so and can be exported again; a second copy is announced', async () => {
+  const shown = [];
+  let changed;
+  const exists = { 1: true, 2: false };
+  const downloads = { show: (id) => shown.push(id), onChanged: { addListener: (fn) => { changed = fn; } }, search: async ({ id }) => (id in exists ? [{ id, exists: exists[id] }] : []) };
+  const done = (n, more) => ({ id: `2612.1000${n}`, title: `Paper ${n}`, state: 'done', path: `Paper ${n}.md`, ...more });
+  const page = await open({ downloads, tabs: [{ id: 5, url: 'https://arxiv.org/abs/2612.10001', title: '[2612.10001] Paper 1' }], items: [done(1, { downloadId: 1 }), done(2, { downloadId: 2 }), done(3, { downloadId: 3 }), done(4, { target: 'folder', path: 'Notes/Paper 4.md' }), done(5, { target: 'mcp', path: 'Vault/Paper 5.md' })] });
+  const rows = () => [...page.$('list').querySelectorAll('li')];
+  const file = (i) => rows()[i].querySelector('button.file');
+  page.fire(file(0), 'click');
+  expect(shown).toEqual([1]);
+  expect(file(0).getAttribute('aria-label')).toBe('Show in folder: Paper 1.md');
+  expect(rows()[1].textContent).toMatch(/Paper 2\.md was moved or deleted/);
+  expect([2, 4].map(file)).toEqual([null, null]); // the browser does not know them, or cannot reach them
+  expect(file(3).getAttribute('aria-label')).toBe('Open Notes/Paper 4.md');
+  page.fire(page.$('show'), 'click');
+  expect(shown).toEqual([1, 1]);
+  changed({ id: 1, exists: { current: false } });
+  expect(file(0)).toBeNull();
+  expect(page.$('show').classList.contains('hidden')).toBe(true);
+
+  page.fire(rows()[1].querySelector('.gone button'), 'click');
+  await settle();
+  expect(page.added()[0].papers).toEqual([{ id: '2612.10002', title: 'Paper 2' }]);
+
+  expect(page.$('tabs').classList.contains('hidden')).toBe(true); // the open paper is saved already
+  page.$('ids').value = '2612.10001\n2612.10009';
+  page.fire(page.$('ids'), 'input');
+  expect(page.$('found').textContent).toMatch(/Already saved: 1\./);
+  page.$('ids').focus = () => {};
+  page.fire(page.$('skip'), 'click');
+  expect(page.$('ids').value).toBe('2612.10009');
+  expect(page.$('skip').classList.contains('hidden')).toBe(true);
 });

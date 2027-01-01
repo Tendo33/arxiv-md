@@ -5,7 +5,7 @@
 import { createZip } from '@pdf-core/output/zip';
 import { folderStatus, safeSegment, saveToFolder } from '@utils/folder-store';
 import { wantsImages } from '@utils/save-panel';
-import { waitForDownload } from '@utils/blob-download';
+import { savedName, waitForDownload } from '@utils/blob-download';
 import { downloadBlob } from '@utils/chrome-downloads';
 import { localizeImages, IMAGE_DIR } from '@core/paper-images';
 import { paperFetch } from '@core/paper-cache';
@@ -71,7 +71,7 @@ export async function deliverNote({ markdown, filename, target, untilSaved = fal
   }
   if (!local.images.length) {
     const downloadId = await save(new Blob([local.markdown], { type: 'text/markdown;charset=utf-8' }), filename, { untilSaved, onProgress });
-    return { target: to, path: filename, downloadId, ...counts };
+    return { target: to, path: await savedName(downloadId, filename), downloadId, ...counts };
   }
   const stem = safeSegment(filename.replace(/\.md$/i, ''), 'paper');
   const zip = createZip([
@@ -79,5 +79,5 @@ export async function deliverNote({ markdown, filename, target, untilSaved = fal
     ...local.images.map((image) => ({ name: `${IMAGE_DIR}/${image.filename}`, data: image.data })),
   ]);
   const downloadId = await save(new Blob([zip], { type: 'application/zip' }), `${stem}.zip`, { untilSaved, onProgress });
-  return { target: to, path: `${stem}.zip`, downloadId, ...counts };
+  return { target: to, path: await savedName(downloadId, `${stem}.zip`), downloadId, ...counts };
 }
