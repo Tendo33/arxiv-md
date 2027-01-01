@@ -1,3 +1,4 @@
+import { KEPT_TAG_PREFIX } from './markdown-postprocess.js';
 import { resolvePaperAssetUrl } from './paper-assets.js';
 
 export function addAr5ivTurndownRules(turndownService, options = {}) {
@@ -14,6 +15,7 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
         return '\n\n' + tableToGfm(node, turndownService, mathMap) + '\n\n';
       }
       const clone = node.cloneNode(true);
+      keepCellFormatting(clone);
       [clone, ...clone.querySelectorAll('*')].forEach((el) => {
         el.removeAttribute('class');
         el.removeAttribute('id');
@@ -472,6 +474,23 @@ export function guessCodeLanguage(code) {
     }
   }
   return '';
+}
+
+const CELL_TAGS = { STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', CODE: 'code', SUP: 'sup', SUB: 'sub', A: 'a' };
+
+/** 论文用加粗标最好的成绩：HTML 表格里的加粗、斜体、代码、上下标和外部链接先改名 keep-*，
+ *  躲过 postProcessMarkdown 的标签清理，清理完由它改回来 */
+function keepCellFormatting(table) {
+  // 从里往外换，外层搬子节点时里层已经换好
+  Array.from(table.querySelectorAll('strong, b, em, i, code, sup, sub, a')).reverse().forEach((el) => {
+    const tag = CELL_TAGS[el.nodeName];
+    const href = el.getAttribute('href') || '';
+    if (!el.textContent.trim() || (tag === 'a' && !/^https?:\/\//.test(href))) return;
+    const kept = el.ownerDocument.createElement(`${KEPT_TAG_PREFIX}${tag}`);
+    if (tag === 'a') kept.setAttribute('href', href);
+    while (el.firstChild) kept.appendChild(el.firstChild);
+    el.replaceWith(kept);
+  });
 }
 
 function isEmptyTable(table) {

@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Merged tables (kept as HTML) now keep bold, italics, code, superscripts, subscripts and outside links; bold is how papers mark the best result.
 - Logos in front of a name in a table or its caption are left out. The page shows them one line high; in a note they came out at full size (often 640×640) in every row. Small pictures with a cell of their own, in front of a number or after a name stay.
 - Citations in supplementary material that has a reference list of its own are footnotes too, instead of bare numbers such as `[1]`. Doubled commas in author–year citations (“Manski,, 2004”, “Yang et al., (2024)”) are gone.
 - Links the authors wrote stay in the note: code, data and model pages in the text, in footnotes and in table cells, and the DOI and links of every reference. Before, only their text was kept, so a reference ended in “External Links: Link” with nothing to open. A link that shows its own address is written once, as `<https://…>`, without backslashes before underscores. Links to sections and figures of the same paper are still plain text.

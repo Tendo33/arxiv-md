@@ -9,6 +9,10 @@ const NON_TABLE_TAGS = [
 ];
 const NON_TABLE_TAG_RE = new RegExp(`<\\/?(?:${NON_TABLE_TAGS.join('|')})(?=[\\s/>])[^>]*>`, 'gi');
 
+/** HTML 表格单元格里要留下的标签带这个前缀，清理时不会被当成残留标签 */
+export const KEPT_TAG_PREFIX = 'keep-';
+const KEPT_TAG_RE = new RegExp(`<(\\/?)${KEPT_TAG_PREFIX}(?=(?:strong|em|code|sup|sub|a)[\\s>])`, 'g');
+
 export function postProcessMarkdown(markdown) {
   let result = markdown;
 
@@ -83,6 +87,7 @@ export function postProcessMarkdown(markdown) {
   // 清理多余空行后，再执行非表格 HTML 标签残留清理（预编译静态正则）
   result = result.replace(/\n{4,}/g, '\n\n\n');
   result = replaceOutsideProtected(result, (text) => text.replace(NON_TABLE_TAG_RE, ''));
+  result = result.replace(KEPT_TAG_RE, '<$1');
 
   return result;
 }
