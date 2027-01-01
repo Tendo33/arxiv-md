@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- On the preview page, tables with merged cells are easier to read: lines no longer stop halfway or change shade, rows of one group stand together, and groups in the header are underlined.
 - Underlined text stays underlined (`<u>`), in tables too: papers underline the second best result, and the caption says so, but the note had lost the lines. Struck-out text stays struck out. Letters underlined inside a word to spell an acronym are left plain, so the word can still be searched.
 - Tables with grouped headers say in every column which group it belongs to (“Total energy / Period 5”). Before, the group stood over its first column only and the second header row was an ordinary row of the table, so two columns called “Period 5” could not be told apart.
 - A table in a PDF that runs on to the next page is one table, with its header once. Before, the rows on the next page became loose text unless the page repeated the caption. Tables and figure captions placed after the references (an appendix without a heading) are kept; before, such tables were lost and their captions ended up in the last reference.
