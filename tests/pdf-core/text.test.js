@@ -32,3 +32,77 @@ test('取消以后不再读下一页', async () => {
   await expect(extractPages(pdf, { signal: stop.signal, onPage: (n) => { if (n === 2) stop.abort(); } })).rejects.toMatchObject({ code: 'canceled' });
   expect(pdf.getPage).toHaveBeenCalledTimes(2);
 });
+
+describe('段落、标题和断词', () => {
+  const W = 430; // 一整行的宽度
+  const line = (str, y, { x = 50, w = W, size = 10, bold = false, font = 'Body' } = {}) => ({ str, x, y, w, size, bold, font });
+  const md = (...pages) => layoutPdfText(pages.map((items) => page(items))).markdown;
+  const filler = (from, n = 6) => Array.from({ length: n }, (_, i) => line(`Filler line ${i} keeps the usual size and the usual left edge of this page,`, from - i * 12));
+
+  test('首行缩进开始新的一段', () => {
+    const text = md([...filler(700), line('and this is where it ends.', 628, { w: 130 }), line('The next paragraph is indented and goes on', 616, { x: 62, w: 418 }), line('for two lines.', 604, { w: 70 })]);
+    expect(text).toMatch(/where it ends\.\n\nThe next paragraph is indented and goes on for two lines\.$/);
+  });
+
+  test('一句话被换页、图注和脚注隔开：接回去，图注放在后面', () => {
+    const text = md([...filler(700), line('the sentence stops at the foot of', 628), line('1 A footnote in small type.', 90, { size: 7, w: 120 })], [line('Figure 1. A picture on top of the page.', 700, { size: 9 }), line('this page and ends here.', 600, { w: 120 }), ...filler(580)]);
+    expect(text).toContain('the sentence stops at the foot of this page and ends here.');
+    expect(text.indexOf('> **Figure 1**')).toBeGreaterThan(text.indexOf('ends here.'));
+  });
+
+  test('隔着单独成行的公式时不接，公式留在原来的位置', () => {
+    const text = md([...filler(700), line('the value is given by', 628, { w: 110 }), line('E = mc + b', 600, { x: 220, w: 60 }), line('where m is the mass.', 572, { w: 110 })]);
+    expect(text).toMatch(/given by\n\nE = mc \+ b\n\nwhere m is the mass/);
+  });
+
+  test('上标和下标不会自成一行，把一段话切开', () => {
+    const text = md([...filler(700), line('the norm of the vector x', 628, { w: 120 }), line('2', 632.5, { x: 171, w: 4, size: 6 }), line('i', 624.5, { x: 171, w: 3, size: 6 }), line('is small in every case.', 616, { w: 110 })]);
+    expect(text).toMatch(/the vector x[2i ]+is small in every case\.$/);
+  });
+
+  test('换行处的连字符：单词本来就有的留着，排版断开的去掉', () => {
+    const text = md([line('We use pre-trained and pre-computed models and a fine-tuned network on this task,', 700), line('a level that is right for a long constraint; the specific task we tested, left, to, right.', 688),
+      line('It is pre-', 676), line('tested and fine-', 664), line('tuned under a con-', 652), line('straint that is task-', 640), line('specific, read left-to-', 628), line('right with Kolmogorov-', 616), line('Arnold networks.', 604)]);
+    expect(text).toContain('It is pre-tested and fine-tuned under a constraint that is task-specific, read left-to-right with Kolmogorov-Arnold networks.');
+  });
+
+  test('粗体小标题：自成一行的是标题，后面接着正文的加粗', () => {
+    const text = md([...filler(700), line('and ends.', 628, { w: 50 }), line('Search strategy', 604, { w: 80, bold: true, font: 'Body-Bold' }), ...filler(592, 2), line('and ends.', 568, { w: 50 }),
+      line('Contributions', 544, { w: 70, bold: true, font: 'Body-Bold' }), line('We propose a method', 544, { x: 126, w: 354 }), line('that works.', 532, { w: 60 })]);
+    expect(text).toMatch(/\n### Search strategy\n\nFiller line 0/);
+    expect(text).toMatch(/\n\*\*Contributions\*\* We propose a method that works\.$/);
+  });
+
+  test('整段粗体的摘要、带单位编号的作者名单不当成标题', () => {
+    const bold = { bold: true, font: 'Body-Bold' };
+    const text = md([line('Ann Lee1, Bo Wu2 & Cy Ray3', 740, { ...bold, w: 200 }), ...[0, 1, 2, 3].map((i) => line(`Bold abstract line ${i} of a whole paragraph`, 716 - i * 12, bold)), ...filler(650)]);
+    expect(text).not.toMatch(/^#/m);
+  });
+
+  test('首页左边的窄边栏不会插进正文', () => {
+    const main = Array.from({ length: 12 }, (_, i) => line(`main ${i} text goes on`, 700 - i * 12, { x: 200, w: 350 }));
+    const side = Array.from({ length: 10 }, (_, i) => line(`side ${i} note`, 699 - i * 12, { x: 40, w: 148, size: 8, font: 'Side' }));
+    const text = md([...main, ...side]);
+    expect(text).toContain(Array.from({ length: 12 }, (_, i) => `main ${i} text goes on`).join(' '));
+    expect(text.indexOf('side 0')).toBeGreaterThan(text.indexOf('main 11'));
+  });
+
+  test('正文里的「Table 1」换到行首不是图注；圆点列表写成 Markdown 列表；原样印着的 ## 不是标题', () => {
+    const text = md([...filler(700), line('the numbers are listed in', 628), line('Table 1 and the text goes on.', 616, { w: 150 }), line('• First point', 592, { w: 70 }), line('• Second point', 580, { w: 75 }), line('## Question', 540, { w: 60 })]);
+    expect(text).not.toContain('> **Table 1');
+    expect(text).toContain('- First point\n- Second point');
+    expect(text).toContain('\\## Question');
+  });
+
+  test('字体真名带子集前缀也认得出粗体', async () => {
+    const pdf = { numPages: 1, getPage: async () => ({ getViewport: () => ({ width: 1, height: 1 }), getTextContent: async () => ({ items: [{ str: 'Methods', transform: [9, 0, 0, 9, 0, 0], width: 30, fontName: 'f1' }] }), getOperatorList: async () => {}, commonObjs: { get: () => ({ name: 'ABCDEF+NimbusRomNo9L-Medi' }) } }) };
+    const [{ items }] = await extractPages(pdf);
+    expect(items[0]).toMatchObject({ bold: true, font: 'NimbusRomNo9L-Medi' });
+  });
+});
+
+// 不带这个选项时 pdf.js 不给字体真名，粗体全认不出来，而且不报错
+test('打开 PDF 时要了字体真名', () => {
+  const source = require('fs').readFileSync(require('path').join(__dirname, '../../src/offscreen/pdf-text.js'), 'utf8');
+  expect(source).toMatch(/getDocument\(\{[^}]*fontExtraProperties: true/);
+});

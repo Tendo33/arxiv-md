@@ -78,7 +78,7 @@ async function run(lang, pdf, check) {
       async preview() {
         const tab = await sw.evaluate(async (url) => (await chrome.tabs.query({})).find((x) => x.url === url)?.id, page.url());
         const view = await ctx.newPage();
-        await view.goto(`${new URL(sw.url()).origin}/preview.html?tab=${tab}&url=${encodeURIComponent(page.url())}`);
+        await view.goto(`chrome-extension://${new URL(sw.url()).host}/preview.html?tab=${tab}&url=${encodeURIComponent(page.url())}`);
         return view;
       },
       opened: () => sw.evaluate(() => globalThis.e2eOpened), files: () => sw.evaluate(async () => (await chrome.downloads.search({})).length),

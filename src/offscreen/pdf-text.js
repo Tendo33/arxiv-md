@@ -48,8 +48,8 @@ async function download(url, signal, onBytes) {
 /** @returns {Promise<{ markdown: string, pages: number, read: number }>} read：读了前几页，太长的 PDF 不会全读 */
 export async function readPdfText(url, { signal, onBytes, onPage }) {
   const data = await download(url, signal, onBytes);
-  // 不执行 PDF 里的脚本、不用 eval 编译字体
-  const task = pdfjs.getDocument({ data, isEvalSupported: false, enableScripting: false, disableFontFace: true, verbosity: 0 });
+  // 不执行 PDF 里的脚本、不用 eval 编译字体；要字体真名（fontExtraProperties）才认得出粗体小标题
+  const task = pdfjs.getDocument({ data, isEvalSupported: false, enableScripting: false, disableFontFace: true, fontExtraProperties: true, verbosity: 0 });
   try {
     const pdf = await task.promise;
     const text = layoutPdfText(await extractPages(pdf, { signal, onPage }));
