@@ -57,9 +57,26 @@ test('没有数字的表也不误并', () => {
   expect(headed).toHaveLength(4);
 });
 
-test('表头后面的通栏小节照旧是一行；通栏标题只写一遍', () => {
+test('表头后面的通栏小节照旧是一行', () => {
   const out = table([['', 'Score*2'], ['Model', 'P', 'R'], ['Panel A*3'], ['A', '1', '2']]);
   expect(out[0]).toEqual(['Model', 'Score / P', 'Score / R']);
   expect(out[2]).toEqual(['Panel A', '', '']);
-  expect(table([['All results*3'], ['Model', 'P', 'R'], ['A', '1', '2']])[0]).toEqual(['All results', '', '']);
+});
+
+test('通栏标题提到表格上面，列名才是表头；下面分组的照旧逐列写明', () => {
+  expect(table([['All results*3'], ['Model', 'P', 'R'], ['A', '1', '2']])).toEqual([['**All results**'], [''], ['Model', 'P', 'R'], ['---', '---', '---'], ['A', '1', '2']]);
+  const out = table([['C1*3'], ['Ranking*3'], ['', 'Book*2'], ['Method', 'Recall', 'NDCG'], ['A', '1', '2']]);
+  expect(out.slice(0, 5)).toEqual([['**C1**'], [''], ['**Ranking**'], [''], ['Method', 'Book / Recall', 'Book / NDCG']]);
+});
+
+test('通栏的字下面不是列名，就留在原处', () => {
+  const card = [['Model details*2'], ['Developer', 'Meta AI'], ['Input', 'Text only'], ['Output', 'Text only']];
+  for (const rules of [[], [1, 2, 3]]) expect(table(card, { rules })[0]).toEqual(['Model details', '']);
+  expect(table([['Scores*3'], ['A', '1', '2'], ['B', '3', '4']])[0]).toEqual(['Scores', '', '']);
+});
+
+test('排版用的空行去掉，不拆开组名和小标题；有「⋮」的行留着', () => {
+  const out = table([['', 'Full*2'], ['', '', ''], ['Load', 'QPS', 'RSS'], ['A', '1', '2'], ['⋮', '⋮', '⋮'], ['', '', ''], ['B', '3', '4']]);
+  expect(out[0]).toEqual(['Load', 'Full / QPS', 'Full / RSS']);
+  expect(out.slice(2)).toEqual([['A', '1', '2'], ['⋮', '⋮', '⋮'], ['B', '3', '4']]);
 });

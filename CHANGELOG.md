@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- On the preview page a group that covers several columns is written once above them, as in the paper. The saved note keeps the full name in every column, for the AI.
+- A title across the whole table (“Panel A: …”) stands above the table, so the names of the columns are the header. Blank rows that only add space are left out; they used to separate a group from the columns under it.
 - Tables in PDFs lose and mix up less. Columns on the right no longer fall out of a table that spans both columns of the page; a p value written once for several rows has its own column instead of sticking to the number beside it; cells marked with a box no longer squeeze the other columns into one cell; two-column tables of participants and quotes are tables. Running text below a table, or on the page after it, no longer ends up inside the table.
 - Headings in PDFs are found more reliably. In papers with a long reference list the first line of every paragraph could become a heading; that is fixed. Numbered headings with a bar (“2.1 | Study Sites”, used by Wiley) are headings now, and so are the small sections after the text, such as data availability, ethics and supporting information, which used to run into the paragraph or the reference above them. A list of authors printed as large as the text stays out of the text.
 - On the preview page, tables with merged cells are easier to read: lines no longer stop halfway or change shade, rows of one group stand together, and groups in the header are underlined.

@@ -580,7 +580,7 @@ function namesColumns(grid, y, plain) {
   if (!next) return false;
   const numbers = (texts) => texts.filter((text) => NUMBER_CELL.test(text)).length * 2 >= texts.length;
   const inHead = (slots, test) => slots[test]((slot) => !slot || slot.cell.closest('thead'));
-  const ruled = (above, below) => hasRule(above, 'b') || hasRule(below, 't');
+  const ruled = (above, below) => hasRule(above, 'b') || hasRule(below, 't') || !!below.ruled;
   const above = ruled(grid[y - 1], row);
   const below = ruled(row, next);
   if (!above && (below || inHead(row, 'every'))) return true;
@@ -605,6 +605,37 @@ function headerRowCount(grid, plain) {
   return count;
 }
 
+/** 没有内容的行只是排版用的空隙：去掉，画在它上面的线算到下一行头上 */
+function withoutBlankRows(grid) {
+  const blank = (row) => row.every((slot) => !slot || (!slot.cell.textContent.trim() && !slot.cell.querySelector('img, svg, math')));
+  const rows = [];
+  let ruled = false;
+  for (const row of grid) {
+    if (blank(row)) { ruled = ruled || hasRule(row, 'b') || hasRule(row, 't'); continue; }
+    if (ruled) row.ruled = true;
+    ruled = false;
+    rows.push(row);
+  }
+  return rows.length ? rows : grid;
+}
+
+/** 开头几行是横跨全宽的标题（「Panel A: …」），列名在它们下面：标题不能占着表头。返回有几行 */
+function titleRowCount(grid, plain) {
+  let count = 0;
+  while (count < 3 && grid[count] && grid[count].length > 1 && isFullWidth(grid[count]) && plain(grid[count][0].cell)) count += 1;
+  const [names, next, after] = grid.slice(count);
+  if (!count || !next || isFullWidth(names)) return 0;
+  const textsOf = (row) => [...new Set(row.filter(Boolean).map((slot) => slot.cell))].map(plain).filter(Boolean);
+  const numbers = (texts) => texts.filter((text) => NUMBER_CELL.test(text)).length * 2 >= texts.length;
+  const grouped = names.some((slot) => isGroup(slot, names));
+  if ((textsOf(names).length < 2 && !grouped) || numbers(textsOf(names))) return 0;
+  // 下面那行确实是列名：在 thead 里、还分组、只有它下面画了线，或者再下面是数。「Model details」下面接一条条说明的不是
+  const ruled = (above, below) => !!below && (hasRule(above, 'b') || hasRule(below, 't') || !!below.ruled);
+  const isNames = names.every((slot) => !slot || slot.cell.closest('thead')) || grouped
+    || (ruled(names, next) && !ruled(next, after)) || (!isFullWidth(next) && textsOf(next.slice(1)).length > 0 && numbers(textsOf(next.slice(1))));
+  return isNames ? count : 0;
+}
+
 function tableToGfm(table, turndownService, mathMap) {
   // R1-03：公式在后面才还原，这里先把它的 | 转义成 \|（GFM 解析表格时会去掉这个反斜杠，渲染结果不变）
   if (mathMap) {
@@ -624,10 +655,12 @@ function tableToGfm(table, turndownService, mathMap) {
     }
     return texts.get(cell);
   };
-  const grid = tableGrid(table);
   const plain = (cell) => cell.textContent
     .replace(/MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END/g, (id) => mathMap?.get(id)?.latex ?? id)
     .replace(/\\[a-zA-Z]+/g, ' ').replace(/\s+/g, ' ').trim();
+  let grid = withoutBlankRows(tableGrid(table));
+  const titles = grid.slice(0, titleRowCount(grid, plain)).map((row) => textOf(row[0].cell));
+  grid = grid.slice(titles.length);
   const headers = headerRowCount(grid, plain);
   // 一组管几列就写几遍；通栏的标题只写一遍
   const header = headers === 1 && isFullWidth(grid[0])
@@ -637,6 +670,7 @@ function tableToGfm(table, turndownService, mathMap) {
       .filter(Boolean).join(' / '));
   const line = (cells) => `| ${cells.map((c) => c || ' ').join(' | ')} |`;
   return [
+    ...titles.flatMap((title) => [/\*\*/.test(title) ? title : `**${title}**`, '']),
     line(header),
     line(header.map(() => '---')),
     ...grid.slice(headers).map((row) => line(row.map((slot) => (slot?.owner ? textOf(slot.cell) : '')))),
