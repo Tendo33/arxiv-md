@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Papers from the 1990s written in plain TeX have sections again: lines such as “**1. Introduction**” and “*2.1. Bosonic Strings*” become headings, so picking sections and asking about parts work for them. A footnote no longer cuts the sentence it belongs to in two.
 - Pages with nothing to export no longer end at a dead end: an arXiv number that does not exist links to arXiv's search, and the last line stops saying that the right-click menu can export it.
 - On the preview page, the big button turns into “Copy again” once the AI site is open, and no longer opens another tab.
 - “No HTML version” is now “This paper only has a PDF”, and the popup shows the author's reason on a withdrawn paper. In the note, the Chinese word for withdrawn is now 已撤回 instead of 已撤稿, which means retracted by a journal.

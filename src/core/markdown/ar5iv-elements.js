@@ -1,6 +1,7 @@
 import { copyChildren } from '../../utils/dom.js';
 import logger from '../../utils/logger.js';
 import { resolvePaperAssetUrl } from './paper-assets.js';
+import { markStyledHeadings } from './plain-tex.js';
 
 /**
  * 代码清单（lstlisting）的文字：一行一个 .ltx_listingline，保留缩进。
@@ -23,6 +24,7 @@ function listingText(listing) {
  * 预处理：清理 ar5iv 特有元素
  */
 export function preprocessAr5ivElements(doc, options = {}) {
+  markStyledHeadings(doc);
   // 标题里的换行要留成空格，否则 Markdown 标题和 YAML 会被拆开
   doc.querySelectorAll('h1, h2, h3, h4, h5, h6, .ltx_title').forEach((heading) => {
     heading.querySelectorAll('br, .ltx_break').forEach((br) => {

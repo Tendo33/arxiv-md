@@ -21,6 +21,7 @@ import {
   preprocessReferences,
 } from './ar5iv-references.js';
 import { replaceDrawings } from './paper-drawings.js';
+import { joinAroundNotes } from './plain-tex.js';
 
 /**
  * 把已经解析好的 ar5iv 文档转成 Markdown。
@@ -31,6 +32,7 @@ export function convertAr5ivDocument(doc, options = {}) {
   replaceDrawings(doc, options.assetPageUrl);
   const { doc: cleanedDoc, mathMap } = preprocessMathElements(doc);
   preprocessReferences(cleanedDoc); // 在脚注之前：脚注正文里的引用也要换成占位符
+  joinAroundNotes(cleanedDoc);
   const footnotes = preprocessNotes(cleanedDoc);
   fixEmptyMailto(cleanedDoc);
   convertImageObjects(cleanedDoc);
