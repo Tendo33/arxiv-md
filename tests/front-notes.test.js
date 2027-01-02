@@ -37,3 +37,8 @@ test('ORCID 图标不在名字和逗号之间留空格', () => {
 test('标题里画成图的名字写出来', () => {
   expect(convert('', '<img src="a/yimu_wordmark.svg" alt="yimu wordmark" class="ltx_graphics">: Direct Your Avatar')).toContain('# yimu: Direct Your Avatar');
 });
+
+test('CCS 分类的两级之间写箭头，网页上只空了一格', () => {
+  const { document } = parseHTML(`<!doctype html><html><body><article class="ltx_document"><h1 class="ltx_title ltx_title_document">T</h1><span class="ltx_pubnotes">${pubnote('ccs', 'CCS', 'Information systems\u00a0Question answering')}${pubnote('ccs', 'CCS', 'Hardware\u00a0Robotics')}</span><p class="ltx_p">Text</p></article></body></html>`);
+  expect(convertAr5ivDocument(document, {})).toContain('CCS concepts: Information systems → Question answering; Hardware → Robotics');
+});

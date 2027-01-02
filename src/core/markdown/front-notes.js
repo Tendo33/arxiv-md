@@ -62,9 +62,11 @@ export function gatherFrontNotes(doc) {
   for (const note of notes) {
     const role = roleOf(note);
     const { span, mark, type, text } = contentOf(doc, note);
+    const levels = role === 'ccs' && note.textContent.replace(/^\s*CCS:\s*/, '').trim().split(/\u00a0\s*/).map(flat).filter(Boolean);
     if (LAYOUT.test(role) || UNFILLED.test(text) || NOBODY.test(text) || !/[\p{L}\d]{2}/u.test(text) || seen.has(text)) continue;
     seen.add(text);
     const name = NAMES[role] || (SENTENCE.test(role) ? '' : type && type[0].toUpperCase() + type.slice(1));
+    if (levels?.length > 1) span.textContent = levels.join(' → '); // 分类的两级之间，网页只空了一格
     const node = linked(doc, span, text, role);
     if (role === 'institutetext' && /^\d+$/.test(mark)) node.prepend(`${mark} `);
     // ACM 的会议写两遍，论文集名（booktitle）带简称和日期，有它就够；作者改过几次的，以最后一次为准
