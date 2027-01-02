@@ -22,6 +22,7 @@ import {
   preprocessNotes,
   preprocessReferences,
 } from './ar5iv-references.js';
+import { labelImages } from './figure-labels.js';
 import { replaceDrawings } from './paper-drawings.js';
 import { joinAroundNotes } from './plain-tex.js';
 
@@ -40,6 +41,7 @@ export function convertAr5ivDocument(doc, options = {}) {
   fixEmptyMailto(cleanedDoc);
   convertImageObjects(cleanedDoc);
   dropNameIcons(cleanedDoc);
+  labelImages(cleanedDoc);
   preprocessLists(cleanedDoc);
   preprocessAr5ivElements(cleanedDoc, options);
   preprocessTables(cleanedDoc, mathMap);

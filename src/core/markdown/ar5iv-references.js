@@ -324,7 +324,7 @@ export function convertImageObjects(doc) {
     if (!type.startsWith('image/') && !/\.(svg|png|jpe?g|gif|webp)(\?|#|$)/i.test(data)) return;
     const img = doc.createElement('img');
     img.setAttribute('src', data);
-    img.setAttribute('alt', node.getAttribute('aria-label') || node.getAttribute('title') || 'figure');
+    img.setAttribute('alt', node.getAttribute('aria-label') || node.getAttribute('title') || '');
     ['width', 'height'].forEach((side) => node.hasAttribute(side) && img.setAttribute(side, node.getAttribute(side)));
     node.replaceWith(img);
   });

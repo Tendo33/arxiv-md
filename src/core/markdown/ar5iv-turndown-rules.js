@@ -42,9 +42,7 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
   turndownService.addRule('arxivImages', {
     filter: 'img',
     replacement: (content, node) => {
-      let alt = node.getAttribute('alt') || 'image';
-      // LaTeXML 的占位说明没有信息量，换成图号
-      if (/^(refer to caption|figure|image|\[uncaptioned image\])$/i.test(alt.trim())) alt = figureLabel(node) || 'figure';
+      const alt = node.getAttribute('alt') || 'image';
       let src = node.getAttribute('src') || '';
 
       src = resolvePaperAssetUrl(src, assetPageUrl);
@@ -516,11 +514,6 @@ function isEmptyTable(table) {
 }
 
 const HAS_MATH_OR_CITE = /MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END|ARXIVMDCITE\d+END/;
-
-function figureLabel(node) {
-  const tag = node.closest('figure')?.querySelector('figcaption .ltx_tag');
-  return tag ? tag.textContent.replace(/\s+/g, ' ').replace(/[\s:.]+$/, '').trim() : '';
-}
 
 function cellSpan(cell) {
   return {

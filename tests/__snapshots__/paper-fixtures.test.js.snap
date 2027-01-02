@@ -148,15 +148,15 @@ In BNN literature, it is customary to assume the prior and the posterior both ha
 
 ## 3 Computing the Probabilistic Robustness for BNNs
 
-![(a)](https://arxiv.org/html/2401.11627v1/fixed_scale.svg)
+![Figure 1 (a)](https://arxiv.org/html/2401.11627v1/fixed_scale.svg)
 
 (a) Pure sampling.
 
-![(b)](https://arxiv.org/html/2401.11627v1/fixed_ratio.svg)
+![Figure 1 (b)](https://arxiv.org/html/2401.11627v1/fixed_ratio.svg)
 
 (b) PIE.
 
-![(c)](https://arxiv.org/html/2401.11627v1/dynamic_ratio.svg)
+![Figure 1 (c)](https://arxiv.org/html/2401.11627v1/dynamic_ratio.svg)
 
 (c) GIE.
 

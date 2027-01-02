@@ -24,7 +24,7 @@ test.each([
 
 test('段落里的小图不动', () => {
   const md = convertAr5ivDocument(parseHTML(`<!doctype html><html><body><article class="ltx_document"><p>${img()} Released weights.</p></article></body></html>`).document, { assetPageUrl: 'https://arxiv.org/html/2501.00001v1/' });
-  expect(md).toContain('![figure](');
+  expect(md).toContain('![openai](');
 });
 
 test('表格标题开头的 logo 也去掉', () => {
