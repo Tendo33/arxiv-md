@@ -80,3 +80,38 @@ test('排版用的空行去掉，不拆开组名和小标题；有「⋮」的�
   expect(out[0]).toEqual(['Load', 'Full / QPS', 'Full / RSS']);
   expect(out.slice(2)).toEqual([['A', '1', '2'], ['⋮', '⋮', '⋮'], ['B', '3', '4']]);
 });
+
+test('一格横跨几列的数据，每一列都写上', () => {
+  const out = table([['Setting', 'A', 'B', 'C'], ['Optimizer', 'AdamW*3'], ['Delay', '5*2', '7'], ['', '(0.045)*3']], { rules: [1] });
+  expect(out.slice(2)).toEqual([
+    ['Optimizer', 'AdamW', 'AdamW', 'AdamW'],
+    ['Delay', '5', '5', '7'],
+    ['', '(0.045)', '(0.045)', '(0.045)'],
+  ]);
+});
+
+test('跨着第一列的是行名，只写一遍', () => {
+  const out = table([['Kind', 'Name', 'P', 'R'], ['x', 'y', '1', '2'], ['Average*2', '3', '4']], { rules: [1] });
+  expect(out[3]).toEqual(['Average', '', '3', '4']);
+});
+
+test('中间一行小标题放在行首', () => {
+  const out = table([['Model', 'P', 'R'], ['', 'GPT-2 Medium*2'], ['A', '1', '2']], { rules: [1, 2] });
+  expect(out[2]).toEqual(['GPT-2 Medium', '', '']);
+});
+
+test('左右并排的小标题不往左挪，太长的也不逐列重复', () => {
+  const title = 'Lines used for silicon in the optical range';
+  const out = table([['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k'], ['', '', '', '', '', '', `${title}*5`]], { rules: [1] });
+  expect(out[2]).toEqual(['', '', '', '', '', '', title, '', '', '', '']);
+});
+
+test('表头折成几行：按原文第一条横线合成一行', () => {
+  const rows = [['Method', 'DUC1', 'DUC2'], ['', '(0.25m, 10) / (0.5m, 10)*2'], ['A', '30.3 / 48.5', '23.7 / 38.2'], ['B', '44.9 / 66.2', '46.0 / 74.0']];
+  const out = table(rows, { rules: [0, 2] });
+  expect(out[0]).toEqual(['Method', 'DUC1 / (0.25m, 10) / (0.5m, 10)', 'DUC2 / (0.25m, 10) / (0.5m, 10)']);
+  expect(out).toHaveLength(4);
+  // 下面没有横线、或者第二行是数：不当表头
+  expect(table(rows, { rules: [0] })[0]).toEqual(['Method', 'DUC1', 'DUC2']);
+  expect(table([['Method', 'P', 'R'], ['A', '1*2'], ['B', '2', '3']], { rules: [0, 2] })[0]).toEqual(['Method', 'P', 'R']);
+});

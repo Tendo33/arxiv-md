@@ -93,6 +93,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- arXiv tables: a value that spans several columns is written in each of them, instead of only the first with the rest left blank (“Optimizer: AdamW” for eight datasets). Labels between rows start at the first column, and a header folded over several lines becomes one header row.
 - PDFs: the line with the words of a figure is short enough to read. The numbers along the axes, stray marks and words printed in every panel are left out; values on bars, counts in flow charts and years stay. Two thirds of its former length, and no word is lost.
 - PDFs, preview: numbers in square brackets that are printed inside a figure (“KAN [2,10,1]”) are no longer taken for references.
 - Preview page: formulas are set the way the paper sets them. The lines of a derivation stand under each other at their “=”; an arrow is as long as what is written on it, and the writing no longer runs into the next one; “−x” is no longer spaced like a subtraction; “log N” is not “logN”; two fractions side by side have two lines; frames, struck-out terms and the lines of an array are drawn. Exported notes do not change.

@@ -565,6 +565,10 @@ function tableGrid(table) {
 
 const NUMBER_CELL = /^[^\p{L}]*\d[^\p{L}]*(?:[kKMB%sx×]|ms|pp)?[^\p{L}]*$/u;
 
+const MAX_HEADING = 40;
+/** 每列抄一遍后一共多长：再长就只写一遍，不然一行小标题能把表撑得没法看 */
+const MAX_REPEATED = 200;
+
 const isFullWidth = (row) => row.every((slot) => slot && slot.cell === row[0]?.cell);
 const isGroup = (slot, row) => !!slot?.top && cellSpan(slot.cell).cs > 1 && !isFullWidth(row);
 const hasRule = (row, side) => row.every((slot) => !slot || (slot.cell.getAttribute('class') || '').split(/\s+/)
@@ -598,6 +602,17 @@ function namesColumns(grid, y, plain) {
     || numbers(next.filter((slot, x) => slot?.owner && under.includes(row[x])).map((slot) => plain(slot.cell)));
 }
 
+/** 表头的话太长，在原文里折成了几行（「Firm value」下一行「(%)」）：几行之间没有横线，第一条横线画在最后一行下面 */
+function foldedHeaderRows(grid, plain) {
+  const ruled = (y) => hasRule(grid[y - 1], 'b') || hasRule(grid[y], 't') || !!grid[y].ruled;
+  let end = 1;
+  while (end < grid.length && !ruled(end)) end += 1;
+  if (end < 2 || end > 4 || end >= grid.length) return 1;
+  const rows = grid.slice(0, end);
+  const isText = (row) => row.every((slot) => !slot || (!NUMBER_CELL.test(plain(slot.cell)) && plain(slot.cell).length <= MAX_HEADING));
+  return !rows.some(isFullWidth) && rows.slice(1).some((row) => row.some((slot) => isGroup(slot, row))) && rows.every(isText) ? end : 1;
+}
+
 /** GFM 只有一行表头：纵向合并的、下面还分小标题的多行表头要合成一行，否则看不出一组管哪几列 */
 function headerRowCount(grid, plain) {
   const isHeader = (row) => row.every((slot) => !slot || slot.cell.nodeName === 'TH');
@@ -608,7 +623,7 @@ function headerRowCount(grid, plain) {
     && !grid.slice(1, count).every((_, i) => namesColumns(grid, i + 1, plain))) return 1;
   while (count + 1 < grid.length && grid[count - 1].some((slot) => isGroup(slot, grid[count - 1]))
     && namesColumns(grid, count, plain)) count += 1;
-  return count;
+  return Math.max(count, foldedHeaderRows(grid, plain));
 }
 
 /** 没有内容的行只是排版用的空隙：去掉，画在它上面的线算到下一行头上 */
@@ -640,6 +655,22 @@ function titleRowCount(grid, plain) {
   const isNames = names.every((slot) => !slot || slot.cell.closest('thead')) || grouped
     || (ruled(names, next) && !ruled(next, after)) || (!isFullWidth(next) && textsOf(next.slice(1)).length > 0 && numbers(textsOf(next.slice(1))));
   return isNames ? count : 0;
+}
+
+/** 表身的一行。一格横跨几列，就是这几列都是它：只写在第一列，后面几列看着像缺数据 */
+function bodyRow(row, textOf, plain) {
+  const cells = row.map((slot) => (slot?.owner ? textOf(slot.cell) : ''));
+  const filled = cells.flatMap((text, x) => (text ? [x] : []));
+  const [x] = filled;
+  // 整行只有一格有字、从中间一直跨到最右：是下面几行的小标题，和通栏的一样放在行首
+  if (filled.length === 1 && x > 0 && isGroup(row[x], row) && cellSpan(row[x].cell).cs > x && !NUMBER_CELL.test(plain(row[x].cell)) && row.slice(x).every((slot) => slot?.cell === row[x].cell)
+    && row.slice(0, x).every((slot) => !slot || slot.top)) return cells.map((_, i) => (i ? '' : cells[x]));
+  // 跨着第一列的是这一行的名字，写一遍就够
+  return cells.map((text, i) => {
+    const slot = row[i];
+    if (text || !isGroup(slot, row) || slot.cell === row[0]?.cell) return text;
+    return plain(slot.cell).length * cellSpan(slot.cell).cs <= MAX_REPEATED && !slot.cell.querySelector('img, svg') ? textOf(slot.cell) : '';
+  });
 }
 
 function tableToGfm(table, turndownService, mathMap) {
@@ -679,6 +710,6 @@ function tableToGfm(table, turndownService, mathMap) {
     ...titles.flatMap((title) => [/\*\*/.test(title) ? title : `**${title}**`, '']),
     line(header),
     line(header.map(() => '---')),
-    ...grid.slice(headers).map((row) => line(row.map((slot) => (slot?.owner ? textOf(slot.cell) : '')))),
+    ...grid.slice(headers).map((row) => line(bodyRow(row, textOf, plain))),
   ].join('\n');
 }
