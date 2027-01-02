@@ -9,29 +9,15 @@ import { buildArxivBibtex } from '../bibtex.js';
 import { assertSavableMarkdown } from '@pdf-core/output/pre-save';
 import { buildFrontMatter } from '../export-options.js';
 import { markWithdrawn } from '../withdrawn.js';
+import { authorsOnPage, settleTitle } from './paper-title.js';
 import { assessIntegrity, measureMarkdown, measureSource } from './integrity.js';
 
 /** 去掉页面外壳，取出标题、摘要预览和正文 HTML */
-export function cleanHtml(html) {
+export function cleanHtml(html, knownTitle = '') {
   try {
     const { document } = parseHTML(html);
     // AF3-01：在删节点之前统计页面章节和正文量，供导出后核对完整性
     const integritySource = measureSource(document);
-
-    // 提取标题
-    let title = '';
-    const titleSource = document.querySelector(
-      '.ltx_title.ltx_title_document, h1.ltx_title, .ltx_title',
-    );
-    // 在副本上去掉 pubnotes 取纯标题；原节点保留，内容脚本会把 pubnotes 转成脚注
-    const titleEl = titleSource ? titleSource.cloneNode(true) : null;
-    if (titleEl) {
-      titleEl.querySelectorAll('.ltx_pubnotes, .ltx_note').forEach((note) => note.remove());
-      titleEl.querySelectorAll('br, .ltx_break').forEach((br) => {
-        br.replaceWith(document.createTextNode(' '));
-      });
-      title = titleEl.textContent.replace(/\s+/g, ' ').trim();
-    }
 
     // 提取摘要（完整提取所有段落）
     let excerpt = '';
@@ -86,6 +72,7 @@ export function cleanHtml(html) {
       mainContent.querySelectorAll(selector).forEach((el) => el.remove());
     });
 
+    const title = settleTitle(mainContent, knownTitle);
     const content = mainContent.innerHTML;
     logger.debug('ar5iv content extracted:', {
       title,
@@ -97,15 +84,6 @@ export function cleanHtml(html) {
     logger.error('HTML cleaning failed:', error);
     throw error;
   }
-}
-
-/** 作者节点里混着脚注和角标：没有外部元数据时从页面取，只要人名 */
-function authorsFromHtml(html) {
-  const { document } = parseHTML(html);
-  return Array.from(document.querySelectorAll('.ltx_authors .ltx_personname')).map((el) => {
-    el.querySelectorAll('.ltx_note, sup, .ltx_contact, .ltx_author_notes').forEach((x) => x.remove());
-    return el.textContent.replace(/\s+/g, ' ').trim();
-  }).filter((name) => name && name.length < 80);
 }
 
 function htmlToMarkdown(content, assetPageUrl) {
@@ -120,13 +98,13 @@ function htmlToMarkdown(content, assetPageUrl) {
  * @returns {{ markdown: string, title: string, excerpt: string, integrity: object, authors: string[]|string }}
  */
 export function convertPaperHtml({ html, arxivId, source, pageUrl, paperInfo = {}, includeMetadata = true, exportOptions = {} }) {
-  const cleaned = cleanHtml(html);
+  const cleaned = cleanHtml(html, paperInfo.title);
   const body = htmlToMarkdown(cleaned.content, pageUrl);
   // AR-02：共用写前检查。转出来没有正文就抛 EMPTY_RESULT，由调用方换下一个来源
   assertSavableMarkdown(body, { provider: source });
   const integrity = assessIntegrity(cleaned.integritySource, measureMarkdown(body));
   const title = cleaned.title || paperInfo.title || '';
-  const authors = paperInfo.authors?.length ? paperInfo.authors : authorsFromHtml(html);
+  const authors = paperInfo.authors?.length ? paperInfo.authors : authorsOnPage(parseHTML(html).document);
   const parts = [markWithdrawn(body, paperInfo.withdrawn, arxivId)];
   if (includeMetadata) {
     parts[0] = `${buildFrontMatter({

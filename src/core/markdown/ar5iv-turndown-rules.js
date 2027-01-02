@@ -251,7 +251,7 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
   turndownService.addRule('arxivBold', {
     filter: (node) => {
       return (
-        node.classList &&
+        node.classList && !/^H[1-6]$/.test(node.nodeName) && // 粗体、斜体的标题还是标题
           (node.classList.contains('ltx_font_bold') ||
             node.classList.contains('ltx_text_bold'))
       );
@@ -266,7 +266,7 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
   turndownService.addRule('arxivItalic', {
     filter: (node) => {
       return (
-        node.classList &&
+        node.classList && !/^H[1-6]$/.test(node.nodeName) && // 粗体、斜体的标题还是标题
           (node.classList.contains('ltx_font_italic') ||
             node.classList.contains('ltx_emph'))
       );

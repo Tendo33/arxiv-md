@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- arXiv notes carry the paper’s own title. Papers that lay out their first page themselves were saved, file name included, as “1 Introduction” or “Abstract”; the title of the abstract page is used, or the large line at the top, and every note starts with it. Headings set in bold or italic are headings again, so sections show up in the outline and can be picked. Without data from arXiv, authors written in one box are told apart.
 - Preview page: in lists inside a table cell (“•”, “-”, “1.”, “(a)”), wrapped words stand below the first word instead of below the mark. Copied text and the exported note are not changed.
 - Preview page: formulas right next to a letter or digit (“0.80$\pm0.005$”, “the $i$th”, “1.5e$-3$”) are shown as formulas; prices stay as they are. The exported note is not changed.
 - References of arXiv’s web pages keep the year when the page prints it only in the label (“Deser (1970)”); arXiv numbers and DOIs are shown and can be clicked instead of “External Links: 2409.17866, Document”, each paper once; the page’s own “Cited by: §1” is left out.
