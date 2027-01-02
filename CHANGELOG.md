@@ -77,6 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The preview page has questions to ask an AI. Choose one or write your own: the sections it needs get ticked, and “Copy for AI” copies the question, those sections and a list of what was left out. Everything happens in the browser. Copying and saving without a question work as before.
 
 ### Changed
+- Diagrams drawn in the paper's own page (TikZ, xy-pic) are shown as pictures in the preview instead of a link and a list of words. Copied and saved notes are unchanged.
 - While a question is being prepared, the popup and the card on the page say which site opens next. Links that would close the popup and lose the question or copy are off until it is done. On the page only the card turns, not the round button as well.
 - The preview page no longer strikes through what you left out. Open a left-out part to read it without ticking it, then include it with one click. The line at the top says what is picked and what the whole is, for example “52 of 86 parts · ~31k of ~53k tokens”. In English, the popup now says “View & pick parts” and “Save images”.
 - The extension is about half the size it was: the background script went from 919 to 405 KB, and the script added to arXiv pages from 200 to 119 KB. It is built for the browsers it supports instead of ones from 2015, and a CSS parser it never used is left out. Exported Markdown is unchanged.
@@ -88,6 +89,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Saving with images: a formula with several diagrams no longer gets every diagram at each of its links.
 - The panels of one figure stand side by side, in the rows they have in the paper, with their description underneath. They used to be one long column, up to 96 pictures high. In notes they are a small table of pictures; on the preview page a click opens a picture in full size.
 - Tables that arXiv builds without real table markup are tables again. When their rows had a header or body wrapper, the whole table became one run-on paragraph of numbers; scaled-down and bold tables were hit most.
 - Every picture says which figure it is. Panels are “Figure 3 (a)” instead of only “(a)”, and pictures inside tables or above their caption have their number instead of the word “figure”. Logos without a number go by their file name. Only these descriptions change in exported notes.

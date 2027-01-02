@@ -9,6 +9,8 @@ import storage from '@utils/storage';
 import { arxivApiUrl } from '@core/arxiv-api';
 import { exportArxivPaper } from '@core/paper-export';
 import { paperFetch } from '@core/paper-cache';
+import { loadDrawings } from '@core/paper-images';
+import { PAPER_PAGE } from '@core/drawing-links';
 import { LOADS_KEY } from '@core/paper-loads';
 import { extractArxivId } from '@core/arxiv-ids';
 import { API } from '@config/constants';
@@ -119,6 +121,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   case 'SAVE_NOTE':
     if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('SAVE_NOTE');
     handleSaveNote(message.data, sendResponse);
+    return true;
+
+  case 'PAPER_DRAWINGS':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('PAPER_DRAWINGS');
+    handlePaperDrawings(message.data, sendResponse);
     return true;
 
   case 'FETCH_ARXIV_API':
@@ -366,6 +373,17 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
 }
 
 /** 预览页里挑好的内容：已经是 Markdown，只差保存 */
+/** 预览页要把图画出来：论文已经下好了，从那一份里取 */
+async function handlePaperDrawings({ page, ids }, sendResponse) {
+  try {
+    if (!PAPER_PAGE.test(page)) throw new Error(`Not a paper: ${page}`);
+    sendResponse({ success: true, drawings: await loadDrawings(page, ids, { fetchPaper: paperFetch }) });
+  } catch (error) {
+    logger.warn('Drawings not loaded:', error);
+    sendResponse({ success: false, error: error.message });
+  }
+}
+
 async function handleSaveNote({ markdown, filename, title, target }, sendResponse) {
   try {
     const saved = await deliverNote({ markdown, filename, target });

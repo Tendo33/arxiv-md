@@ -17,7 +17,8 @@ const AUTHOR = 'https://arxiv.org/a/doe_j_1';
 const LIST = 'https://arxiv.org/list/cs.CL/new';
 const entry = (n) => `<dt><a href="/abs/2612.${n}">arXiv:2612.${n}</a> [<a href="/pdf/2612.${n}">pdf</a>, <a href="https://arxiv.org/html/2612.${n}v1">html</a>]</dt><dd><div class="list-title mathjax">Title: Paper ${n}</div><div class="list-authors">Jane Doe</div></dd>`;
 const PAGES = {
-  [PAPER]: fs.readFileSync(path.join(root, 'tests/fixtures/papers/2305.18290.html'), 'utf8'),
+  // 样本里没有直接画在网页上的图，补一张
+  [PAPER]: fs.readFileSync(path.join(root, 'tests/fixtures/papers/2305.18290.html'), 'utf8').replace('</h2>', '</h2><div class="ltx_para"><p class="ltx_p"><svg id="e2e.pic1" class="ltx_picture" width="150" height="90" viewBox="0 0 150 90"><g><path d="M 0 0 L 90 90" stroke="#000"></path><foreignObject width="20" height="9"><span>Input</span></foreignObject><foreignObject x="90" y="70" width="20" height="9"><span>Output</span></foreignObject></g></svg></p></div>'),
   [SECOND]: fs.readFileSync(path.join(root, 'tests/fixtures/papers/2305.18290.html'), 'utf8'),
   [AUTHOR]: `<dl><div class="mathjax">${entry(10001)}</div><div class="mathjax">${entry(10002)}</div></dl>`,
   [LIST]: `<dl>${Array.from({ length: 130 }, (_, i) => entry(20001 + i)).join('')}</dl>`,
@@ -105,6 +106,11 @@ const PAGES = {
     await preview.waitForFunction((n) => [...document.querySelectorAll('article > section')].slice(1).filter((s) => s.childElementCount > 1).length === n, total, { timeout: 20000 });
     assert.equal(await preview.locator('.katex-error').count(), 0);
     assert.ok(await preview.locator('article math').count() > 5);
+    // 示意图画出来了，不是一个链接
+    const drawing = preview.locator('article a.drawing img');
+    await drawing.first().waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(await drawing.first().getAttribute('alt'), 'Diagram: Input · Output');
+    assert.equal(await drawing.first().evaluate((img) => img.decode().then(() => img.naturalWidth)), 150);
     // 正文里的引用：真鼠标点一下，就地看到那条文献，页面不动；Esc 收起
     const cite = preview.locator('article section a.cite').first();
     await cite.scrollIntoViewIfNeeded();

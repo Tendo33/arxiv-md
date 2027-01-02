@@ -1,7 +1,5 @@
-/** 从论文 HTML 里取出直接画在网页上的图，做成能单独打开的 SVG。链接由 markdown/paper-drawings.js 写进正文 */
+/** 从论文 HTML 里取出直接画在网页上的图，做成能单独打开的 SVG。链接由 markdown/paper-drawings.js 写进正文，认法见 drawing-links.js */
 import { parseHTML } from 'linkedom';
-
-export const DRAWING_LINK = /\[(Diagram[^\]]*)\]\((https:\/\/(?:arxiv\.org|ar5iv\.labs\.arxiv\.org)\/html\/[^)\s#]+)#([^)\s]+)\)/g;
 
 const SVG = 'http://www.w3.org/2000/svg';
 const MATHML = 'http://www.w3.org/1998/Math/MathML';
