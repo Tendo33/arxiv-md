@@ -92,6 +92,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Preview page: formulas are set the way the paper sets them. The lines of a derivation stand under each other at their “=”; an arrow is as long as what is written on it, and the writing no longer runs into the next one; “−x” is no longer spaced like a subtraction; “log N” is not “logN”; two fractions side by side have two lines; frames, struck-out terms and the lines of an array are drawn. Exported notes do not change.
 - Diagrams: labels sit where the paper puts them. Arrows no longer run through their labels, rows of a commutative diagram line up with their arrows, and legends stay in their box. In the preview and in saved pictures.
 - Saving with images: a formula with several diagrams no longer gets every diagram at each of its links.
 - The panels of one figure stand side by side, in the rows they have in the paper, with their description underneath. They used to be one long column, up to 96 pictures high. In notes they are a small table of pictures; on the preview page a click opens a picture in full size.
