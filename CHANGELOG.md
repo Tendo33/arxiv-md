@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Popup: with “More” unfolded, the questions and the box for your own question stay in view without scrolling, also when a long result is shown. The Tab key goes from “More” to what it unfolded, and only then to “Recent”. If you left it open last time and there is no room for it now, it waits folded.
 - Preview page: with text selected, one press of Tab reaches “Ask about this”; Shift+Tab goes back with the selection kept, Esc puts it away. It used to stand behind every link in the rest of the text, more than 150 presses in a long paper.
 - The quote of what you are asking about shows formulas as they read, with real subscripts, instead of `$d_{k}$`. What goes to the AI still has the TeX.
 - The guide after installing shows what a question copies, before you ask one: the question, a few real lines of the example page with a formula or a figure from it, and the note about what was left out. The README shows the same.
