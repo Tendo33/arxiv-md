@@ -261,6 +261,7 @@ const fullRows = (rows) => rows.filter((r) => r.filter(Boolean).length >= Math.m
 
 /** 前 n 行按列合成一行，去掉空白：同一个表头，这一页折成两行、那一页写在一行，也算一样 */
 const headKey = (rows, n) => rows[0].map((_, k) => rows.slice(0, n).map((r) => r[k] || '').join('')).join('\u0001').replace(/\s+/g, '').toLowerCase();
+const headText = (rows, n) => rows.slice(0, n).flat().join('').replace(/\s+/g, '').toLowerCase(); // 横跨几列的那一格，两页可能落在不同的列
 const HEAD_ROWS = [3, 2, 1];
 
 /** 表格写到页边时把页眉页脚也读了进来：从外头去掉。读的时候留着它，挨着页脚的小标题才不会被当成表格外的字 */
@@ -305,7 +306,7 @@ function continuation(pages, at, { lines, rows }, { linesOf, body, isMargin }) {
   const low = Math.min(...found.lines.map((l) => l.y));
   if (next.segs.some((o) => o.y > low && ANY_CAPTION.test(o.text))) return null; // 「Table 4. Cont.」写在表格左边或上面：有自己的表注
   // 表头又印了一遍
-  const skip = HEAD_ROWS.find((n) => n < found.table.length && HEAD_ROWS.some((m) => m < rows.length && headKey(found.table, n) === headKey(rows, m))) || 0;
+  const skip = HEAD_ROWS.find((n) => n < found.table.length && HEAD_ROWS.some((m) => m < rows.length && (headKey(found.table, n) === headKey(rows, m) || (n === m && headText(found.table, n) === headText(rows, m))))) || 0;
   return { rows: found.table.slice(skip), lines: found.lines, items: new Set(found.lines.flatMap((l) => l.items)) };
 }
 
@@ -382,6 +383,17 @@ export function findTables(pages, { linesOf, body, font, isMargin = () => false 
     }
   }
   return out;
+}
+
+const NOTE = /^(?:<sup>(?:[a-z]|\d{1,2}|[*†‡§]+)<\/sup>|[*∗†‡§]|(?:notes?|abbreviations?|sources?|model summary)\b|https?:\/\/doi\.org\/\S+$)/i;
+const SHORT_FORMS = /^[\p{L}\d-]{1,12}(?:, |: | ?= ?)\p{L}[^;]*; ?[\p{L}\d-]{1,12}(?:, |: | ?= ?)\p{L}/u; // 「FGDs, focus group discussions; IDIs, in-depth interviews.」
+const isNote = ([first, ...rest]) => rest.length > 0 && Boolean(first) && rest.every((c) => !c) && (first.length >= 90 || NOTE.test(first) || SHORT_FORMS.test(first));
+
+/** 表格底线下面的注释也读成了行：只有第一格有字、又像注释的最后几行，写到表格下面 */
+export function splitNotes(rows) {
+  let n = rows.length;
+  while (n > 2 && isNote(rows[n - 1])) n -= 1;
+  return { rows: rows.slice(0, n), notes: rows.slice(n).map(([text]) => text) };
 }
 
 /** Markdown 表格：第一行当表头 */

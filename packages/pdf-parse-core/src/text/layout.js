@@ -13,7 +13,7 @@ import { bareUrls, linksOfRefs, mendUrls, withLinks } from './ref-links.js';
 import { isNextRef, refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
-import { findTables, tableMarkdown } from './tables.js';
+import { findTables, splitNotes, tableMarkdown } from './tables.js';
 import { linkWords } from './word-links.js';
 
 const HEADING_MAX_CHARS = 120;
@@ -111,17 +111,45 @@ function boldLead(parts) {
   return /:$/.test(other) && ABSTRACT_LEAD.test(other.slice(0, -1)) ? other : '';
 }
 
+const MARK = /^\s*(?:[a-z]|\d{1,2}|[*∗†‡§¶]{1,3})(?:\s*,\s*(?:[a-z]|\d{1,2}))*\s*$/;
+
+/** 紧贴着一个大一点的字、又比它高的小标记：不自己定行，跟着那个字走。[标记, 那个字] */
+function anchored(items) {
+  const big = items.filter((it) => it.str.trim());
+  return new Map(big.filter((it) => MARK.test(it.str)).map((it) => [it, big.find((o) => {
+    const up = (it.y - o.y) / o.size;
+    return o.size > it.size * 1.1 && up > 0.2 && up < 0.6 && !MARK.test(o.str) && (Math.abs(o.x - it.x - (it.w || 0)) < o.size * 0.15 || Math.abs(it.x - o.x - (o.w || 0)) < o.size * 0.15);
+  })]).filter(([, o]) => o));
+}
+
+/** 表格注释的字母、作者单位的编号抬得太高，或者和字之间隔着一段空白，会自成一行：接回右下方紧挨着的那一行 */
+function withMarks(lines) {
+  const alone = lines.filter((l) => l.items.some((it) => it.str.trim()) && l.items.every((it) => !it.str.trim() || MARK.test(it.str)));
+  for (const line of alone) {
+    for (const it of line.items.filter((o) => o.str.trim())) {
+      const end = it.x + (it.w || 0);
+      const own = lines.find((l) => !alone.includes(l) && l.y < it.y - l.size * 0.2 && l.y > it.y - l.size * 0.6
+        && l.items.some((o) => o.str.trim() && o.size > it.size && o.x > end - 1 && o.x - end < o.size * 1.5)
+        && !l.items.some((o) => o.str.trim() && o.x < it.x && o.x + (o.w || 0) > it.x - o.size * 1.5));
+      if (own) { own.items.push(it); line.items = line.items.filter((o) => o !== it); }
+    }
+  }
+  return lines.filter((l) => l.items.length);
+}
+
 /** 同一页的片段 → 一行一行（不分栏） */
 function linesOf(items) {
   // 上标、下标、行内的小分数：先排好正常大小的字，再把小字放回离它最近的那一行，不然会自成一行，把一段话切开
   const usual = items.length ? mostly(items, (it) => round(it.size))[0] : 0;
   const small = (it) => it.size < usual * 0.8;
-  const sorted = items.filter((it) => !small(it)).sort((a, b) => (b.y - a.y) || (a.x - b.x));
+  const marks = anchored(items);
+  const sorted = items.filter((it) => !small(it) && !marks.has(it)).sort((a, b) => !a.str.trim() - !b.str.trim() || (b.y - a.y) || (a.x - b.x)); // 空白排在后面：它跟着字走，不定行
   const lines = [];
   for (const it of sorted) {
     const line = lines.find((l) => Math.abs(l.y - it.y) <= Math.max(l.size, it.size) * 0.45);
     if (line) { line.items.push(it); line.size = Math.max(line.size, it.size); } else lines.push({ y: it.y, size: it.size, items: [it] });
   }
+  for (const [it, by] of marks) if (!small(it)) lines.find((l) => l.items.includes(by))?.items.push(it);
   const alone = [];
   for (const it of items.filter(small).sort((a, b) => a.x - b.x)) {
     const near = lines.filter((l) => l.size > it.size && Math.abs(l.y - it.y) <= l.size * 0.6 && l.items.some((o) => it.x - (o.x + (o.w || 0)) < l.size * 0.8 && o.x - (it.x + (it.w || 0)) < l.size * 0.8))
@@ -132,7 +160,7 @@ function linesOf(items) {
     const line = lines.find((l) => l.small && Math.abs(l.y - it.y) <= Math.max(l.size, it.size) * 0.45);
     if (line) { line.items.push(it); line.size = Math.max(line.size, it.size); } else lines.push({ y: it.y, size: it.size, items: [it], small: true });
   }
-  return lines;
+  return withMarks(lines);
 }
 
 const HYPHEN_END = /[\p{L}\p{N})][-‐–]$/u;
@@ -176,7 +204,8 @@ export function segmentsOfPage(page) {
       const em = cur ? Math.max(cur.size, it.size) : 0;
       // 左栏的正文旁边是右栏的大标题：按小的那个字号算，不然标题会插进左栏的句子里
       const acrossMiddle = cur && mid && cur.x1 <= mid + em && it.x >= mid - em && gap > Math.min(cur.size, it.size);
-      if (!cur || gap > em * 2.5 || acrossMiddle || (edge && it.x > edge - 2 && cur.x1 < edge && gap > em * 0.8 && !/^\d{1,3}\.$/.test(cur.parts.map((p) => p.str).join('').trim())) || (split && it.x > split - 2 && cur.x1 < split && gap > em * 0.8)) {
+      const goesOn = /^\s*,/.test(it.str); // 逗号开头的接着左边：作者名单跨过中线
+      if (!cur || gap > em * 2.5 || (!goesOn && (acrossMiddle || (edge && it.x > edge - 2 && cur.x1 < edge && gap > em * 0.8 && !/^\d{1,3}\.$/.test(cur.parts.map((p) => p.str).join('').trim())) || (split && it.x > split - 2 && cur.x1 < split && gap > em * 0.8)))) {
         if (cur) segs.push(cur);
         cur = { x0: it.x, x1: it.x + (it.w || 0), y: line.y, size: it.size, parts: [it], chars: 0, boldChars: 0 };
       } else {
@@ -856,7 +885,7 @@ export function layoutPdfText(given) {
       const m = b.text.match(CAPTION);
       const name = m ? m[0].trim().replace(/\s*[.:|]$/, '') : '';
       md.push(name ? `> **${name}** ${[/^(table|supplementary table|extended data table)/i.test(name) && `(${pageMark(b.first)})`, b.text.slice(m[0].length).trim()].filter(Boolean).join(' ')}`.trimEnd() : `> ${b.text} (${pageMark(b.first)})`);
-      if (b.table) md.push(tableMarkdown(b.table));
+      if (b.table) { const { rows, notes } = splitNotes(b.table); md.push(tableMarkdown(rows), ...notes); }
     } else if (b.type === 'formula') md.push(`[Formula, ${pageMark(b.first)}] ${b.text}`);
     else if (b.type === 'ref') {
       refs += 1;
