@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Preview page: a reference without a link of its own (books, old papers) can be looked up on Google Scholar with one click, in the list and in the card that opens from the text. The exported note is not changed.
 - Preview page: notes below a table are set smaller, one lettered note to a line; so is the line with the words of a figure. The exported note is not changed.
 - Preview page: a table gives long sentences more room and short words less, so rows are lower; tall rows start at the top, and a table with very long cells may use the empty margin or slide. The exported note is not changed.
 - PDFs: words printed inside a figure (axis numbers, legends, boxes of a flow chart) are gathered in one line under its caption, “(In the figure: …)”, instead of standing in the text as paragraphs, headings or formulas.

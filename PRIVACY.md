@@ -81,6 +81,8 @@ Depending on the feature you use, the extension may make requests to:
 - `https://cdn-mineru.openxlab.org.cn/*`
 - `https://paddleocr.aistudio-app.com/*` and its result-file domain `https://*.bj.bcebos.com/*`, only when you use PaddleOCR
 
+On the preview page, a reference that has no link of its own has one to Google Scholar. Nothing is sent until you click it; then your browser opens Google Scholar with the text of that reference as the search.
+
 ### Standard Mode
 
 In standard mode, the extension:
