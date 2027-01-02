@@ -4,7 +4,7 @@
 
 <br />
 
-<h3>Save arXiv papers as clean Markdown in one click—with LaTeX math preserved and PDFs named by title.</h3>
+<h3>Save the arXiv paper you’re reading as clean Markdown, or take it to your AI with a question. Math, tables and references come along.</h3>
 
 <p>
   <a href="https://chromewebstore.google.com/detail/arxiv-to-markdown/pphdggfbjddgdljndgdablkhbdpbfnbd"><img src="https://img.shields.io/chrome-web-store/v/pphdggfbjddgdljndgdablkhbdpbfnbd?style=flat&label=Chrome%20Web%20Store&labelColor=0D1117&color=E0524B&logo=googlechrome&logoColor=E5E7EB" alt="Chrome Web Store" /></a>
@@ -26,9 +26,9 @@
 <br />
 <br />
 
-<img src="docs/assets/showcase.webp" alt="arXiv to Markdown Showcase" width="100%" />
+<img src="docs/assets/showcase.en.webp" alt="arXiv to Markdown Showcase" width="100%" />
 
-<sub>In-page export buttons and toolbar popup on an arXiv abstract page (screenshots show the Chinese UI; the extension follows your browser language and adapts automatically to light and dark mode)</sub>
+<sub>In-page export buttons and toolbar popup on an arXiv abstract page (the page behind the popup was captured with the Chinese UI; the extension follows your browser language and your light or dark theme)</sub>
 
 </div>
 
@@ -36,8 +36,9 @@
 
 ## Highlights
 
+- **Take It to Your AI With a Question** — Click a ready-made question (“Core idea”, “Is it reliable?”, “Reproduce it”) or write your own. Content and question are copied together and the AI site you chose opens: paste and ask. The sections it needs come along, and what is left out is named. Several tabs can be compared at once. No API key, and the extension never sends anything for you.
 - **Official HTML First, Graceful Fallback** — Adds **Save Markdown**, **Download PDF**, and **Copy BibTeX** buttons under `Submission history` on arXiv abstract pages. Standard mode converts arXiv's official HTML first, falls back to ar5iv, and when neither exists saves the text of the PDF, read on your device, and says that formulas and tables may be incomplete (Chrome). Parse the PDF when you need the formulas. PDFs are named after the paper title.
-- **Look Before You Save** — "View & pick parts" in the popup opens the rendered paper in a new tab. Untick the sections you don't need, open anything left out to read it first, watch the token count, then copy or save just that selection.
+- **Look Before You Save** — "View & pick parts" in the popup opens the rendered paper in a new tab. Untick the sections you don't need, open anything left out to read it first, watch the word count, then copy or save just that selection.
 - **Math & Academic Structure Intact** — Keeps LaTeX as `$...$` / `$$...$$`, converts tables to GFM (merged-cell tables without math stay HTML), and turns in-text citations into `[^n]` footnotes that show the reference on hover. Supports optional YAML frontmatter (`title`, `arxiv_id`, `source`, `authors`, `year`) and one-click BibTeX copy.
 - **Copy Directly to AI or Notes** — "Copy Markdown" in both the toolbar popup and the post-export result card writes straight to your clipboard without downloading a file—ready for Obsidian, Logseq, Zotero, or an LLM prompt. Cards with action buttons stay until you close them; other finished cards hide after 10 seconds (paused on hover or focus). In the bottom right corner, where the card covers the text, a successful save always hides after 10 seconds.
 - **Save straight into your notes** — Pick your notes folder once in Settings; after that, **Save to …** writes the `.md` file and its images (in `images/`) there. If the browser withdraws access, one click in the popup restores it. Browsers that can't write to a folder, such as Firefox, can use **Save to Obsidian** instead (enter your vault name), with a ZIP download for images.
@@ -90,6 +91,13 @@ Open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and 
 
 <div align="center">
 
+<img src="docs/screenshots/ask.en.png" alt="Preview page: choosing a question ticks the parts to bring" width="820" />
+
+<sub><strong>Look first, then ask AI</strong> — Choose a question and the sections it needs are ticked; the bar says how much comes along</sub>
+
+<br />
+<br />
+
 <img src="docs/screenshots/page-entry.png" alt="In-page buttons and result card" width="820" />
 
 <sub><strong>In-page buttons &amp; result card</strong> — export Markdown, download title-named PDFs, or copy straight from the abstract page</sub>
@@ -104,9 +112,9 @@ Open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and 
 <br />
 <br />
 
-<img src="docs/screenshots/popup.png" alt="Toolbar popup" width="360" />
+<img src="docs/screenshots/popup.en.png" alt="Toolbar popup" width="360" />
 
-<sub><strong>Toolbar popup</strong> — one-click export, Copy Markdown, and live PDF parsing task queue</sub>
+<sub><strong>Toolbar popup</strong> — Save and copy in the upper half, ask AI in the lower half</sub>
 
 <br />
 <br />
@@ -252,7 +260,7 @@ Three browser extensions sharing one visual language and export workflow across 
 | --- | --- | --- |
 | **arXiv to Markdown** | arXiv papers (abstract, PDF, and HTML pages) | [Chrome Web Store](https://chromewebstore.google.com/detail/arxiv-to-markdown/pphdggfbjddgdljndgdablkhbdpbfnbd) |
 | [Zhihu to Markdown](https://github.com/Tendo33/zhihu-md) | Zhihu articles, answers, questions, feeds, and hot list | [Chrome Web Store](https://chromewebstore.google.com/detail/zhihu-md/heeilejdelmogpbnbbhdokgfabmhkenh) |
-| [Journal to Markdown](https://github.com/Tendo33/journal-md) | PMC, PubMed, Springer, Nature, Frontiers, MDPI, PLOS, eLife &amp; 6 more | [GitHub Releases](https://github.com/Tendo33/journal-md/releases) |
+| [Journal to Markdown](https://github.com/Tendo33/journal-md) | PMC, PubMed, Springer, Nature, Frontiers, MDPI, PLOS, eLife &amp; 6 more | [Chrome Web Store](https://chromewebstore.google.com/detail/journal-to-markdown/dkkgncllehhjdfhmelmlpgnpopmgaggo) |
 
 ---
 
