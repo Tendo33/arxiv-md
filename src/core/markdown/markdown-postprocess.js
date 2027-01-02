@@ -24,6 +24,13 @@ function containerPrefix(before) {
   return markers.replace(/[^ \t]/g, ' ');
 }
 
+/** 自成一段的一个标点不是内容；证明结束的记号接在最后一句话后面（公式后面的仍然单独一行） */
+function tidyStrays(text) {
+  return text
+    .replace(/(?<=\n\n)[.,;:](?:\n+|$)/g, '')
+    .replace(/([^\n]+)\n\n+([∎□■])(?=\n|$)/g, (found, line, mark) => (/^\s*[#|>!]|\|\s*$/.test(line) ? found : `${line} ${mark}`));
+}
+
 export function postProcessMarkdown(markdown) {
   let result = markdown;
 
@@ -104,6 +111,8 @@ export function postProcessMarkdown(markdown) {
     text
       .replace(/^[ \t]+(?=\n)|(?<=\n)[ \t]+(?=\n)/g, '')
       .replace(/(?<![\\\n])\\-/g, '-'));
+
+  result = replaceOutsideProtected(result, tidyStrays);
 
   // 清理多余空行后，再执行非表格 HTML 标签残留清理（预编译静态正则）
   result = result.replace(/\n{4,}/g, '\n\n\n');

@@ -79,6 +79,13 @@ function tidyLabel(doc, label) {
   label.replaceChildren(doc.createTextNode(flat(label)));
 }
 
+/** 分了段的短标注会把整行拆开：段落换成它的内容，公式里面不动 */
+function flattenLabel(label) {
+  label.querySelectorAll('p, div').forEach((part) => {
+    if (!part.closest('math')) part.replaceWith(...part.childNodes, ' ');
+  });
+}
+
 /** 链接和图里的文字；流程图的格子里可能是整段文字，分段留着，不挤成一行 */
 function describe(doc, node, labels, pageUrl) {
   const box = doc.createElement('span');
@@ -89,6 +96,7 @@ function describe(doc, node, labels, pageUrl) {
   if (texts.some((label) => lengthOf(label) >= PROSE)) {
     return [box, ...texts.map((label) => { const div = doc.createElement('div'); div.append(...label.childNodes); return div; })];
   }
+  texts.forEach(flattenLabel);
   texts.forEach((label, i) => box.append(i ? ' · ' : ' (in it: ', ...label.childNodes));
   if (texts.length) box.append(')');
   return [box];

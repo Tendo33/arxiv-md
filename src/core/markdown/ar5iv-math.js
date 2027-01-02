@@ -47,6 +47,16 @@ export function nameCustomCommands(latex, mathEl) {
   });
 }
 
+/** 句子里的公式：网页标着行内，同一段里还有别的字。对齐的多行推导太高太宽，仍然单独成行 */
+function isInSentence(mathEl, latex) {
+  if (mathEl.getAttribute('display') !== 'inline' || /\\begin\{(?:aligned|split|gathered|multline)\*?\}/.test(latex)) return false;
+  const block = mathEl.closest('.ltx_p, p, li, td, th, figcaption, .ltx_caption');
+  if (!block) return false;
+  const copy = block.cloneNode(true);
+  copy.querySelectorAll('math').forEach((math) => math.remove());
+  return /[\p{L}\p{N}]/u.test(copy.textContent.replace(/MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END/g, ''));
+}
+
 export function isBlockFormula(mathEl, latex) {
   // 图上的标注：和别的标注排在一行里
   if (mathEl.closest(`.${DRAWING_CLASS}`)) return false;
@@ -59,7 +69,12 @@ export function isBlockFormula(mathEl, latex) {
   const equationContainer = mathEl.closest(
     '.ltx_equation, .ltx_equationgroup, .ltx_eqn_table, .ltx_eqn_row',
   );
-  if (equationContainer) return true;
+  // 带框的段落里，公式容器常常没有收尾，后面整段话都落在它里面：句子里的字母不是独立公式
+  const line = mathEl.closest('.ltx_p');
+  const strayed = displayAttr === 'inline' && line && equationContainer?.contains(line) && isInSentence(mathEl, latex);
+  if (equationContainer && !strayed) return true;
+
+  if (isInSentence(mathEl, latex)) return false;
 
   // 3. LaTeX 内容包含 \displaystyle 命令（说明原本是块级公式）
   if (latex.includes('\\displaystyle')) return true;
