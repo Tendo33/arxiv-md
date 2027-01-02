@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- The guide that opens after installing now has a step for asking an AI: pick the AI you use, ask once, and the step is ticked off. Before, it only taught saving. The popup, the page button and the preview also mention, five times at most and never after you have done it, that you can ask about one passage by selecting it.
 - Ask about one passage from two more places. Open the popup while text is selected on the page and it asks about that passage; in the preview page, select text and click “Ask about this” next to it. “Ask about all” goes back. Formulas in the passage reach the AI as their source.
 - Preview page: far fewer long formulas have to be slid sideways. Rows aligned at “=” that are wider than the page become lines that wrap, a factor or a sentence inside a formula can go on below, and the number beside a formula is no longer covered. Formulas that fit look as before, and exported notes do not change.
 - Preview page: addresses in the references are quiet now. “https://doi.org/10.1016/…” was underlined in colour in every entry; now it is one small grey line without “https://”, very long ones end in “…”. It still opens with a click, shows in full when you point at it, and is copied whole. Long lists of affiliations or authors at the top are folded behind “Show all 10”, so the abstract is on the first screen. Exported notes do not change.
