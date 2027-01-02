@@ -22,6 +22,7 @@ import {
   preprocessNotes,
   preprocessReferences,
 } from './ar5iv-references.js';
+import { gatherFrontNotes } from './front-notes.js';
 import { labelImages } from './figure-labels.js';
 import { arrangePanels } from './figure-panels.js';
 import { replaceDrawings } from './paper-drawings.js';
@@ -34,6 +35,7 @@ import { joinAroundNotes } from './plain-tex.js';
 export function convertAr5ivDocument(doc, options = {}) {
   restoreUnknownTemplate(doc, options.assetPageUrl); // 在删掉认不出的命令名之前
   preprocessAuthorsAndMetadata(doc);
+  gatherFrontNotes(doc);
   replaceDrawings(doc, options.assetPageUrl);
   const { doc: cleanedDoc, mathMap } = preprocessMathElements(doc);
   preprocessReferences(cleanedDoc); // 在脚注之前：脚注正文里的引用也要换成占位符

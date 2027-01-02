@@ -190,6 +190,11 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
       // 移除章节编号中的括号格式，如 "(1)" -> "1"
       text = text.replace(/^\((\d+(?:\.\d+)*)\)\s*/, '$1 ');
 
+      // 论文名字做成图片的（「yimu wordmark」）：写出名字
+      if (node.classList.contains('ltx_title_document')) {
+        text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt) => alt.replace(/[\s_-]*\b(?:word ?mark|logo|icon|image|refer to caption)\b.*$/i, '')).replace(/^\s*:\s*/, '').trim();
+      }
+
       // 换行命令的间距参数「[.12em]」不是标题
       text = text.replace(/\s*\\\[-?[\d.]+\s*(?:em|ex|pt|cm|mm|in)\\\]\s*/g, ' ');
 
