@@ -10,7 +10,13 @@ const AFFILIATION_ONLY_RE = /^[\d\s]*(?:.*\b(?:University|Universität|Institute
 export function preprocessAuthorsAndMetadata(doc) {
   // 移除 \AND 错误标记
   doc.querySelectorAll('.ltx_ERROR').forEach((el) => {
-    if (el.textContent.includes('\\AND')) el.remove();
+    if (el.textContent.includes('\\AND')) { el.remove(); return; }
+    // LaTeX 内部命令（\seq_if_in:NeF）没被执行，它的参数整段印了出来：「Name-sg=Section,name-sg=section,…」
+    if (!/^\\\w+_\w*:\w*$/.test(el.textContent.trim())) return;
+    const argument = [];
+    for (let next = el.nextSibling; next?.nodeType === 3; next = next.nextSibling) argument.push(next);
+    const text = argument.map((part) => part.textContent).join('');
+    if (text.split(/[\w-]+=/).length > 8 || !/\p{L}{2,}[,.]?\s+\p{L}{2,}/u.test(text)) argument.forEach((part) => part.remove());
   });
 
   // 清理脚注标记

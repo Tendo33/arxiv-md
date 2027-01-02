@@ -2,11 +2,12 @@
  * LaTeXML 把 TikZ、xy-pic 直接画在网页里（<svg class="ltx_picture">），没有图片地址，Turndown 只会留下图里的零散文字。
  * 这里换成指向原图位置的链接，图里的文字跟在后面；连图片一起保存时，再按同一个链接取出 SVG 存成文件（见 paper-images.js）。
  */
+import { STAND_IN as XY_STAND_IN, texOfMathml, withoutDrawingCode } from './drawn-tex.js';
+
 const PROSE = 120; // 一个格子里有这么多字，就是正文装在框里，不是图上的标注
 const ICON = 40; // 比这还小、又没有字的是行内小图标
 const flat = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 const XY = '\\lx@xy@svg';
-const XY_STAND_IN = '\\boxed{\\text{diagram}}';
 export const DRAWING_CLASS = 'to-md-drawing';
 const AFTER_CLASS = 'to-md-after-equation';
 
@@ -111,6 +112,24 @@ const equationOf = (node) => {
   return table;
 };
 
+/** 公式里用 TikZ 画的小图：只圈着一个标注的，写成带框的标注；其余写「diagram」，图的链接跟在公式后面 */
+function picturesInside(math) {
+  const svgs = Array.from(math.querySelectorAll('svg')).filter((svg) => !svg.parentElement.closest('svg'));
+  const linked = [];
+  let n = 0;
+  const tex = withoutDrawingCode(math.getAttribute('alttext'), () => {
+    const svg = svgs[n];
+    n += 1;
+    const labels = svg ? labelsOf(svg) : [];
+    const plain = labels.length === 1 && !labels[0].querySelector('svg, img, table, mfrac, mtable') && lengthOf(labels[0]) < ICON;
+    const label = plain ? texOfMathml(labels[0]).trim() : '';
+    if (label) return `\\boxed{${label}}`;
+    if (svg) linked.push(svg);
+    return XY_STAND_IN;
+  });
+  return { tex, linked };
+}
+
 /** 在处理公式之前调用：标注里的公式随后和正文公式一样转换 */
 export function replaceDrawings(doc, pageUrl = '') {
   const equations = new Set();
@@ -130,6 +149,15 @@ export function replaceDrawings(doc, pageUrl = '') {
     const nodes = describe(doc, math, labels, pageUrl);
     math.querySelectorAll('svg').forEach((svg) => svg.remove());
     place(math, nodes, tex.replace(/\\displaystyle|[\s.,]/g, '') !== XY_STAND_IN);
+  });
+  doc.querySelectorAll('math[alttext]').forEach((math) => {
+    if (math.parentElement?.closest('math')) return;
+    const { tex, linked } = picturesInside(math);
+    if (tex === math.getAttribute('alttext')) return;
+    math.setAttribute('alttext', tex);
+    const nodes = linked.flatMap((svg) => [' ', ...describe(doc, svg, labelsOf(svg), pageUrl)]);
+    math.querySelectorAll('svg').forEach((svg) => svg.remove());
+    if (nodes.length) place(math, nodes, tex.replace(/\\displaystyle|[\s.,]/g, '') !== XY_STAND_IN);
   });
   doc.querySelectorAll('svg.ltx_picture').forEach((svg) => {
     if (svg.parentElement?.closest('svg')) return;
