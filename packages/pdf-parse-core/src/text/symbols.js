@@ -16,6 +16,10 @@ const TEX = [
   [/^(?:CMSY|LMMathSymbols|MTSY|txsy)/i, at(0, '−·×∗÷⋄±∓⊕⊖⊗⊘⊙ ◦•≍≡⊆⊇≤≥⪯⪰∼≈⊂⊃≪≫≺≻')],
   [/^(?:CMEX|LMMathExtension|MTEX|txex)/i, { ...at(0, '()[]'), ...at(8, '{}'), ...at(0x10, '()()') }],
 ];
+// 大求和号、大括号在这套字体里占着字母的位置：取出来是「X」「!」
+const BIG_FONT = /^(?:CMEX|LMMathExtension)/i;
+const BIG = { P: '∑', X: '∑', Q: '∏', Y: '∏', R: '∫', Z: '∫', '!': ')', p: '√', q: '√', r: '√', s: '√' };
+const bigSign = (it) => (BIG_FONT.test(it.font || '') ? it.str.replace(/[PXQYRZ!p-s]/g, (c) => BIG[c]) : it.str);
 const ODD = /[\p{Cc}\ue000-\uf8ff\ufffd]/u;
 const ODDS = new RegExp(ODD.source, 'gu');
 
@@ -57,5 +61,9 @@ export function readable(pages) {
     const [, map] = TEX.find(([font]) => font.test(it.font || '')) || [];
     return { ...it, str: it.str.replace(ODDS, (c) => map?.[c.charCodeAt(0)] ?? ligatures.get(c) ?? (/[\uf8e5-\uf8ff]/.test(c) ? c : c < ' ' && !map ? ' ' : '')) };
   };
-  return pages.map((p) => ({ ...p, items: (p.items || []).map((it) => (it && typeof it.str === 'string' && ODD.test(it.str) ? mend(it) : it)) }));
+  return pages.map((p) => ({ ...p, items: (p.items || []).map((it) => {
+    if (!it || typeof it.str !== 'string') return it;
+    const sign = { ...it, str: bigSign(it) };
+    return ODD.test(sign.str) ? mend(sign) : sign;
+  }) }));
 }

@@ -277,7 +277,7 @@ describe('表格和公式', () => {
   test('分成几截的公式合成一块，编号跟着它', () => {
     const at = (str, x, y, font = 'CMMI10') => ({ str, x, y, w: str.length * 5, size: 10, bold: false, font });
     const out = md([...text(700, 6), at('L(x) = a + b', 200, 610), at('i=1', 210, 600, 'CMR7'), at('(2.1)', 450, 610, 'Body'), ...text(570, 6)]);
-    expect(out).toMatch(/\n\n\[Formula, PDF p\. 1\] L\(x\) = a \+ b \(2\.1\) i=1\n\nFiller/);
+    expect(out).toMatch(/\n\n\[Formula, PDF p\. 1\] L\(x\) = a \+ b \(2\.1\)\ni=1\n\nFiller/);
   });
 
   test('顶格的公式、带单词的编号公式也认得；段落里的符号、统计数、列表不算；散开的碎片归到公式里', () => {
@@ -287,9 +287,20 @@ describe('表格和公式', () => {
     expect(show(at('Q = a + b', 50, 606), at('S', 68, 597))).toContain('\n\n[Formula, PDF p. 1] Q = a + b S\n\n');
     expect(show(say('Germination index (%) = number of seeds germinated × 100', 606, 90), say('(4)', 606, 460))).toContain('[Formula, PDF p. 1] Germination index (%) = number of seeds germinated × 100 (4)');
     const tall = (str, y) => at(str, 90, y, 'CMEX10');
-    expect(show(tall('⎧', 612), at('a = b + 1', 110, 610), tall('⎪⎪', 606), tall('⎨', 602), tall('⎪⎪', 598), at('c = d + 2', 110, 596), tall('⎩', 592))).toContain('[Formula, PDF p. 1] { a = b + 1 c = d + 2\n');
+    expect(show(tall('⎧', 612), at('a = b + 1', 110, 610), tall('⎪⎪', 606), tall('⎨', 602), tall('⎪⎪', 598), at('c = d + 2', 110, 596), tall('⎩', 592))).toContain('[Formula, PDF p. 1] {a = b + 1\nc = d + 2\n');
     for (const line of ['*p < 0.05', 'F(1,143) = 30.85; P<.001', '• P ≤ 0.05.', 'where p = a + b and']) expect(show(say(line, 606))).not.toContain('[Formula');
     expect(md([...text(700, 6), at('α = a + b', 50, 628), ...text(616, 6)])).not.toContain('[Formula');
+  });
+
+  test('公式照分数线拼成 (a)/(b)，根号、求和的上下限也还原；长出一大截的横线是表格的，不算', () => {
+    const at = (str, x, y, size = 10, w = str.length * size * 0.5, font = 'CMMI10') => ({ str, x, y, w, size, bold: false, font });
+    const bar = (x0, x1, y) => ({ x0, x1, y0: y, y1: y });
+    const show = (items, rules) => layoutPdfText([{ ...page([...text(700, 6), ...items, ...text(545, 6)]), rules }]).markdown;
+    const two = [at('Q =', 150, 600), at('a + b', 172, 607), at('c', 182, 593), at('+ 1', 202, 600), at('(3)', 450, 600, 10, 15, 'Body')];
+    expect(show(two, [bar(171, 198, 602.5)])).toContain('[Formula, PDF p. 1] Q = (a + b)/c + 1 (3)\n');
+    expect(show(two, [bar(50, 480, 602.5)])).not.toContain('/c');
+    const sum = [at('S =', 150, 600), at('X', 172, 609, 10, 14, 'CMEX10'), at('i=1', 173, 588, 7, 11), at('n', 177, 613, 7, 4), at('x', 190, 600), at('i', 195, 598.5, 7, 3), at('+', 204, 600), at('√', 216, 607, 10, 8, 'CMSY10'), at('y', 225, 600)];
+    expect(show(sum, [bar(224, 231, 608)])).toContain('[Formula, PDF p. 1] S = ∑_{i=1}^{n} x_i + √(y)\n');
   });
 
   test('横着排的整页表格转正了再读；页边竖着的编号仍然不要', async () => {

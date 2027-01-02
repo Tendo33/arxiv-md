@@ -8,6 +8,7 @@ const NEARLY = 0.9; // JMIR 表格里的注释字母只小一点（0.82–0.88�
 const MARK = /^\s*(?:[a-z](?:\s*,\s*[a-z])*,?|[−–-]?\d{1,2})\s*$/;
 const inked = (s) => s.replace(/\s/g, '');
 const PLAIN = /^[\s.,;:'’′*∗†‡§¶#°◦™®©"”“()[\]]*$/; // 星号、撇号、度数本来就在上面，不用标
+const PRIME = /^[\s'’′*∗†‡§¶#°◦™®©"”“]*$/; // 公式里的括号、逗号也分上下标
 const OPEN = /^\s*[([]$/;
 const ORDINAL = /^(st|nd|rd|th)$/;
 
@@ -30,7 +31,7 @@ export function scripted(parts, { size, y, formula = false }) {
   const comparable = parts.some((p) => !small(p) && /[\p{L}\p{N}∑∏∫]/u.test(p.str));
   const kindOf = (p, before) => {
     if (!small(p) || !comparable) return '';
-    if (PLAIN.test(p.str)) return before || ''; // 「k d,i」里的逗号跟着前后的下标走
+    if ((formula ? PRIME : PLAIN).test(p.str)) return (!formula && before) || ''; // 「k d,i」里的逗号跟着前后的下标走
     const up = (p.y - y) / size;
     return up >= 0.2 && up < 0.8 ? 'sup' : up <= -0.06 && up > -0.5 ? 'sub' : '';
   };

@@ -3,7 +3,7 @@
 // 步骤：同一行的片段拼成行段（中间空得很开就拆成两段）→ 判断单栏 / 双栏，按阅读顺序排 → 去掉每页重复的页眉页脚和页码
 //   → 按字号、字体和编号认出标题 → 按行距和首行缩进分段、接上断词 → 图注、列表、参考文献单独处理
 //   → 被图、脚注、换页隔开的半段话接回去。
-// 表格按列还原（tables.js）；单独成行的公式只能保留成一行文字，写明在 PDF 第几页。要版面完整请用 PaddleOCR 解析。
+// 表格按列还原（tables.js）；单独成行的公式按位置拼成「(a + b)/c」这样的文字（math-lines.js），写明在 PDF 第几页。要版面完整请用 PaddleOCR 解析。
 
 import { MATH_FONT, findFormulas } from './formulas.js';
 import { MAYBE_HYPHEN } from './cells.js';
@@ -239,7 +239,7 @@ export function segmentsOfPage(page) {
     s.lead = boldLead(s.parts);
     // 判断用 text，写出来用 shown（带上标、下标）
     s.shown = scripted(s.parts, s);
-    s.formula = scripted(s.parts, { size: s.size, y: s.y, formula: true });
+    s.glyphs = s.parts;
     s.math = s.parts.reduce((m, p) => m + (MATH_FONT.test(p.font || '') ? inked(p.str) : 0), 0) / Math.max(1, s.chars);
     delete s.parts;
   }
@@ -691,7 +691,7 @@ export function layoutPdfText(given) {
   const styled = []; // 只靠字体认出来的小标题：先出现的样式高一级
   const edge = (s) => cols.get(s.col) || { left: s.x0, right: s.x1 };
 
-  const formulas = findFormulas(all, { cols, body, leading, skip: (s, i) => isTitleLine(s, i) || Boolean(s.table) || CAPTION.test(s.text) });
+  const formulas = findFormulas(all, { cols, body, leading, pages: rawPages, skip: (s, i) => isTitleLine(s, i) || Boolean(s.table) || CAPTION.test(s.text) });
 
   const blocks = [];
   let para = null;
