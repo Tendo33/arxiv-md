@@ -177,7 +177,16 @@ const PAGES = {
     // 窄窗口里只问一段：面板从底部出来，正文留在原处；真鼠标点叉收起
     const near = () => preview.evaluate(() => { const r = document.querySelector('[data-near]').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; });
     await preview.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; const p = [...document.querySelectorAll('article section p')].find((x) => x.textContent.trim().length > 60 && !x.closest('.dropped')); p.dataset.near = ''; p.scrollIntoView({ block: 'center' }); const range = document.createRange(); range.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(range); });
-    await preview.click('#about-this', { timeout: 5000 });
+    // 只用键盘：按一次 Tab 就到「Ask about this」，回车
+    await preview.locator('#about-this').waitFor({ state: 'visible', timeout: 5000 });
+    await preview.evaluate(() => document.activeElement?.blur());
+    await preview.keyboard.press('Tab');
+    assert.equal(await preview.evaluate(() => document.activeElement.id), 'about-this');
+    await preview.keyboard.press('Shift+Tab');
+    assert.ok(await preview.evaluate(() => String(getSelection()).length > 50 && document.activeElement.id !== 'about-this'), 'Shift+Tab 回到正文，选区还在');
+    await preview.keyboard.press('Tab');
+    await preview.keyboard.press('Enter');
+    await preview.locator('#ask-quote').waitFor({ state: 'visible', timeout: 5000 });
     const sheet = await preview.locator('#ask').boundingBox();
     const beside = await near();
     assert.ok(beside[0] < sheet.y && beside[1] > 0, `选中的那段不在眼前：${beside} / ${sheet.y}`);

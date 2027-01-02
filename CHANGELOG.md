@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Preview page: with text selected, one press of Tab reaches “Ask about this”; Shift+Tab goes back with the selection kept, Esc puts it away. It used to stand behind every link in the rest of the text, more than 150 presses in a long paper.
+- The quote of what you are asking about shows formulas as they read, with real subscripts, instead of `$d_{k}$`. What goes to the AI still has the TeX.
 - The guide after installing shows what a question copies, before you ask one: the question, a few real lines of the example page with a formula or a figure from it, and the note about what was left out. The README shows the same.
 - Closing the AI tab the moment it opens no longer stops the copy button of the preview page from saying “Copy again”.
 - Ask again about the same note without sending it twice. While the AI tab you were taken to is still open, the next question goes back to that tab and brings only the parts it has not been given; “Bring all again” starts a new chat with the full text. Works from the popup, the page button and the preview page, for the ready questions, your own, and a selected passage. The browser remembers numbers standing for the parts, never the text, and forgets them when it closes.
