@@ -70,7 +70,7 @@ test('连图片一起存：图存成能单独打开的 SVG，里面的照片一�
   expect(fetchPaper.mock.calls).toEqual([[PAGE]]);
   expect(fetchImpl.mock.calls[0][0]).toBe('https://arxiv.org/html/2401.00001v2/cat.jpg');
   const file = new TextDecoder().decode(images[0].data);
-  expect(file).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="150" height="90" viewBox="0 0 150 90"/);
+  expect(file).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="170" height="110" viewBox="-10 -10 170 110"/);
   expect(file).toContain('data:image/jpeg;base64,AQID');
   expect(file).toContain('a &amp; b<br></br>');
   expect(file).not.toContain('annotation');
@@ -87,4 +87,17 @@ test('存下来的图：标注该分行的分行，有文字的换成正文字�
   const css = file.match(/<style>(.*?)<\/style>/)[1];
   for (const rule of ['.ltx_p,.ltx_para{display:block}', '.ltx_font_bold{font-weight:700}', 'color:var(--ltx-fg-color)']) expect(css).toContain(rule);
   expect(file).toContain('--ltx-fg-color:#2563EB');
+});
+
+test('排成格子的标注按最后一行的基线摆，嵌套的也是；没有多出来的不动', () => {
+  const grid = (height, baselines, inside = '') => `<g class="ltx_tikzmatrix" transform="matrix(1 0 0 -1 0 ${height})">${baselines.map((y) => `<g class="ltx_tikzmatrix_row" transform="matrix(1 0 0 1 0 ${y})"><g>${inside}</g></g>`).join('')}</g>`;
+  const [drawing] = drawingsOf(`<svg id="a" width="90" height="90">${grid(79.3, [14.52, 72.16], grid(20, [8.65, 17.5]))}${grid(17.3, [17.3])}</svg>`, 'a');
+  expect(Array.from(drawing.svg.matchAll(/ltx_tikzmatrix" transform="([^"]*)"/g), (m) => m[1])).toEqual(['72.16', '17.5', '17.5', '17.3'].map((y) => `matrix(1 0 0 -1 0 ${y})`));
+});
+
+test('一行的标注照网页给的基线放，分行的不动', () => {
+  const at = (inside) => `<foreignObject style="--ltx-fo-height:0.43em;font-size:10pt"><span class="ltx_foreignobject_container"><span class="ltx_foreignobject_content">${inside}</span></span></foreignObject>`;
+  const [drawing] = drawingsOf(`<svg id="a" width="90" height="90">${at('<math><mi>f</mi></math>')}${at('over')}${at('one<br>two')}<foreignObject><span><span>x</span></span></foreignObject></svg>`, 'a');
+  expect(Array.from(drawing.svg.matchAll(/<foreignObject([^>]*)>/g), (m) => /class="([^"]*)"/.exec(m[1])?.[1])).toEqual(['level', 'words level', 'words', 'words']);
+  expect(drawing.svg).toContain('--ltx-fo-height:0.43em');
 });

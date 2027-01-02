@@ -89,6 +89,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Diagrams: labels sit where the paper puts them. Arrows no longer run through their labels, rows of a commutative diagram line up with their arrows, and legends stay in their box. In the preview and in saved pictures.
 - Saving with images: a formula with several diagrams no longer gets every diagram at each of its links.
 - The panels of one figure stand side by side, in the rows they have in the paper, with their description underneath. They used to be one long column, up to 96 pictures high. In notes they are a small table of pictures; on the preview page a click opens a picture in full size.
 - Tables that arXiv builds without real table markup are tables again. When their rows had a header or body wrapper, the whole table became one run-on paragraph of numbers; scaled-down and bold tables were hit most.

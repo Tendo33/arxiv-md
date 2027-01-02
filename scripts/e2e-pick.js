@@ -110,7 +110,7 @@ const PAGES = {
     const drawing = preview.locator('article a.drawing img');
     await drawing.first().waitFor({ state: 'visible', timeout: 10000 });
     assert.equal(await drawing.first().getAttribute('alt'), 'Diagram: Input · Output');
-    assert.equal(await drawing.first().evaluate((img) => img.decode().then(() => img.naturalWidth)), 150);
+    assert.equal(await drawing.first().evaluate((img) => img.decode().then(() => img.naturalWidth)), 170); // 四周各留 10
     // 正文里的引用：真鼠标点一下，就地看到那条文献，页面不动；Esc 收起
     const cite = preview.locator('article section a.cite').first();
     await cite.scrollIntoViewIfNeeded();
