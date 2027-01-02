@@ -9,6 +9,8 @@ import storage from '@utils/storage';
 import { arxivApiUrl } from '@core/arxiv-api';
 import { exportArxivPaper } from '@core/paper-export';
 import { paperFetch } from '@core/paper-cache';
+import { loadDrawings } from '@core/paper-images';
+import { PAPER_PAGE } from '@core/drawing-links';
 import { LOADS_KEY } from '@core/paper-loads';
 import { extractArxivId } from '@core/arxiv-ids';
 import { API } from '@config/constants';
@@ -18,7 +20,7 @@ import { createTaskHandlers } from './task-handlers';
 import { KEEP_ALIVE_ALARM, syncKeepAlive } from './keep-alive';
 import { isExtensionPageSender as isAnyExtensionPageSender } from '@utils/sender-guards';
 import { isTrustedArxivSender, isValidArxivId, triggerConversionInActiveTab } from './message-guards';
-import { OPEN_AI_SITE, openAiSiteFor } from '@utils/ai-sites';
+import { OPEN_AI_SITE, TAB_OPEN, aiTabOpen, openAiSiteFor } from '@utils/ai-sites';
 import { createActionBadge, handleShortcutResult, conversionBadgeState } from './action-badge';
 import { createContextMenus } from './context-menu';
 import { runMigrations } from '@utils/migrations';
@@ -121,6 +123,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     handleSaveNote(message.data, sendResponse);
     return true;
 
+  case 'PAPER_DRAWINGS':
+    if (!isAnyExtensionPageSender(sender, chrome.runtime.id)) return rejectUntrusted('PAPER_DRAWINGS');
+    handlePaperDrawings(message.data, sendResponse);
+    return true;
+
   case 'FETCH_ARXIV_API':
     if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted('FETCH_ARXIV_API');
     handleFetchArxivApi(message.arxivId, sendResponse);
@@ -195,9 +202,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.tabs.create({ url: chrome.runtime.getURL(`settings.html${/^[a-z]+$/.test(message.tab || '') ? `#${message.tab}` : ''}`) });
     return false;
 
+  case TAB_OPEN:
+    if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted(TAB_OPEN);
+    aiTabOpen(message.tab).then(sendResponse);
+    return true;
   case OPEN_AI_SITE:
     if (!isTrustedArxivSender(sender, chrome.runtime.id)) return rejectUntrusted(OPEN_AI_SITE);
-    openAiSiteFor(message.site, sender.tab, message.files).then(sendResponse);
+    openAiSiteFor(message.site, sender.tab, message.files, message).then(sendResponse);
     return true;
 
   case 'PING':
@@ -366,6 +377,17 @@ async function handleConvertPaper(paperInfo, sendResponse, sender) {
 }
 
 /** 预览页里挑好的内容：已经是 Markdown，只差保存 */
+/** 预览页要把图画出来：论文已经下好了，从那一份里取 */
+async function handlePaperDrawings({ page, ids }, sendResponse) {
+  try {
+    if (!PAPER_PAGE.test(page)) throw new Error(`Not a paper: ${page}`);
+    sendResponse({ success: true, drawings: await loadDrawings(page, ids, { fetchPaper: paperFetch }) });
+  } catch (error) {
+    logger.warn('Drawings not loaded:', error);
+    sendResponse({ success: false, error: error.message });
+  }
+}
+
 async function handleSaveNote({ markdown, filename, title, target }, sendResponse) {
   try {
     const saved = await deliverNote({ markdown, filename, target });

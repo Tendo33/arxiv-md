@@ -16,12 +16,16 @@ const ABS = 'https://arxiv.org/abs/2401.00001';
 const FIXTURE = fs.readFileSync(path.join(root, 'tests/fixtures/abs/abs-2401.00001.html'), 'utf8');
 const PAGES = 40;
 
+// 文献没有编号，正文里写作者和年份
+const REFS = ['Brown, A., and Fox, B. (2018). How foxes jump over dogs that sleep. | J. Foxes 1, 1-9.', 'Dog, C. (2019). Sleeping while being jumped over by others. | J. Dogs 2, 10-19.', 'Hound, D., Lazy, E., and Quick, F. (2020). Three authors on the same old dog. | J. Dogs 3, 20-29.', 'Jump, G. (2021). The height of a jump and what it takes. | J. Foxes 4, 30-39.', 'Over, H., and Under, I. (2022). Over and under the lazy animals. | J. Foxes 5, 40-49.', 'Zebra, J. (2023). An animal that does not jump at all. | J. Zebras 6, 50-59.'];
+
 /** 有文字层的 PDF；lines 为 0 就像扫描版 */
 function makePdf(lines) {
   const objs = ['<</Type/Catalog/Pages 2 0 R>>', '', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
   const kids = [];
   for (let p = 1; p <= PAGES; p += 1) {
-    const text = Array.from({ length: lines }, (_, l) => `(Page ${p} line ${l} the quick brown fox jumps over the lazy dog) Tj T*`).join('\n');
+    const body = Array.from({ length: lines }, (_, l) => `(Page ${p} line ${l} the quick brown fox jumps over the lazy dog${p === 2 && l === 3 ? ' \\(Hound et al., 2020\\)' : ''}) Tj T*`).join('\n');
+    const text = lines && p === PAGES ? `/F1 16 Tf (References) Tj 12 -11 Td /F1 10 Tf\n${REFS.flatMap((ref) => ref.split(' | ').map((line, i) => `${i ? '12 -11' : '-12 -11'} Td (${line.replace(/[()]/g, '\\$&')}) Tj`)).join('\n')}` : body;
     // 第一页末尾有一张表：存下来应该还是一张表，写明在第几页
     const table = lines && p === 1 ? [['Table 1. Scores of the fox.'], ['Model', 'Dev', 'Test'], ['Small', '84.6', '83.4'], ['Large', '86.7', '85.9']].flatMap((row, y) => row.map((cell, x) => `BT /F1 9 Tf ${72 + x * 120} ${270 - y * 13} Td (${cell}) Tj ET`)).join('\n') : '';
     const stream = `BT /F1 10 Tf 72 740 Td 11 TL\n${text}\nET\n${table}`;
@@ -125,6 +129,14 @@ async function run(lang, pdf, check) {
       await view.locator('#status.is-info .steps li').first().waitFor({ timeout: 60000 });
       assert.equal(await view.locator('#status .steps li').count(), 3);
       assert.match(await view.locator('#open-files').textContent(), lang === 'zh' ? /^打开 PDF$/ : /^Open the PDF$/);
+      // 点「Hound et al., 2020」，就地看到那条文献
+      const cite = view.locator('article section a.cite', { hasText: 'Hound et al., 2020' });
+      await cite.click({ timeout: 20000 });
+      const cited = view.locator('article .cited');
+      await cited.waitFor({ state: 'visible', timeout: 5000 });
+      assert.match(await cited.textContent(), /^Hound, D\., Lazy, E\., and Quick, F\. \(2020\)/);
+      await view.keyboard.press('Escape');
+      await cited.waitFor({ state: 'hidden', timeout: 5000 });
       await view.locator('[data-ask="core"]').click();
       await view.locator('#open-files', { hasText: lang === 'zh' ? '复制并打开 Claude 和 PDF' : 'Copy and open Claude and the PDF' }).waitFor({ timeout: 5000 });
       // 复制并打开以后，同一个按钮只再复制，不多开一个标签页

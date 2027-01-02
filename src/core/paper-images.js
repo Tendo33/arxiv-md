@@ -1,5 +1,6 @@
 /** 把 Markdown 里的在线图片下载下来，链接改成 images/NN-name.ext；下载失败的保留在线链接。直接画在网页上的图从论文 HTML 里取，存成 SVG */
-import { DRAWING_LINK, drawingsOf } from './paper-drawings-svg';
+import { DRAWING_LINK, drawingsAt } from './drawing-links';
+import { drawingsOf } from './paper-drawings-svg';
 
 export const IMAGE_DIR = 'images';
 const CONCURRENCY = 3; // 对 arXiv 保持克制
@@ -32,6 +33,18 @@ async function embedImages(svg, sources, page, fetchImpl, limit) {
   return out;
 }
 
+/** 论文里 id 指的那几张图，嵌的照片也放进去：id → 一张张 SVG。取不到的不在里面 */
+export async function loadDrawings(page, ids, { fetchImpl = (...args) => fetch(...args), fetchPaper = fetchImpl, limit = () => AbortSignal.timeout(TIMEOUT_MS) } = {}) {
+  const response = await fetchPaper(page);
+  const html = response.ok ? await response.text() : '';
+  const all = {};
+  for (const id of new Set(ids)) {
+    const found = html ? drawingsOf(html, id) : [];
+    if (found.length) all[id] = await Promise.all(found.map(({ svg, images }) => embedImages(svg, images, page, fetchImpl, limit)));
+  }
+  return all;
+}
+
 /**
  * @param {string} markdown
  * @param {{ fetchImpl?: typeof fetch, fetchPaper?: typeof fetch, onProgress?: (done: number, total: number) => void, signal?: AbortSignal }} [options]
@@ -53,12 +66,13 @@ export async function localizeImages(markdown, { fetchImpl = (...args) => fetch(
       try {
         if (index >= urls.length - drawn.length) {
           const [page, id] = url.split('#');
-          if (!papers.has(page)) papers.set(page, fetchPaper(page).then((response) => (response.ok ? response.text() : '')));
-          const found = drawingsOf(await papers.get(page), id);
-          const files = await Promise.all(found.map(async ({ svg, images }, i) => ({
+          if (!papers.has(page)) papers.set(page, fetchPaper(page).then(async (response) => ({ ok: response.ok, text: await response.text() })));
+          const fetched = papers.get(page).then(({ ok, text }) => ({ ok, text: async () => text }));
+          const found = (await loadDrawings(page, [id], { fetchImpl, fetchPaper: () => fetched, limit }))[id] || [];
+          const files = found.map((svg, i) => ({
             filename: `${String(index + 1).padStart(2, '0')}-${stemOf(`https://x/${id}.svg`)}${i ? `-${i + 1}` : ''}.svg`,
-            data: new TextEncoder().encode(await embedImages(svg, images, page, fetchImpl, limit)),
-          })));
+            data: new TextEncoder().encode(svg),
+          }));
           if (files.length) drawings.set(url, files);
           done += 1;
           onProgress(done, urls.length);
@@ -76,12 +90,17 @@ export async function localizeImages(markdown, { fetchImpl = (...args) => fetch(
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, urls.length) }, worker));
+  const links = new Map();
+  for (const m of markdown.matchAll(DRAWING_LINK)) links.set(`${m[2]}#${m[3]}`, { nth: 0, all: (links.get(`${m[2]}#${m[3]}`)?.all || 0) + 1 });
   return {
     markdown: markdown.replace(LINK, (match, md, mdUrl, img, imgUrl) => {
       const file = saved.get(mdUrl || imgUrl);
       return file ? `${md || img}${IMAGE_DIR}/${file.filename}` : match;
-    }).replace(DRAWING_LINK, (match, label, page, id) => drawings.get(`${page}#${id}`)
-      ?.map((file) => `![${label}](${IMAGE_DIR}/${file.filename})`).join(' ') || match),
+    }).replace(DRAWING_LINK, (match, label, page, id) => {
+      const url = `${page}#${id}`;
+      const link = links.get(url);
+      return drawingsAt(drawings.get(url) || [], link.nth++, link.all).map((file) => `![${label}](${IMAGE_DIR}/${file.filename})`).join(' ') || match;
+    }),
     images: urls.flatMap((url) => saved.get(url) || drawings.get(url) || []),
     failed: urls.length - saved.size - drawings.size,
   };

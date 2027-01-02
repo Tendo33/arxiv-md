@@ -9,6 +9,28 @@ const NON_TABLE_TAGS = [
 ];
 const NON_TABLE_TAG_RE = new RegExp(`<\\/?(?:${NON_TABLE_TAGS.join('|')})(?=[\\s/>])[^>]*>`, 'gi');
 
+/** HTML 表格单元格里要留下的标签带这个前缀，清理时不会被当成残留标签 */
+export const KEPT_TAG_PREFIX = 'keep-';
+const KEPT_TAG_RE = new RegExp(`<(\\/?)${KEPT_TAG_PREFIX}(?=(?:strong|em|code|sup|sub|u|s|a)[\\s>])`, 'g');
+
+/**
+ * 公式独占几行时，这几行和它后面的话都要带上所在列表项、脚注的缩进。
+ * 顶格写就跳出了列表，后面缩进的话会被当成代码块。
+ * before 是公式所在那一行里公式前面的部分。
+ */
+function containerPrefix(before) {
+  const markers = /^(?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)*[ \t]*/.exec(before)[0];
+  if (/^\[\^[^\]\s]+\]:/.test(before)) return '    ';
+  return markers.replace(/[^ \t]/g, ' ');
+}
+
+/** 自成一段的一个标点不是内容；证明结束的记号接在最后一句话后面（公式后面的仍然单独一行） */
+function tidyStrays(text) {
+  const tidy = text.replace(/(?<=\n\n)[.,;:](?:\n+|$)/g, '');
+  if (!/\n\n[∎□■](?=\n|$)/.test(tidy)) return tidy; // 多数论文没有这种记号，不必从每个字起都找一遍
+  return tidy.replace(/([^\n]+)\n\n+([∎□■])(?=\n|$)/g, (found, line, mark) => (/^\s*[#|>!]|\|\s*$/.test(line) ? found : `${line} ${mark}`));
+}
+
 export function postProcessMarkdown(markdown) {
   let result = markdown;
 
@@ -68,21 +90,34 @@ export function postProcessMarkdown(markdown) {
     'DOUBLEDOLLARSTART$1DOUBLEDOLLAREND',
   );
   result = result.replace(/\$([^$]+)\$\$([^$]+)\$/g, '$$$1$ $$$2$');
+  let inside = '';
+  let scanned = 0;
   result = result.replace(
-    /DOUBLEDOLLARSTART([^]*?)DOUBLEDOLLAREND/g,
-    (_, content) => `\n\n$$\n${content.trim()}\n$$\n\n`,
+    /DOUBLEDOLLARSTART([^]*?)DOUBLEDOLLAREND[ \t]*/g,
+    (found, content, at, whole) => {
+      // 只在公式外面找行首：公式自己可能有好几行，同一行里接着的下一条公式仍属于同一项
+      const between = whole.slice(scanned, at);
+      const lineStart = between.lastIndexOf('\n') + 1;
+      if (lineStart > 0 || scanned === 0) inside = containerPrefix(between.slice(lineStart));
+      scanned = at + found.length;
+      return `\n\n${['$$', ...content.trim().split('\n'), '$$'].map((line) => inside + line).join('\n')}\n\n${inside}`;
+    },
   );
 
   // 合并非保护区域扫描（空行去空格 + 连字符还原），减少一次完整扫描
   // text 是公式和代码之间的一段，不是整行：只有一个空格的「$a$ $b$」不是空行，不能删
+  // 段尾的空格同理：后面紧跟着公式或代码，那是列表里这一段的缩进
   result = replaceOutsideProtected(result, (text) =>
     text
-      .replace(/^[ \t]+(?=\n)|(?<=\n)[ \t]+(?=\n|$)/g, '')
+      .replace(/^[ \t]+(?=\n)|(?<=\n)[ \t]+(?=\n)/g, '')
       .replace(/(?<![\\\n])\\-/g, '-'));
+
+  result = replaceOutsideProtected(result, tidyStrays);
 
   // 清理多余空行后，再执行非表格 HTML 标签残留清理（预编译静态正则）
   result = result.replace(/\n{4,}/g, '\n\n\n');
   result = replaceOutsideProtected(result, (text) => text.replace(NON_TABLE_TAG_RE, ''));
+  result = result.replace(KEPT_TAG_RE, '<$1');
 
   return result;
 }

@@ -1,3 +1,4 @@
+import { restoreUnknownTemplate } from './unknown-template.js';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
 import logger from '../../utils/logger.js';
@@ -15,11 +16,15 @@ import { addAr5ivTurndownRules } from './ar5iv-turndown-rules.js';
 import {
   appendFootnotes,
   convertImageObjects,
+  dropNameIcons,
   finalizeReferences,
   fixEmptyMailto,
   preprocessNotes,
   preprocessReferences,
 } from './ar5iv-references.js';
+import { gatherFrontNotes } from './front-notes.js';
+import { labelImages } from './figure-labels.js';
+import { arrangePanels } from './figure-panels.js';
 import { replaceDrawings } from './paper-drawings.js';
 import { joinAroundNotes } from './plain-tex.js';
 
@@ -28,7 +33,9 @@ import { joinAroundNotes } from './plain-tex.js';
  * 内容脚本和夹具测试走同一条预处理与 Turndown 规则。
  */
 export function convertAr5ivDocument(doc, options = {}) {
+  restoreUnknownTemplate(doc, options.assetPageUrl); // 在删掉认不出的命令名之前
   preprocessAuthorsAndMetadata(doc);
+  gatherFrontNotes(doc);
   replaceDrawings(doc, options.assetPageUrl);
   const { doc: cleanedDoc, mathMap } = preprocessMathElements(doc);
   preprocessReferences(cleanedDoc); // 在脚注之前：脚注正文里的引用也要换成占位符
@@ -36,6 +43,9 @@ export function convertAr5ivDocument(doc, options = {}) {
   const footnotes = preprocessNotes(cleanedDoc);
   fixEmptyMailto(cleanedDoc);
   convertImageObjects(cleanedDoc);
+  dropNameIcons(cleanedDoc);
+  labelImages(cleanedDoc);
+  arrangePanels(cleanedDoc); // 在写好图号之后：要靠图外面的图注认图号
   preprocessLists(cleanedDoc);
   preprocessAr5ivElements(cleanedDoc, options);
   preprocessTables(cleanedDoc, mathMap);

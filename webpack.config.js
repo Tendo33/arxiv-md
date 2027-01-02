@@ -100,6 +100,10 @@ module.exports = (env, argv) => {
         ],
       }),
       new ThirdPartyNoticesPlugin(),
+      // linkedom 给每个节点建事件监听表，转换用不到，又慢又占内存
+      new webpack.NormalModuleReplacementPlugin(/[\\/]event-target\.js$/, (module) => {
+        if (/[\\/]linkedom[\\/]/.test(module.context)) module.request = path.resolve(__dirname, "scripts/linkedom-no-events.mjs");
+      }),
     ],
     resolve: {
       extensions: [".js"],

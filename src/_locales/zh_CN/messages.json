@@ -1,6 +1,6 @@
 {
   "extDescription": {
-    "message": "一键把 arXiv 论文存为 Markdown：公式、表格、参考文献原样保留，PDF 按标题命名；没有 HTML 版的论文也能用 PDF 解析。"
+    "message": "一键把 arXiv 论文存为 Markdown，或挑好相关章节、连同问题一起复制给 AI。公式、表格、参考文献原样保留，PDF 按标题命名。"
   },
   "cmdConvertDescription": {
     "message": "把当前 arXiv 论文导出为 Markdown",

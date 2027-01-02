@@ -12,10 +12,84 @@ function collapse(text) {
   return String(text || '').replace(/\s+/g, ' ').trim();
 }
 
+/** 作者写的外部链接；\href{main.pdf} 这类写坏的（https://main.pdf）和指回本文的不算 */
+function outsideUrl(a) {
+  const href = (a.getAttribute('href') || '').trim();
+  const host = /^https?:\/\/([a-z\d-]+(?:\.[a-z\d-]+)*\.([a-z]{2,}))(?=[/:?#]|$)/i.exec(href);
+  if (!host || /^(?:pdf|tex|eps|png|jpe?g|html?|txt|bib)$/i.test(host[2])) return '';
+  if (/^https?:\/\/(?:[\w-]+\.)*(?:arxiv\.org\/html|ar5iv\.org|ar5iv\.labs\.arxiv\.org)\/[^#]*#/i.test(href)) return '';
+  return href.replace(/[()<>\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+/** 标题、代码和算法里只留文字 */
+const PLAIN_ONLY = '.ltx_title, h1, h2, h3, h4, h5, h6, .ltx_listing, .ltx_verbatim, pre, code, figure.ltx_float_algorithm';
+
+const ARXIV_ID = /^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?$/;
+const YEAR = /(?<!\d)(?:19|20)\d\d(?!\d)/;
+
+const DOI_URL = /^https?:\/\/(?:dx\.)?doi\.org\//i;
+/** 同一篇 arXiv 论文有好几种地址：arXiv:2409.17866、arxiv.org/abs/…、doi.org/10.48550/arXiv.… */
+const sameAddress = (href) => href.toLowerCase().replace(/^https?:\/\/(?:doi\.org\/10\.48550\/arxiv\.|arxiv\.org\/(?:abs|pdf)\/)/, 'arxiv:').replace(/v\d+$|\/$/, '');
+
+/** 「External Links: 2409.17866, Document」→「arXiv:2409.17866 https://doi.org/10.1016/…」：看得见去哪儿，也点得开 */
+function showAddresses(item) {
+  const doc = item.ownerDocument;
+  item.querySelectorAll('.ltx_bib_links').forEach((links) => {
+    const before = links.previousSibling;
+    if (before?.nodeType !== 3 || !/External Links:\s*$/.test(before.nodeValue)) return;
+    const rest = item.cloneNode(true);
+    rest.querySelectorAll('.ltx_bib_links').forEach((el) => el.remove());
+    const elsewhere = rest.textContent;
+    const seen = new Set();
+    const shown = Array.from(links.children).filter((el) => {
+      const text = collapse(el.textContent);
+      let link = el.matches('a[href]') ? el : el.querySelector('a[href]');
+      if (!link && ARXIV_ID.test(text)) {
+        link = doc.createElement('a');
+        link.setAttribute('href', `https://arxiv.org/abs/${text}`);
+        link.textContent = elsewhere.includes(text) ? link.getAttribute('href') : `arXiv:${text}`;
+        el.replaceChildren(link);
+      } else if (link && /^(?:Document|Link)$/.test(text)) {
+        const href = link.getAttribute('href').replace(DOI_URL, 'https://doi.org/');
+        link.setAttribute('href', href);
+        link.textContent = href;
+      }
+      const key = link ? sameAddress(link.getAttribute('href')) : text;
+      return !seen.has(key) && !(link && elsewhere.includes(link.getAttribute('href'))) && seen.add(key);
+    });
+    before.nodeValue = before.nodeValue.replace(/External Links:\s*$/, '');
+    links.replaceChildren(...shown.flatMap((el, i) => (i ? [doc.createTextNode(' '), el] : [el])));
+  });
+}
+
+/** 作者年份式的列表，年份常常只写在标签「Deser (1970)」里，标签一删就没了：补在作者后面 */
+function keepYear(item, label) {
+  const year = /(?<!\d)(?:19|20)\d\d(?!\d)[a-z]?/.exec(label)?.[0];
+  if (!year) return;
+  const copy = item.cloneNode(true);
+  copy.querySelectorAll('.ltx_tag, .ltx_bib_links, .ltx_bib_title, .ltx_bib_pages, .ltx_bib_volume, .ltx_bib_number, a[href]').forEach((el) => el.remove());
+  if (YEAR.test(copy.textContent.replace(/arXiv:\S+|https?:\S+/gi, ''))) return;
+  const note = item.ownerDocument.createTextNode(` (${year})`);
+  const author = item.querySelector('.ltx_bib_author');
+  const blocks = Array.from(item.querySelectorAll('.ltx_bibblock')).filter((el) => !el.querySelector('.ltx_bib_links'));
+  if (author) author.after(note);
+  else (blocks[blocks.length - 1] || item).append(note);
+}
+
+/** 作者年份式引用里 LaTeXML 多写的逗号：「Manski,, 2004」「Yang et al., (2024)」 */
+function tidyCites(doc) {
+  const tidy = (node) => node.childNodes.forEach((child) => {
+    if (child.nodeType !== 3) { tidy(child); return; }
+    const text = child.nodeValue.replace(/,,(?=\s*\d{4})/g, ',').replace(/,(?=\s*\(\d{4}[a-z]?[),;])/g, '');
+    if (text !== child.nodeValue) child.nodeValue = text;
+  });
+  doc.querySelectorAll('cite.ltx_cite').forEach(tidy);
+}
+
 /**
  * 正文引用和参考文献改成脚注（[^13]），与期刊导出一致：Obsidian 里能悬停预览、点击跳转。
  * 数字式引用 [35, 2] 整组换成脚注；作者年份式保留文字，在后面加脚注。
- * 文内交叉引用（Section/Figure/Equation）没有目标可跳，只保留文字。
+ * 文内交叉引用（Section/Figure/Equation）没有目标可跳，只保留文字；外部链接（代码、数据、参考文献的 DOI）照原样留着。
  */
 export function preprocessReferences(doc) {
   const items = Array.from(doc.querySelectorAll('.ltx_biblist .ltx_bibitem'));
@@ -34,8 +108,11 @@ export function preprocessReferences(doc) {
     cited = true;
     return CITE_REF(n);
   };
+  tidyCites(doc);
+  // 补充材料有自己的参考文献，前缀不同（#as1_bib.bib3）：按编号表认，不按前缀
+  const isCite = (a) => numbers.has((a.getAttribute('href') || '').slice(1));
   doc.querySelectorAll('cite.ltx_cite').forEach((el) => {
-    const links = Array.from(el.querySelectorAll('a[href^="#bib."]'));
+    const links = Array.from(el.querySelectorAll('a[href^="#"]')).filter(isCite);
     if (!links.length) return;
     const numeric = links.every((a) => /^\W*\d+\W*$/.test(a.textContent));
     const rest = links.reduce((text, a) => text.replace(a.textContent, ''), el.textContent);
@@ -46,8 +123,16 @@ export function preprocessReferences(doc) {
   doc.querySelectorAll('a.ltx_ref, a[href^="#"]').forEach((a) => {
     const href = a.getAttribute('href') || '';
     if (!href.startsWith('#') && !a.classList.contains('ltx_ref')) return;
+    const url = !a.closest(PLAIN_ONLY) && a.textContent.trim() && outsideUrl(a);
+    if (url) {
+      const link = doc.createElement('a'); // 不带 class：斜体、等宽这些字体规则会把链接盖掉
+      link.setAttribute('href', url);
+      link.append(...a.childNodes);
+      a.replaceWith(link);
+      return;
+    }
     const text = a.textContent;
-    const ref = href.startsWith('#bib.') ? cite(a) : '';
+    const ref = isCite(a) ? cite(a) : '';
     // 「[35, Section 2]」这类带说明的数字引用：编号本身就是脚注号
     if (ref && /^\d+$/.test(text.trim())) {
       a.replaceWith(doc.createTextNode(ref));
@@ -62,7 +147,11 @@ export function preprocessReferences(doc) {
   doc.querySelectorAll('.ltx_biblist').forEach((list) => {
     const container = doc.createElement('div');
     list.querySelectorAll('.ltx_bibitem').forEach((item) => {
-      item.querySelector('.ltx_tag_bibitem, .ltx_tag')?.remove();
+      const tag = item.querySelector('.ltx_tag_bibitem, .ltx_tag');
+      item.querySelectorAll('.ltx_bib_cited').forEach((el) => el.remove()); // 「Cited by: §1, §5.2」是 arXiv 加的回跳，在笔记里没处可跳
+      if (tag) keepYear(item, collapse(tag.textContent));
+      tag?.remove();
+      showAddresses(item);
       const p = doc.createElement('p');
       // 正文一处都没引用时脚注会被渲染器丢掉，退回普通编号
       const n = numbers.get(item.getAttribute('id')) || items.indexOf(item) + 1;
@@ -97,6 +186,12 @@ export function preprocessNotes(doc) {
     if (contentEl) {
       const clone = contentEl.cloneNode(true);
       clone.querySelectorAll('.ltx_note_mark, .ltx_note_type, .ltx_tag_note').forEach((el) => el.remove());
+      // 脚注不经过 Turndown：链接在这里写成 Markdown；文字就是网址的不用写两遍
+      clone.querySelectorAll('a[href^="http"]').forEach((a) => {
+        const label = collapse(a.textContent);
+        const href = a.getAttribute('href');
+        if (label && label !== href) a.replaceWith(doc.createTextNode(`[${label.replace(/[[\]]/g, '\\$&')}](${href})`));
+      });
       text = collapse(clone.textContent);
     }
     textCache.set(note, text);
@@ -229,7 +324,27 @@ export function convertImageObjects(doc) {
     if (!type.startsWith('image/') && !/\.(svg|png|jpe?g|gif|webp)(\?|#|$)/i.test(data)) return;
     const img = doc.createElement('img');
     img.setAttribute('src', data);
-    img.setAttribute('alt', node.getAttribute('aria-label') || node.getAttribute('title') || 'figure');
+    img.setAttribute('alt', node.getAttribute('aria-label') || node.getAttribute('title') || '');
+    ['width', 'height'].forEach((side) => node.hasAttribute(side) && img.setAttribute(side, node.getAttribute(side)));
     node.replaceWith(img);
+  });
+}
+
+const ICON_SIZE = [8, 24]; // 像素：网页上和一行字差不多高；更小的（1×1）是网页标错了尺寸的真图
+
+/**
+ * 表格和图表标题里，名字前面的小图标（模型、机构的 logo）：网页上只有一行字高，到笔记里按原图大小显示（常见 640×640），把表格撑开。
+ * 名字就在后面，去掉不少信息。单独占一格的小图、数字或公式前的箭头、文字后面的标记有自己的意思，都留着。
+ */
+export function dropNameIcons(doc) {
+  doc.querySelectorAll('td img, th img, figcaption img').forEach((img) => {
+    const sides = ['width', 'height'].map((side) => Number(img.getAttribute(side)));
+    if (!sides.every((px) => px >= ICON_SIZE[0] && px <= ICON_SIZE[1])) return;
+    const cell = img.closest('td, th, figcaption');
+    const mark = doc.createTextNode('\uE000');
+    img.before(mark);
+    const [before, after] = cell.textContent.split('\uE000');
+    mark.remove();
+    if (/^\s*(?:(?:Table|Figure)\s+[\w.]+:?\s*)?$/.test(before) && /^\s*\p{L}/u.test(after) && !/^\s*(?:ARXIVMD|MATH(?:BLOCK|INLINE)START)/.test(after)) img.remove();
   });
 }

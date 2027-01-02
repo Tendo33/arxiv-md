@@ -1,6 +1,6 @@
 {
   "extDescription": {
-    "message": "Save arXiv papers as Markdown in one click: math, tables and references intact, PDFs named by title. Optional PDF parsing."
+    "message": "Save arXiv papers as Markdown in one click, or copy the sections a question needs for your AI. Math, tables, references intact."
   },
   "cmdConvertDescription": {
     "message": "Export the current arXiv paper as Markdown",

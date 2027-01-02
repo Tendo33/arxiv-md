@@ -53,6 +53,8 @@ This data is local to the browser profile that created it.
 
 **Export progress and results** (page address, title, saved file name, error code; never the article text) are kept on your device for the 20 most recent pages, so the popup can show them after it is reopened.
 
+**What an AI chat was given about a paper**: the page's address and identifiers, the AI site, the number of the tab it was opened in, the time, and a fingerprint (a short number) of each part that was copied. Never the text or the question. It lets the next question go back to the same chat without repeating what was given. It is kept in the browser's memory (`chrome.storage.session`), not used after 6 hours, and gone when the browser closes.
+
 **A question that has not been asked yet** (its words, the paper ID or address, and which other open papers were to come along) is kept in the browser's memory (`chrome.storage.session`) so you can go on after closing the popup, signing in or reloading the page. It is never written to disk by the extension, and is forgotten once asked, after 30 minutes, or when the browser closes.
 
 **Batch export** keeps its list (paper IDs, titles, saved file names, error codes) on your device so it can continue after an interruption. It stays until you clear the list. Adding open tabs reads only the addresses and titles of your arxiv.org tabs, when you open the batch page.
@@ -80,6 +82,8 @@ Depending on the feature you use, the extension may make requests to:
 - `https://mineru.net/*`
 - `https://cdn-mineru.openxlab.org.cn/*`
 - `https://paddleocr.aistudio-app.com/*` and its result-file domain `https://*.bj.bcebos.com/*`, only when you use PaddleOCR
+
+On the preview page, a reference that has no link of its own has one to Google Scholar. Nothing is sent until you click it; then your browser opens Google Scholar with the text of that reference as the search.
 
 ### Standard Mode
 

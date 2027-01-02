@@ -39,7 +39,7 @@ describe('R1-03 表格', () => {
   test('只能用 HTML 表示的表格里，换行和单词间的空格都还在', () => {
     const md = conv(`<table class="ltx_tabular"><tr><td rowspan="2">${cell('Active', 'Params')}</td><td><b>Top</b> <b>one</b></td></tr><tr><td>b</td></tr></table>`);
     expect(md).toContain('>Active Params<');
-    expect(md).toContain('>Top one<');
+    expect(md).toContain('><strong>Top</strong> <strong>one</strong><');
     expect(md.match(/<table/g)).toHaveLength(1);
   });
   test('行尾的连字符后面不加空格', () => {

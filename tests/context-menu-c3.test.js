@@ -53,7 +53,7 @@ describe('C-3 右键菜单', () => {
     c.storage.getPdfParseReadiness = async () => ({ ready: !!active.hasKey, provider: active.id });
     const m = make(c);
     await m.refresh();
-    expect(c.created.map((i) => i.id)).toEqual([MENU.PAGE, MENU.LINK]);
+    expect(c.created.map((i) => i.id)).toEqual([MENU.PAGE, MENU.ASK, MENU.LINK]);
     active = { id: 'paddleocr', hasKey: true };
     await m.refresh();
     expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Convert PDF with PaddleOCR');
@@ -64,10 +64,10 @@ describe('C-3 右键菜单', () => {
     const m = make(c);
     await m.refresh();
     expect(c.created.map((i) => i.title)).toContain('导出链接中的论文为 Markdown');
-    expect(c.created).toHaveLength(2);
+    expect(c.created).toHaveLength(3);
     c.store.language = 'en'; c.store.mineruToken = 'tok';
     await m.refresh();
-    expect(c.created).toHaveLength(3);
+    expect(c.created).toHaveLength(4);
     expect(c.created.map((i) => i.title)).toContain('Export linked arXiv paper as Markdown');
     expect(c.created.find((i) => i.id === MENU.MINERU).title).toBe('Convert PDF with MinerU');
   });
@@ -78,6 +78,18 @@ describe('C-3 右键菜单', () => {
     m.onClicked({ menuItemId: MENU.MINERU }, { id: 5 });
     expect(c.sent).toEqual([[5, { type: 'TRIGGER_CONVERSION', mode: 'markdown' }], [5, { type: 'TRIGGER_CONVERSION', mode: 'mineru' }]]);
     expect(c.badge.shortcutStarted).toHaveBeenCalledWith(5);
+  });
+
+  test('用选中的内容问 AI：只在选中文字时出现，把话带给页面；送不到就亮徽标', async () => {
+    const item = buildMenuItems('zh', { hasToken: false }).find((i) => i.id === MENU.ASK);
+    expect(item).toMatchObject({ title: '用选中的内容问 AI', contexts: ['selection'], documentUrlPatterns: PAGE_PATTERNS });
+    const c = fakeChrome(); c.badge.fail = jest.fn();
+    make(c).onClicked({ menuItemId: MENU.ASK, selectionText: 'a passage' }, { id: 5 });
+    expect(c.sent).toEqual([[5, { type: 'ASK_SELECTION', text: 'a passage' }]]);
+    c.tabs.sendMessage = async () => { throw new Error('Receiving end does not exist'); };
+    make(c).onClicked({ menuItemId: MENU.ASK, selectionText: 'a passage' }, { id: 7 });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.badge.fail).toHaveBeenCalledWith(7);
   });
 
   test('发送失败时徽标走失败分支', async () => {

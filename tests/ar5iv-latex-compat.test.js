@@ -98,8 +98,8 @@ describe('多行方程表', () => {
   });
 
   const row = (left, right, number = '') => `<tbody><tr class="ltx_equation ltx_eqn_row"><td class="ltx_eqn_cell ltx_eqn_center_padleft"></td>
-    <td class="ltx_td ltx_eqn_cell">${left && `<math alttext="\\displaystyle${left}" display="inline"><mi>l</mi></math>`}</td>
-    <td class="ltx_td ltx_eqn_cell"><math alttext="\\displaystyle${right}" display="inline"><mi>r</mi></math></td>
+    <td class="ltx_td ltx_eqn_cell">${left && `<math alttext="\\displaystyle ${left}" display="inline"><mi>l</mi></math>`}</td>
+    <td class="ltx_td ltx_eqn_cell"><math alttext="\\displaystyle ${right}" display="inline"><mi>r</mi></math></td>
     <td class="ltx_eqn_cell ltx_eqn_center_padright"></td>${number && `<td rowspan="1" class="ltx_eqn_cell ltx_eqn_eqno"><span class="ltx_tag ltx_tag_equation">(${number})</span></td>`}</tr></tbody>`;
   const formulas = (rows) => [...conv(`<table class="ltx_equationgroup ltx_eqn_table">${rows.join('')}</table>`).matchAll(/\$\$([\s\S]+?)\$\$/g)].map((m) => m[1].trim());
 
@@ -110,7 +110,7 @@ describe('多行方程表', () => {
   });
 
   test('整组都没有左列时，按剩下的两列对齐', () => {
-    const cell = (tex) => `<td class="ltx_td ltx_eqn_cell">${tex && `<math alttext="\\displaystyle${tex}" display="inline"><mi>l</mi></math>`}</td>`;
+    const cell = (tex) => `<td class="ltx_td ltx_eqn_cell">${tex && `<math alttext="\\displaystyle ${tex}" display="inline"><mi>l</mi></math>`}</td>`;
     const got = formulas([`<tbody><tr>${cell('')}${cell('\\min_{w}')}${cell('R(w)')}<td class="ltx_eqn_cell ltx_eqn_eqno" rowspan="2"><span class="ltx_tag ltx_tag_equationgroup">(IRM)</span></td></tr>
       <tr>${cell('')}${cell('\\text{subject to}')}${cell('w>0')}</tr></tbody>`]);
     expect(got).toEqual(['\\begin{aligned}\\min_{w} & R(w) \\\\ \\text{subject to} & w>0\\end{aligned}\\tag{IRM}']);
@@ -170,8 +170,9 @@ describe('作者行', () => {
       <span class="ltx_author_before">  </span><span class="ltx_creator"><span class="ltx_personname"><sup class="ltx_sup">*</sup>Equal contribution
       </span></span></div>`);
     expect(md).toContain('Xuan Ouyang, Zefan Cai');
-    expect(md).not.toContain('Affiliation');
-    expect(md).not.toContain('Equal contribution');
+    expect(md).toContain('Affiliations: UW-Madison'); // 单位另起一行；不是每位都写了，就不说是谁的
+    expect(md).not.toMatch(/Cai.*UW-Madison/);
+    expect(md).not.toMatch(/Cai.*Equal contribution/);
     expect(md).not.toMatch(/Ouyang ,/);
   });
 
@@ -182,7 +183,7 @@ describe('作者行', () => {
       <span class="ltx_author_before">  </span><span class="ltx_creator"><span class="ltx_personname"><span class="ltx_note"><sup class="ltx_note_mark">2</sup></span> Stanford University CZ Biohub
       </span></span></div>`);
     expect(md).toContain('Chelsea Finn');
-    expect(md).not.toContain('Stanford University');
+    expect(md).not.toMatch(/Finn.*Stanford University/);
   });
 
   test('用 <span> 包住的真实姓名不能被误删', () => {

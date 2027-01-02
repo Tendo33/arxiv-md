@@ -136,7 +136,7 @@ async function main() {
       set: (on) => chrome.storage.sync.set({ saveImages: on }),
     },
     toggles: [{
-      id: 'obsidian', label: s('properties'), title: s('propertiesTitle'),
+      id: 'obsidian', label: s('properties'), brief: s('propertiesBrief'), title: s('propertiesTitle'),
       get: async () => (await storage.getFrontMatterStyle()) === 'obsidian',
       set: (on) => chrome.storage.sync.set({ frontMatterStyle: on ? 'obsidian' : 'standard' }),
     }],
@@ -190,9 +190,9 @@ async function main() {
     fromJob: (job, app) => (job.state === 'done' ? saved(job.result || {}, app)
       : { ...jobFailed({ errorCode: job.error.code, folder: job.error.folder, downloadFailure: job.error.downloadFailure, pdfError: job.error.pdfError, error: job.error.message }, app), ...(job.action === 'pdf' ? { retry: () => savePdf(app) } : {}) }),
     quiet: (app) => [
-      { id: 'bibtex', label: tr.popup_quick_bibtex, title: tr.popup_quick_bibtex_title, always: true, run: (button) => copyBibtex(app, button) },
-      { id: 'pdf', label: tr.popup_btn_pdf, run: () => savePdf(app) },
-      { id: 'parse', label: named(tr.popup_parse_small), title: named(tr.popup_parse_title), when: named(provider.hasKey ? tr.popup_parse_when : tr.popup_parse_when_key), run: () => parsePdf(app) },
+      { id: 'bibtex', brief: 'BibTeX', label: tr.popup_quick_bibtex, title: tr.popup_quick_bibtex_title, always: true, run: (button) => copyBibtex(app, button) },
+      { id: 'pdf', brief: 'PDF', label: tr.popup_btn_pdf, run: () => savePdf(app) },
+      { id: 'parse', brief: 'PDF', label: named(tr.popup_parse_small), title: named(tr.popup_parse_title), when: named(provider.hasKey ? tr.popup_parse_when : tr.popup_parse_when_key), run: () => parsePdf(app) },
     ],
     tasks: (app) => createTaskList({ lang, onResize: () => app.show() }),
     foot: ({ openPage }) => [h('button', { id: 'batch', class: 'link', text: tr.batch_open, onclick: () => openPage('batch.html') })],

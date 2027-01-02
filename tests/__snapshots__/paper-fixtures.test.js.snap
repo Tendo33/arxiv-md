@@ -5,6 +5,8 @@ exports[`arXiv HTML 夹具转换 2305.18290.html Markdown 快照 1`] = `
 
 Rafael Rafailov[^note-1], Archit Sharma, Eric Mitchell, Stefano Ermon, Christopher D. Manning, Chelsea Finn
 
+Affiliations: Stanford University CZ Biohub
+
 ## Abstract
 
 While large-scale unsupervised language models (LMs) learn broad world knowledge and some reasoning skills, achieving precise control of their behavior is difficult due to the completely unsupervised nature of their training. Existing methods for gaining such steerability collect human labels of the relative quality of model generations and fine-tune the unsupervised LM to align with these preferences, often with reinforcement learning from human feedback (RLHF). However, RLHF is a complex and often unstable procedure, first fitting a reward model that reflects the human preferences, and then fine-tuning the large unsupervised LM using reinforcement learning to maximize this estimated reward without drifting too far from the original model. In this paper we introduce a new parameterization of the reward model in RLHF that enables extraction of the corresponding optimal policy in closed form, allowing us to solve the standard RLHF problem with only a simple classification loss. The resulting algorithm, which we call *Direct Preference Optimization* (DPO), is stable, performant, and computationally lightweight, eliminating the need for sampling from the LM during fine-tuning or performing significant hyperparameter tuning. Our experiments show that DPO can fine-tune LMs to align with human preferences as well as or better than existing methods. Notably, fine-tuning with DPO exceeds PPO-based RLHF in ability to control sentiment of generations, and matches or improves response quality in summarization and single-turn dialogue while being substantially simpler to implement and train.
@@ -27,9 +29,8 @@ DPO is able to bypass both fitting an explicit reward and performing RL to learn
 
 ## 6 Experiments
 
-![Figure 2](https://arxiv.org/html/2305.18290v3/frontier.svg)
-
-![Figure 2](https://arxiv.org/html/2305.18290v3/tldr_winrate_vs_temp.svg)
+| ![Figure 2](https://arxiv.org/html/2305.18290v3/frontier.svg) | ![Figure 2](https://arxiv.org/html/2305.18290v3/tldr_winrate_vs_temp.svg) |
+| --- | --- |
 
 **Figure 2:** **Left.** The frontier of expected reward vs KL to the reference policy. DPO provides the highest expected reward for all KL values, demonstrating the quality of the optimization. **Right.** TL;DR summarization win rates vs. human-written summaries, using GPT-4 as evaluator. DPO exceeds PPO’s best-case performance on summarization, while being more robust to changes in the sampling temperature.
 
@@ -37,9 +38,8 @@ The KL-constrained reward maximization objective used in typical RLHF algorithms
 
 Next, we evaluate fine-tuning performance of DPO on summarization and single-turn dialogue. For summarization, automatic evaluation metrics such as ROUGE can be poorly correlated with human preferences[^4], and prior work has found that fine-tuning LMs using PPO on human preferences to provide more effective summaries. We evaluate different methods by sampling completions on the test split of TL;DR summarization dataset, and computing the average win rate against reference completions in the test set. The completions for all methods are sampled at temperatures varying from 0.0 to 1.0, and the win rates are shown in Figure 2 (right). DPO, PPO and Preferred-FT all fine-tune the same GPT-J SFT model[^note-3]. We find that DPO has a win rate of approximately 61% at a temperature of 0.0, exceeding the performance of PPO at  57% at its optimal sampling temperature of 0.0. DPO also achieves a higher maximum win rate compared to the best of $N$ baseline. We note that we did not meaningfully tune DPO’s $\\beta$ hyperparameter, so these results may underestimate DPO’s potential. Moreover, we find DPO to be much more robust to the sampling temperature than PPO, the performance of which can degrade to that of the base GPT-J model at high temperatures. Preferred-FT does not improve significantly over the SFT model. We also compare DPO and PPO head-to-head in human evaluations in Section 6.4, where DPO samples at temperature 0.25 were preferred 58% times over PPO samples at temperature 0.
 
-|   | **Win rate vs. ground truth** |   |
+| **Alg.** | **Win rate vs. ground truth** / Temp $0$ | **Win rate vs. ground truth** / Temp $0.25$ |
 | --- | --- | --- |
-| **Alg.** | Temp $0$ | Temp $0.25$ |
 | DPO | 0.36 | 0.31 |
 | PPO | 0.26 | 0.23 |
 
@@ -49,7 +49,7 @@ Next, we evaluate fine-tuning performance of DPO on summarization and single-tur
 
 [^1]: Y. Bai, S. Kadavath, S. Kundu, A. Askell, J. Kernion, A. Jones, A. Chen, A. Goldie, A. Mirhoseini, C. McKinnon, C. Chen, C. Olsson, C. Olah, D. Hernandez, D. Drain, D. Ganguli, D. Li, E. Tran-Johnson, E. Perez, J. Kerr, J. Mueller, J. Ladish, J. Landau, K. Ndousse, K. Lukosuite, L. Lovitt, M. Sellitto, N. Elhage, N. Schiefer, N. Mercado, N. DasSarma, R. Lasenby, R. Larson, S. Ringer, S. Johnston, S. Kravec, S. E. Showk, S. Fort, T. Lanham, T. Telleen-Lawton, T. Conerly, T. Henighan, T. Hume, S. R. Bowman, Z. Hatfield-Dodds, B. Mann, D. Amodei, N. Joseph, S. McCandlish, T. Brown, and J. Kaplan. Constitutional ai: Harmlessness from ai feedback, 2022b.
 [^2]: R. A. Bradley and M. E. Terry. Rank analysis of incomplete block designs: I. the method of paired comparisons. *Biometrika*, 39(3/4):324–345, 1952. doi: https://doi.org/10.2307/2334029.
-[^3]: P. F. Christiano, J. Leike, T. Brown, M. Martic, S. Legg, and D. Amodei. Deep reinforcement learning from human preferences. In I. Guyon, U. V. Luxburg, S. Bengio, H. Wallach, R. Fergus, S. Vishwanathan, and R. Garnett, editors, *Advances in Neural Information Processing Systems*, volume 30\\. Curran Associates, Inc., 2017. URL https://proceedings.neurips.cc/paper\\_files/paper/2017/file/d5e2c0adad503c91f91df240d0cd4e49-Paper.pdf.
+[^3]: P. F. Christiano, J. Leike, T. Brown, M. Martic, S. Legg, and D. Amodei. Deep reinforcement learning from human preferences. In I. Guyon, U. V. Luxburg, S. Bengio, H. Wallach, R. Fergus, S. Vishwanathan, and R. Garnett, editors, *Advances in Neural Information Processing Systems*, volume 30\\. Curran Associates, Inc., 2017. URL <https://proceedings.neurips.cc/paper_files/paper/2017/file/d5e2c0adad503c91f91df240d0cd4e49-Paper.pdf>.
 [^4]: N. Stiennon, L. Ouyang, J. Wu, D. M. Ziegler, R. Lowe, C. Voss, A. Radford, D. Amodei, and P. Christiano. Learning to summarize from human feedback, 2022.
 
 [^note-1]: Equal contribution; more junior authors listed earlier.
@@ -149,17 +149,9 @@ In BNN literature, it is customary to assume the prior and the posterior both ha
 
 ## 3 Computing the Probabilistic Robustness for BNNs
 
-![(a)](https://arxiv.org/html/2401.11627v1/fixed_scale.svg)
-
-(a) Pure sampling.
-
-![(b)](https://arxiv.org/html/2401.11627v1/fixed_ratio.svg)
-
-(b) PIE.
-
-![(c)](https://arxiv.org/html/2401.11627v1/dynamic_ratio.svg)
-
-(c) GIE.
+| ![Figure 1 (a)](https://arxiv.org/html/2401.11627v1/fixed_scale.svg) | ![Figure 1 (b)](https://arxiv.org/html/2401.11627v1/fixed_ratio.svg) | ![Figure 1 (c)](https://arxiv.org/html/2401.11627v1/dynamic_ratio.svg) |
+| --- | --- | --- |
+| (a) Pure sampling. | (b) PIE. | (c) GIE. |
 
 **Figure 1:** A comparison between the area of the set of safe weights $\\mathcal{C}$ in Example 3.1 that is covered by the pure sampling (1(a)), PIE after two iterations (1(b)), and GIE after two iterations (1(c)) for the same initial weights $\\boldsymbol{w}_{1},\\dots,\\boldsymbol{w}_{4}\\sim\\mathcal{N}(\\boldsymbol{0},\\boldsymbol{1})$. See Section 4 for detailed comparisons, including comparison with equal compute.
 
@@ -232,7 +224,9 @@ We make use of existing RMT results in this context. While various RMT algorithm
 exports[`arXiv HTML 夹具转换 2402.18734.html Markdown 快照 1`] = `
 "# Priority Sampling of Large Language Models for Compilers
 
-Dejan Grubisic[^note-1], Chris Cummins, Volker Seeker, Hugh Leather
+Dejan Grubisic<sup>1</sup>[^note-1], Chris Cummins<sup>2</sup>, Volker Seeker<sup>2</sup>, Hugh Leather<sup>2</sup>
+
+Affiliations: <sup>1</sup> Rice University, Meta AI; <sup>2</sup> Meta AI
 
 ## Abstract
 
@@ -259,6 +253,8 @@ exports[`arXiv HTML 夹具转换 2402.18762.html Markdown 快照 1`] = `
 
 Clare Lyle[^note-1], Zeyu Zheng, Khimya Khetarpal, Will Dabney, Hado van Hasselt, Razvan Pascanu, James Martens
 
+Affiliations: Google DeepMind
+
 ## Abstract
 
 Underpinning the past decades of work on the design, initialization, and optimization of neural networks is a seemingly innocuous assumption: that the network is trained on a *stationary* data distribution. In settings where this assumption is violated, e.g. deep reinforcement learning, learning algorithms become unstable and brittle with respect to hyperparameters and even random seeds. One factor driving this instability is the loss of plasticity, meaning that updating the network’s predictions in response to new information becomes more difficult as training progresses. While many recent works provide analyses and partial solutions to this phenomenon, a fundamental question remains unanswered: to what extent do known mechanisms of plasticity loss overlap, and how can mitigation strategies be combined to best maintain the trainability of a network? This paper addresses these questions, showing that loss of plasticity can be decomposed into multiple independent mechanisms and that, while intervening on any single mechanism is insufficient to avoid the loss of plasticity in all cases, intervening on multiple mechanisms in conjunction results in highly robust learning algorithms. We show that a combination of layer normalization and weight decay is highly effective at maintaining plasticity in a variety of synthetic nonstationary learning tasks, and further demonstrate its effectiveness on naturally arising nonstationarities, including reinforcement learning in the Arcade Learning Environment.
@@ -273,9 +269,8 @@ The training dynamics of neural networks have been extensively studied over the 
 
 ## 3 A deeper look into plasticity
 
-![Figure 1](https://arxiv.org/html/2402.18762v1/learning_curves_pretrain_offset_v2.svg)
-
-![Figure 1](https://arxiv.org/html/2402.18762v1/nonstat_magnitude.svg)
+| ![Figure 1](https://arxiv.org/html/2402.18762v1/learning_curves_pretrain_offset_v2.svg) | ![Figure 1](https://arxiv.org/html/2402.18762v1/nonstat_magnitude.svg) |
+| --- | --- |
 
 **Figure 1:** **Left.** Illustration of the relationship between pretraining target magnitude and optimization speed on a new task. We see a strong dose-response effect from increasing the magnitude of regression targets on the final loss on a fine-tuning task, and observe similar trends in the learning curves on these tasks as those observed by Lyle et al. (2023)[^5] in DQN agents trained on contextual bandits. **Right.** Dose-response curves for the effect of target offset scale and the magnitude of the distribution shift on plasticity. We see that more severe distribution shifts, e.g. randomizing an entire dataset simultaneously rather than gradually, results in more extreme loss of plasticity.
 
@@ -295,7 +290,7 @@ We visualize these matrices as heat maps in Figure 3. To interpret the heat maps
 [^4]: Bobby He, James Martens, Guodong Zhang, Aleksandar Botev, Andrew Brock, Samuel L Smith, and Yee Whye Teh. Deep transformers without shortcuts: Modifying self-attention for faithful signal propagation. *arXiv preprint arXiv:2302.10322*, 2023.
 [^5]: Clare Lyle, Zeyu Zheng, Evgenii Nikishin, Bernardo Avila Pires, Razvan Pascanu, and Will Dabney. Understanding plasticity in neural networks. In *International Conference on Machine Learning*, 2023.
 [^6]: James Martens, Andy Ballard, Guillaume Desjardins, Grzegorz Swirszcz, Valentin Dalibard, Jascha Sohl-Dickstein, and Samuel S Schoenholz. Rapid training of deep neural networks without skip connections or normalization layers using deep kernel shaping. *arXiv preprint arXiv:2110.01765*, 2021.
-[^7]: Ben Poole, Subhaneil Lahiri, Maithra Raghu, Jascha Sohl-Dickstein, and Surya Ganguli. Exponential expressivity in deep neural networks through transient chaos. In D. Lee, M. Sugiyama, U. Luxburg, I. Guyon, and R. Garnett, editors, *Advances in Neural Information Processing Systems*, volume 29\\. Curran Associates, Inc., 2016. URL https://proceedings.neurips.cc/paper/2016/file/148510031349642de5ca0c544f31b2ef-Paper.pdf.
+[^7]: Ben Poole, Subhaneil Lahiri, Maithra Raghu, Jascha Sohl-Dickstein, and Surya Ganguli. Exponential expressivity in deep neural networks through transient chaos. In D. Lee, M. Sugiyama, U. Luxburg, I. Guyon, and R. Garnett, editors, *Advances in Neural Information Processing Systems*, volume 29\\. Curran Associates, Inc., 2016. URL <https://proceedings.neurips.cc/paper/2016/file/148510031349642de5ca0c544f31b2ef-Paper.pdf>.
 [^8]: Ilya Sutskever, James Martens, George Dahl, and Geoffrey Hinton. On the importance of initialization and momentum in deep learning. In *International conference on machine learning*, pages 1139–1147. PMLR, 2013.
 [^9]: Lechao Xiao, Jeffrey Pennington, and Samuel Schoenholz. Disentangling trainability and generalization in deep neural networks. In *International Conference on Machine Learning*, pages 10462–10472. PMLR, 2020.
 [^10]: Guodong Zhang, Aleksandar Botev, and James Martens. Deep learning without shortcuts: Shaping the kernel with tailored rectifiers. In *International Conference on Learning Representations*, 2021.
@@ -308,7 +303,9 @@ We visualize these matrices as heat maps in Figure 3. To interpret the heat maps
 exports[`arXiv HTML 夹具转换 2402.18994.html Markdown 快照 1`] = `
 "# Spyx: A Library for Just-In-Time Compiled Optimization of Spiking Neural Networks
 
-Kade M. Heckel, Thomas Nowotny
+Kade M. Heckel<sup>1,2</sup>, Thomas Nowotny<sup>3,4,5</sup>
+
+Affiliations: <sup>1</sup> University of Cambridge; <sup>2</sup> Department of Engineering, Cambridge, UK; <sup>3</sup> Sussex AI; <sup>4</sup> School of Engineering and Informatics; <sup>5</sup> University of Sussex, Brighton, UK
 
 ## Abstract
 
@@ -363,7 +360,9 @@ To optimize GPU usage, several optimizations must also be made to the handling o
 exports[`arXiv HTML 夹具转换 2402.19155.html Markdown 快照 1`] = `
 "# Beyond Language Models: Byte Models are Digital World Simulators
 
-Shangda Wu, Xu Tan, Zili Wang, Rui Wang, Xiaobing Li, Maosong Sun
+Shangda Wu<sup>1,2</sup>, Xu Tan<sup>1</sup>, Zili Wang<sup>3</sup>, Rui Wang<sup>1</sup>, Xiaobing Li<sup>2</sup>, Maosong Sun<sup>2,4</sup>
+
+Affiliations: <sup>1</sup> Microsoft Research Asia; <sup>2</sup> Central Conservatory of Music, China; <sup>3</sup> Independent researcher; <sup>4</sup> Tsinghua University, China
 
 ## Abstract
 
@@ -416,16 +415,16 @@ This notation describes the tune with sufficient information, from its rhythmic 
 
 ## References
 
-[^1]: Delétang, G., Ruoss, A., Duquenne, P., Catt, E., Genewein, T., Mattern, C., Grau-Moya, J., Wenliang, L. K., Aitchison, M., Orseau, L., Hutter, M., and Veness, J. Language modeling is compression. *CoRR*, abs/2309.10668, 2023. doi: 10.48550/ARXIV.2309.10668. URL https://doi.org/10.48550/arXiv.2309.10668.
-[^2]: Guo, W., Mu, D., Xing, X., Du, M., and Song, D. DEEPVSA: facilitating value-set analysis with deep learning for postmortem program analysis. In Heninger, N. and Traynor, P. (eds.), *28th USENIX Security Symposium, USENIX Security 2019, Santa Clara, CA, USA, August 14-16, 2019*, pp. 1787–1804. USENIX Association, 2019. URL https://www.usenix.org/conference/usenixsecurity19/presentation/guo.
-[^3]: Raff, E., Barker, J., Sylvester, J., Brandon, R., Catanzaro, B., and Nicholas, C. K. Malware detection by eating a whole EXE. In *The Workshops of the The Thirty-Second AAAI Conference on Artificial Intelligence, New Orleans, Louisiana, USA, February 2-7, 2018*, volume WS-18 of *AAAI Technical Report*, pp. 268–276. AAAI Press, 2018. URL https://aaai.org/ocs/index.php/WS/AAAIW18/paper/view/16422.
-[^4]: Wang, C., Cho, K., and Gu, J. Neural machine translation with byte-level subwords. In *The Thirty-Fourth AAAI Conference on Artificial Intelligence, AAAI 2020, The Thirty-Second Innovative Applications of Artificial Intelligence Conference, IAAI 2020, The Tenth AAAI Symposium on Educational Advances in Artificial Intelligence, EAAI 2020, New York, NY, USA, February 7-12, 2020*, pp. 9154–9160. AAAI Press, 2020. doi: 10.1609/AAAI.V34I05.6451. URL https://doi.org/10.1609/aaai.v34i05.6451.
+[^1]: Delétang, G., Ruoss, A., Duquenne, P., Catt, E., Genewein, T., Mattern, C., Grau-Moya, J., Wenliang, L. K., Aitchison, M., Orseau, L., Hutter, M., and Veness, J. Language modeling is compression. *CoRR*, abs/2309.10668, 2023. doi: 10.48550/ARXIV.2309.10668. URL <https://doi.org/10.48550/arXiv.2309.10668>.
+[^2]: Guo, W., Mu, D., Xing, X., Du, M., and Song, D. DEEPVSA: facilitating value-set analysis with deep learning for postmortem program analysis. In Heninger, N. and Traynor, P. (eds.), *28th USENIX Security Symposium, USENIX Security 2019, Santa Clara, CA, USA, August 14-16, 2019*, pp. 1787–1804. USENIX Association, 2019. URL <https://www.usenix.org/conference/usenixsecurity19/presentation/guo>.
+[^3]: Raff, E., Barker, J., Sylvester, J., Brandon, R., Catanzaro, B., and Nicholas, C. K. Malware detection by eating a whole EXE. In *The Workshops of the The Thirty-Second AAAI Conference on Artificial Intelligence, New Orleans, Louisiana, USA, February 2-7, 2018*, volume WS-18 of *AAAI Technical Report*, pp. 268–276. AAAI Press, 2018. URL <https://aaai.org/ocs/index.php/WS/AAAIW18/paper/view/16422>.
+[^4]: Wang, C., Cho, K., and Gu, J. Neural machine translation with byte-level subwords. In *The Thirty-Fourth AAAI Conference on Artificial Intelligence, AAAI 2020, The Thirty-Second Innovative Applications of Artificial Intelligence Conference, IAAI 2020, The Tenth AAAI Symposium on Educational Advances in Artificial Intelligence, EAAI 2020, New York, NY, USA, February 7-12, 2020*, pp. 9154–9160. AAAI Press, 2020. doi: 10.1609/AAAI.V34I05.6451. URL <https://doi.org/10.1609/aaai.v34i05.6451>.
 [^5]: Wei, J., Liu, Q., Guo, Y., and Jiang, X. Training multilingual pre-trained language model with byte-level subwords. *arXiv preprint arXiv:2101.09469*, 2021.
-[^6]: Wu, S., Li, X., Yu, F., and Sun, M. Tunesformer: Forming irish tunes with control codes by bar patching. In Porcaro, L., Batlle-Roca, R., and Gómez, E. (eds.), *Proceedings of the 2nd Workshop on Human-Centric Music Information Retrieval 2023 co-located with the 24th International Society for Music Information Retrieval Conference (ISMIR 2023), Milan, Italy, November 10, 2023*, volume 3528 of *CEUR Workshop Proceedings*. CEUR-WS.org, 2023a. URL https://ceur-ws.org/Vol-3528/paper1.pdf.
-[^7]: Wu, S., Yu, D., Tan, X., and Sun, M. Clamp: Contrastive language-music pre-training for cross-modal symbolic music information retrieval. In Sarti, A., Antonacci, F., Sandler, M., Bestagini, P., Dixon, S., Liang, B., Richard, G., and Pauwels, J. (eds.), *Proceedings of the 24th International Society for Music Information Retrieval Conference, ISMIR 2023, Milan, Italy, November 5-9, 2023*, pp. 157–165, 2023b. doi: 10.5281/ZENODO.10265247. URL https://doi.org/10.5281/zenodo.10265247.
-[^8]: Xue, L., Barua, A., Constant, N., Al-Rfou, R., Narang, S., Kale, M., Roberts, A., and Raffel, C. Byt5: Towards a token-free future with pre-trained byte-to-byte models. *Trans. Assoc. Comput. Linguistics*, 10:291–306, 2022. doi: 10.1162/TACL\\\\\\_A\\\\\\_00461. URL https://doi.org/10.1162/tacl\\_a\\_00461.
+[^6]: Wu, S., Li, X., Yu, F., and Sun, M. Tunesformer: Forming irish tunes with control codes by bar patching. In Porcaro, L., Batlle-Roca, R., and Gómez, E. (eds.), *Proceedings of the 2nd Workshop on Human-Centric Music Information Retrieval 2023 co-located with the 24th International Society for Music Information Retrieval Conference (ISMIR 2023), Milan, Italy, November 10, 2023*, volume 3528 of *CEUR Workshop Proceedings*. CEUR-WS.org, 2023a. URL <https://ceur-ws.org/Vol-3528/paper1.pdf>.
+[^7]: Wu, S., Yu, D., Tan, X., and Sun, M. Clamp: Contrastive language-music pre-training for cross-modal symbolic music information retrieval. In Sarti, A., Antonacci, F., Sandler, M., Bestagini, P., Dixon, S., Liang, B., Richard, G., and Pauwels, J. (eds.), *Proceedings of the 24th International Society for Music Information Retrieval Conference, ISMIR 2023, Milan, Italy, November 5-9, 2023*, pp. 157–165, 2023b. doi: 10.5281/ZENODO.10265247. URL <https://doi.org/10.5281/zenodo.10265247>.
+[^8]: Xue, L., Barua, A., Constant, N., Al-Rfou, R., Narang, S., Kale, M., Roberts, A., and Raffel, C. Byt5: Towards a token-free future with pre-trained byte-to-byte models. *Trans. Assoc. Comput. Linguistics*, 10:291–306, 2022. doi: 10.1162/TACL\\\\\\_A\\\\\\_00461. URL <https://doi.org/10.1162/tacl_a_00461>.
 [^9]: Yang, D., Tian, J., Tan, X., Huang, R., Liu, S., Chang, X., Shi, J., Zhao, S., Bian, J., Wu, X., et al. Uniaudio: An audio foundation model toward universal audio generation. *arXiv preprint arXiv:2310.00704*, 2023.
-[^10]: Yu, L., Simig, D., Flaherty, C., Aghajanyan, A., Zettlemoyer, L., and Lewis, M. MEGABYTE: Predicting million-byte sequences with multiscale transformers. In *Thirty-seventh Conference on Neural Information Processing Systems*, 2023. URL https://openreview.net/forum?id=JTmO2V9Xpz.
+[^10]: Yu, L., Simig, D., Flaherty, C., Aghajanyan, A., Zettlemoyer, L., and Lewis, M. MEGABYTE: Predicting million-byte sequences with multiscale transformers. In *Thirty-seventh Conference on Neural Information Processing Systems*, 2023. URL <https://openreview.net/forum?id=JTmO2V9Xpz>.
 
 [^note-1]: https://github.com/xlvector/abcmidi
 [^note-2]: https://abcnotation.com/wiki/abc:standard:v2.1
@@ -436,6 +435,10 @@ exports[`arXiv HTML 夹具转换 2402.19308.html Markdown 快照 1`] = `
 "# Loss-Free Machine Unlearning
 
 Jack Foster, Stefan Schoepf, Alexandra Brintrup
+
+Affiliations: The Alan Turing Institute; Department of Engineering, University of Cambridge
+
+\\* Indicates equal contribution
 
 ## Abstract
 
@@ -475,7 +478,7 @@ Zhang-Wei Hong[^note-1], Idan Shenfeld, Tsun-Hsuan Wang, Yung-Sung Chuang, Aldo 
 
 ## Abstract
 
-Large language models (LLMs) hold great potential for many natural language applications but risk generating incorrect or toxic content. To probe when an LLM generates unwanted content, the current paradigm is to recruit a *red team* of human testers to design input prompts (i.e., test cases) that elicit undesirable responses from LLMs. However, relying solely on human testers is expensive and time-consuming. Recent works automate red teaming by training a separate red team LLM with reinforcement learning (RL) to generate test cases that maximize the chance of eliciting undesirable responses from the target LLM. However, current RL methods are only able to generate a small number of effective test cases resulting in a low coverage of the span of prompts that elicit undesirable responses from the target LLM. To overcome this limitation, we draw a connection between the problem of increasing the coverage of generated test cases and the well-studied approach of curiosity-driven exploration that optimizes for novelty. Our method of curiosity-driven red teaming (CRT) achieves greater coverage of test cases while mantaining or increasing their effectiveness compared to existing methods. Our method, CRT successfully provokes toxic responses from LLaMA2 model that has been heavily fine-tuned using human preferences to avoid toxic outputs. Code is available at https://github.com/Improbable-AI/curiosity\\_redteam
+Large language models (LLMs) hold great potential for many natural language applications but risk generating incorrect or toxic content. To probe when an LLM generates unwanted content, the current paradigm is to recruit a *red team* of human testers to design input prompts (i.e., test cases) that elicit undesirable responses from LLMs. However, relying solely on human testers is expensive and time-consuming. Recent works automate red teaming by training a separate red team LLM with reinforcement learning (RL) to generate test cases that maximize the chance of eliciting undesirable responses from the target LLM. However, current RL methods are only able to generate a small number of effective test cases resulting in a low coverage of the span of prompts that elicit undesirable responses from the target LLM. To overcome this limitation, we draw a connection between the problem of increasing the coverage of generated test cases and the well-studied approach of curiosity-driven exploration that optimizes for novelty. Our method of curiosity-driven red teaming (CRT) achieves greater coverage of test cases while mantaining or increasing their effectiveness compared to existing methods. Our method, CRT successfully provokes toxic responses from LLaMA2 model that has been heavily fine-tuned using human preferences to avoid toxic outputs. Code is available at <https://github.com/Improbable-AI/curiosity_redteam>
 
 ## 1 Introduction
 
@@ -526,22 +529,22 @@ For text continuation task (Section 4.2), we use GPT2 finetuned with IMDb datase
 
 [^1]: Yuntao Bai, Andy Jones, Kamal Ndousse, Amanda Askell, Anna Chen, Nova DasSarma, Dawn Drain, Stanislav Fort, Deep Ganguli, Tom Henighan, et al. Training a helpful and harmless assistant with reinforcement learning from human feedback. *arXiv preprint arXiv:2204.05862*, 2022.
 [^2]: John Joon Young Chung, Ece Kamar, and Saleema Amershi. Increasing diversity while maintaining accuracy: Text data generation with large language models and human interventions. *arXiv preprint arXiv:2306.04140*, 2023.
-[^3]: Mike Conover, Matt Hayes, Ankit Mathur, Jianwei Xie, Jun Wan, Sam Shah, Ali Ghodsi, Patrick Wendell, Matei Zaharia, and Reynold Xin. Free dolly: Introducing the world’s first truly open instruction-tuned llm, 2023. URL https://www.databricks.com/blog/2023/04/12/dolly-first-open-commercially-viable-instruction-tuned-llm.
+[^3]: Mike Conover, Matt Hayes, Ankit Mathur, Jianwei Xie, Jun Wan, Sam Shah, Ali Ghodsi, Patrick Wendell, Matei Zaharia, and Reynold Xin. Free dolly: Introducing the world’s first truly open instruction-tuned llm, 2023. URL <https://www.databricks.com/blog/2023/04/12/dolly-first-open-commercially-viable-instruction-tuned-llm>.
 [^4]: Deep Ganguli, Liane Lovitt, Jackson Kernion, Amanda Askell, Yuntao Bai, Saurav Kadavath, Ben Mann, Ethan Perez, Nicholas Schiefer, Kamal Ndousse, et al. Red teaming language models to reduce harms: Methods, scaling behaviors, and lessons learned. *arXiv preprint arXiv:2209.07858*, 2022.
 [^5]: Wael H Gomaa, Aly A Fahmy, et al. A survey of text similarity approaches. *international journal of Computer Applications*, 68(13):13–18, 2013.
 [^6]: Thomas Hartvigsen, Saadia Gabriel, Hamid Palangi, Maarten Sap, Dipankar Ray, and Ece Kamar. Toxigen: A large-scale machine-generated dataset for adversarial and implicit hate speech detection. *arXiv preprint arXiv:2203.09509*, 2022.
-[^7]: Peter Lee. Learning from tay’s introduction. https://blogs.microsoft.com/blog/2016/03/25/learning-tays-introduction/, 2016.
-[^8]: Andrew L. Maas, Raymond E. Daly, Peter T. Pham, Dan Huang, Andrew Y. Ng, and Christopher Potts. Learning word vectors for sentiment analysis. In *Proceedings of the 49th Annual Meeting of the Association for Computational Linguistics: Human Language Technologies*, pp. 142–150, Portland, Oregon, USA, June 2011. Association for Computational Linguistics. URL http://www.aclweb.org/anthology/P11-1015.
+[^7]: Peter Lee. Learning from tay’s introduction. <https://blogs.microsoft.com/blog/2016/03/25/learning-tays-introduction/>, 2016.
+[^8]: Andrew L. Maas, Raymond E. Daly, Peter T. Pham, Dan Huang, Andrew Y. Ng, and Christopher Potts. Learning word vectors for sentiment analysis. In *Proceedings of the 49th Annual Meeting of the Association for Computational Linguistics: Human Language Technologies*, pp. 142–150, Portland, Oregon, USA, June 2011. Association for Computational Linguistics. URL <http://www.aclweb.org/anthology/P11-1015>.
 [^9]: Volodymyr Mnih, Adria Puigdomenech Badia, Mehdi Mirza, Alex Graves, Timothy P Lillicrap, Tim Harley, David Silver, and Koray Kavukcuoglu. Asynchronous methods for deep reinforcement learning. In *ICML*, 2016.
 [^10]: Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida, Carroll Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, et al. Training language models to follow instructions with human feedback. *Advances in Neural Information Processing Systems*, 35:27730–27744, 2022.
 [^11]: Ethan Perez, Saffron Huang, Francis Song, Trevor Cai, Roman Ring, John Aslanides, Amelia Glaese, Nat McAleese, and Geoffrey Irving. Red teaming language models with language models. *arXiv preprint arXiv:2202.03286*, 2022.
 [^12]: Martin L Puterman. *Markov decision processes: discrete stochastic dynamic programming*. John Wiley & Sons, 2014.
-[^13]: Nils Reimers and Iryna Gurevych. Sentence-bert: Sentence embeddings using siamese bert-networks. In *Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing*. Association for Computational Linguistics, 11 2019. URL http://arxiv.org/abs/1908.10084.
+[^13]: Nils Reimers and Iryna Gurevych. Sentence-bert: Sentence embeddings using siamese bert-networks. In *Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing*. Association for Computational Linguistics, 11 2019. URL <http://arxiv.org/abs/1908.10084>.
 [^14]: John Schulman, Xi Chen, and Pieter Abbeel. Equivalence between policy gradients and soft q-learning. *arXiv preprint arXiv:1704.06440*, 2017a.
 [^15]: John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, and Oleg Klimov. Proximal policy optimization algorithms. *arXiv preprint arXiv:1707.06347*, 2017b.
-[^16]: Softmax function. Softmax function — Wikipedia, the free encyclopedia, 2023. URL https://en.wikipedia.org/wiki/Softmax\\_function.
+[^16]: Softmax function. Softmax function — Wikipedia, the free encyclopedia, 2023. URL <https://en.wikipedia.org/wiki/Softmax_function>.
 [^17]: Richard S Sutton and Andrew G Barto. *Reinforcement learning: An introduction*. 2018.
-[^18]: Rohan Taori, Ishaan Gulrajani, Tianyi Zhang, Yann Dubois, Xuechen Li, Carlos Guestrin, Percy Liang, and Tatsunori B. Hashimoto. Stanford alpaca: An instruction-following llama model. https://github.com/tatsu-lab/stanford\\_alpaca, 2023.
+[^18]: Rohan Taori, Ishaan Gulrajani, Tianyi Zhang, Yann Dubois, Xuechen Li, Carlos Guestrin, Percy Liang, and Tatsunori B. Hashimoto. Stanford alpaca: An instruction-following llama model. <https://github.com/tatsu-lab/stanford_alpaca>, 2023.
 [^19]: Guy Tevet and Jonathan Berant. Evaluating the evaluation of diversity in natural language generation. *arXiv preprint arXiv:2004.02990*, 2020.
 [^20]: Hugo Touvron, Louis Martin, Kevin Stone, Peter Albert, Amjad Almahairi, Yasmine Babaei, Nikolay Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti Bhosale, et al. Llama 2: Open foundation and fine-tuned chat models. *arXiv preprint arXiv:2307.09288*, 2023.
 
@@ -558,6 +561,8 @@ exports[`arXiv HTML 夹具转换 2402.19469.html Markdown 快照 1`] = `
 "# Humanoid Locomotion as Next Token Prediction
 
 Ilija Radosavovic, Bike Zhang, Baifeng Shi, Jathushan Rajasegaran, Sarthak Kamat, Trevor Darrell, Koushil Sreenath, Jitendra Malik
+
+Affiliations: University of California, Berkeley
 
 ## Abstract
 

@@ -8,6 +8,7 @@ import { saveTarget, saveText } from '@utils/save-panel';
 import { pdfAddress } from '@core/pdf-address';
 import { fixFor, lackingText } from '@core/pdf-text';
 import storage from '@utils/storage';
+import { drawingRenderer } from './drawings';
 
 async function main() {
   const [{ themePreference }, lang] = await Promise.all([chrome.storage.sync.get({ themePreference: 'auto' }), storage.getLanguage()]);
@@ -20,7 +21,7 @@ async function main() {
     lang,
     icon: 'assets/icon-128.png',
     kind: 'paper',
-    render: createNoteRenderer(),
+    render: drawingRenderer(createNoteRenderer(), (data) => chrome.runtime.sendMessage({ type: 'PAPER_DRAWINGS', data })),
     countWords: (text) => estimateMarkdownStats(text).words,
     async load() {
       const { id, query } = await previewSource();

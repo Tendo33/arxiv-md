@@ -1,5 +1,6 @@
 import logger from '../../utils/logger.js';
 import { DRAWING_CLASS } from './paper-drawings.js';
+import { withKnownCommands } from './tex-commands.js';
 
 const MATHML_CLEANUP_SELECTOR = 'semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation,apply,csymbol,ci,cn';
 const MATHML_ARTIFACT_SELECTOR = 'math,semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation';
@@ -46,6 +47,24 @@ export function nameCustomCommands(latex, mathEl) {
   });
 }
 
+/** 句子里的公式：网页标着行内，同一段里还有别的字。对齐的多行推导太高太宽，仍然单独成行 */
+function isInSentence(mathEl, latex) {
+  if (mathEl.getAttribute('display') !== 'inline' || /\\begin\{(?:aligned|split|gathered|multline)\*?\}/.test(latex)) return false;
+  const block = mathEl.closest('.ltx_p, p, li, td, th, figcaption, .ltx_caption');
+  if (!block) return false;
+  return hasWords(block);
+}
+
+/** 公式以外有没有字。每条公式都要问一次，所以碰到第一个字就停，不复制整段 */
+function hasWords(node) {
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === 3 || child.nodeType === 4) {
+      if (/[\p{L}\p{N}]/u.test(child.data.replace(/MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END/g, ''))) return true;
+    } else if (child.nodeType === 1 && child.localName !== 'math' && hasWords(child)) return true;
+  }
+  return false;
+}
+
 export function isBlockFormula(mathEl, latex) {
   // 图上的标注：和别的标注排在一行里
   if (mathEl.closest(`.${DRAWING_CLASS}`)) return false;
@@ -58,7 +77,12 @@ export function isBlockFormula(mathEl, latex) {
   const equationContainer = mathEl.closest(
     '.ltx_equation, .ltx_equationgroup, .ltx_eqn_table, .ltx_eqn_row',
   );
-  if (equationContainer) return true;
+  // 带框的段落里，公式容器常常没有收尾，后面整段话都落在它里面：句子里的字母不是独立公式
+  const line = mathEl.closest('.ltx_p');
+  const strayed = displayAttr === 'inline' && line && equationContainer?.contains(line) && isInSentence(mathEl, latex);
+  if (equationContainer && !strayed) return true;
+
+  if (isInSentence(mathEl, latex)) return false;
 
   // 3. LaTeX 内容包含 \displaystyle 命令（说明原本是块级公式）
   if (latex.includes('\\displaystyle')) return true;
@@ -94,6 +118,33 @@ export function isBlockFormula(mathEl, latex) {
   return false;
 }
 
+/** 大小随 \displaystyle 变的东西：有它们就得留着 */
+const SIZED = /\\(?:[dt]?frac|sum|prod|coprod|i+nt|oint|(?:var)?lim|max|min|sup|inf(?!ty)|arg|big|[dt]?binom|genfrac|cfrac|substack|operatorname|under|over|stackrel|mathop|limits|(?:text|script|scriptscript)style|begin|atop|choose|left|sqrt|det|gcd|Pr|Big)/;
+
+/** 有的论文每条公式开头都带 \displaystyle，字母和下标用不着它。独立成行的公式本来就是这个大小，括号外面的都多余 */
+export function withoutIdleStyle(latex, isBlock) {
+  if (!latex.includes('\\displaystyle')) return latex;
+  if (!isBlock) return SIZED.test(latex) ? latex : latex.replace(/\\displaystyle(?![a-zA-Z])\s*/g, '');
+  if (/\\begin\b|\\(?:text|script|scriptscript)style(?![a-zA-Z])/.test(latex)) return latex;
+  let depth = 0;
+  return latex.replace(/\\displaystyle(?![a-zA-Z])\s*|\\[^a-zA-Z]|[{}]/g, (part) => {
+    if (part === '{') depth += 1;
+    else if (part === '}') depth -= 1;
+    else if (part.startsWith('\\displaystyle') && depth === 0) return '';
+    return part;
+  });
+}
+
+/** mhchem 为了对齐下标，在每个数字前垫一个看不见的 X：CH{\vphantom{\text{X}}}_{\smash[t]{\text{3}}} 就是 CH_{3} */
+export function withoutPadding(latex) {
+  if (!latex.includes('\\vphantom{\\text{X}}')) return latex;
+  const out = latex.replace(/\{\\vphantom\{\\text\{X\}\}\}(?=[_^])/g, '')
+    .replace(/([_^])\{\\smash\[t\]\{((?:[^{}]|\{[^{}]*\})*)\}\}/g, '$1{$2}')
+    .replace(/([_^])\{\\text\{(\d+)\}\}/g, '$1{$2}');
+  // 垫片拿掉后两个上标（或下标）挨在一起就画不出来，那就不动
+  return /([_^])\{(?:[^{}]|\{[^{}]*\})*\}(?:[_^]\{(?:[^{}]|\{[^{}]*\})*\})?\1/.test(out) ? latex : out;
+}
+
 /**
  * 预处理：提取并替换所有数学公式元素
  */
@@ -111,13 +162,14 @@ export function preprocessMathElements(doc) {
     const alttext = mathEl.getAttribute('alttext');
 
     if (alttext) {
-      let latex = nameCustomCommands(alttext.trim(), mathEl);
+      let latex = withKnownCommands(nameCustomCommands(alttext.trim(), mathEl), mathEl);
       const isBlock = isBlockFormula(mathEl, latex);
 
       if (latex.startsWith('\\displaystyle') && (isBlock || mathEl.closest(`.${DRAWING_CLASS}`))) {
         latex = latex.replace(/^\\displaystyle\s*/, '');
       }
 
+      latex = withoutPadding(withoutIdleStyle(latex, isBlock));
       const placeholder = createPlaceholder(mathCounter, isBlock);
       mathMap.set(placeholder, { latex, isBlock });
       mathCounter++;
@@ -127,13 +179,14 @@ export function preprocessMathElements(doc) {
         'annotation[encoding="application/x-tex"]',
       );
       if (annotation && annotation.textContent) {
-        let latex = nameCustomCommands(annotation.textContent.trim(), mathEl);
+        let latex = withKnownCommands(nameCustomCommands(annotation.textContent.trim(), mathEl), mathEl);
         const isBlock = isBlockFormula(mathEl, latex);
 
         if (latex.startsWith('\\displaystyle') && (isBlock || mathEl.closest(`.${DRAWING_CLASS}`))) {
           latex = latex.replace(/^\\displaystyle\s*/, '');
         }
 
+        latex = withoutPadding(withoutIdleStyle(latex, isBlock));
         const placeholder = createPlaceholder(mathCounter, isBlock);
         mathMap.set(placeholder, { latex, isBlock });
         mathCounter++;
@@ -212,11 +265,19 @@ function convertPlainTexArrays(latex) {
   return `${head}\\begin{${start[1]}}${rows}\\end{${start[1]}}${rest}`;
 }
 
+/** 编号里是公式（\tag{$\dagger$}）：里面的 $ 会提前结束公式，改成写在后面的括号 */
+function plainTags(latex) {
+  return latex.replace(/\\tag\*?\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\$(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g, (_, number) => {
+    const parts = number.split(/\$([^$]*)\$/).map((part, i) => (i % 2 || !part.trim() ? part.trim() : `\\text{${part}}`));
+    return `\\qquad(${parts.join('')})`;
+  });
+}
+
 /**
  * 清理 LaTeX 公式中不支持的命令（颜色、字体大小等）
  */
 export function cleanLatexFormula(latex) {
-  let result = latex;
+  let result = latex.replace(/(?<!\\)%\s*\n\s*/g, ' '); // 行末的 % 只是为了换行
 
   // 1. 移除颜色定义命令 \definecolor[named]{...}{...}{...} 或 \definecolor{...}{...}{...}
   result = result.replace(
@@ -261,6 +322,7 @@ export function cleanLatexFormula(latex) {
   // 6b. KaTeX 不支持的文本命令 / 交叉引用
   result = result.replace(/\\textsc\b/g, '\\text');
   result = result.replace(/\\textnormal(?![a-zA-Z])/g, '\\text');
+  result = result.replace(/~?\\(?:eqref|ref|autoref|cref|Cref|label)\s*\{[^}]*\}/g, '');
   // \text{…} 里的数学命令（\text{\diag}、\text{\bm{x}}、\text{3\times 3}）在 text 模式下非法，
   // KaTeX 会整条报错。用平衡大括号扫描处理（正则处理不了嵌套的 {}），
   // 只剥命令外壳保留内容；含 $…$ 的文本组留给 6c 的 splitDollarsInTextGroups。
@@ -268,7 +330,6 @@ export function cleanLatexFormula(latex) {
   // argmax/argmin 习惯用 \DeclareMathOperator*（下标在正下方）；前面是奇数个 \ 才是命令，\\diag 是换行 + 字母
   result = result.replace(/(?<=(?:^|[^\\])(?:\\\\)*)\\(argmax|argmin)(?![a-zA-Z])/g, '\\operatorname*{$1}');
   result = result.replace(/(?<=(?:^|[^\\])(?:\\\\)*)\\(diag|Tr|tr|rank|sign|sgn)(?![a-zA-Z])/g, '\\operatorname{$1}');
-  result = result.replace(/~?\\(?:eqref|ref|autoref|cref|Cref|label)\s*\{[^}]*\}/g, '');
 
   // LaTeXML 输出的 \\begin{array}[]{c} 空可选参数 KaTeX 不认
   result = result.replace(/\\begin\{(array|tabular)\}\s*\[\s*\]/g, '\\begin{$1}');
@@ -281,6 +342,7 @@ export function cleanLatexFormula(latex) {
 
   // 6c. \text{3$\times$3} 这类文本组里的行内 $...$ 会破坏 Markdown 公式定界符，拆成 }…\text{
   result = splitDollarsInTextGroups(result);
+  result = plainTags(result).replace(/(?<!\\)((?:\\\\)*)\$/g, '$1'); // \mathrm{$\times$} 里的 $ 会提前结束公式
   result = result.replace(/\\text(?:rm|bf|it|tt|sf)?\s*\{\s*\}/g, '');
 
   // 7. 清理多余空格。空大括号 {} 要留着：\nabla{}f 靠它隔开，T^{a}{}_{b} 靠它标明指标先后
@@ -310,7 +372,7 @@ export function restoreMathPlaceholders(markdown, mathMap) {
       if (!value) return found;
       const latex = cleanLatexFormula(value.latex).trim();
       // 函数替换保留字面 $，字符串替换会把 $$ 当成一个 $
-      const out = value.isBlock ? `$$${latex}$$` : `$${latex}$`;
+      const out = value.isBlock ? `$$${latex}$$` : `$${latex.replace(/\s*\n\s*/g, ' ')}$`; // 行内公式换了行，很多地方就不认了
       rendered.set(ph, out);
       return out;
     },

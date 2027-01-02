@@ -4,7 +4,7 @@
 
 <br />
 
-<h3>把 arXiv 论文一键保存为干净的 Markdown，保留 LaTeX 公式与结构，并自动按标题命名 PDF。</h3>
+<h3>读 arXiv 论文时，一键存成干净的 Markdown，或者带着问题直接去问 AI。公式、表格和引用都在。</h3>
 
 <p>
   <a href="https://chromewebstore.google.com/detail/arxiv-to-markdown/pphdggfbjddgdljndgdablkhbdpbfnbd"><img src="https://img.shields.io/chrome-web-store/v/pphdggfbjddgdljndgdablkhbdpbfnbd?style=flat&label=Chrome%20Web%20Store&labelColor=0D1117&color=E0524B&logo=googlechrome&logoColor=E5E7EB" alt="Chrome Web Store" /></a>
@@ -34,14 +34,43 @@
 
 ---
 
+## 问 AI 时，粘贴出来是这样
+
+在《Attention Is All You Need》上点「讲清思路」，粘贴到 AI 里的内容（中间省略了）：
+
+<!-- ask-sample -->
+```text
+用我能听懂的话讲清楚这篇的核心思路：它要解决什么问题，关键想法是什么，为什么有效。
+
+---
+
+# Attention Is All You Need ……
+### 3.2.1 Scaled Dot-Product Attention ……
+$$ \mathrm{Attention}(Q,K,V)=\mathrm{softmax}(\frac{QK^{T}}{\sqrt{d_{k}}})V\tag{1} $$ ……
+### 6.1 Machine Translation ……
+| Model | BLEU / EN-DE | BLEU / EN-FR |
+| --- | --- | --- |
+| Transformer (big) | **28.4** | **41.8** | ……
+
+---
+
+以上是节选。没有带上的部分：Acknowledgements；References。如果回答要用到它们，请直接说明。
+```
+<!-- /ask-sample -->
+
+公式是 LaTeX，表格还是表格，没带的部分也写明，AI 就不会拿节选当全文。
+
+---
+
 ## 核心亮点
 
+- **带着问题去问 AI** — 点一个现成的问题（「讲清思路」「结论可靠吗」「怎么复现」），或自己写一个，内容和问题就一起复制好，并打开你选的 AI 网站，粘贴就能问。自动带上用得上的章节，没带的会写明，也能几个标签页一起比较。不需要 API Key，扩展不会替你发送。
 - **官方 HTML 优先回退** — 在 arXiv 摘要页 `Submission history` 下方注入「保存 Markdown」「下载 PDF」「复制 BibTeX」按钮。标准模式优先转换官方 HTML，缺失时回退至 ar5iv；两者均没有 HTML 版时，在本机读出 PDF 里的文字存成 Markdown，并写明公式、表格可能不全（Chrome）；要完整公式再用 PDF 解析。PDF 按论文标题下载（如 `Attention Is All You Need (2017).pdf`）。
 - **公式、表格与学术结构保留** — LaTeX 公式保留为 `$...$` / `$$...$$`，表格转为 GFM（不含公式的合并单元格表格保留 HTML）；正文引用转为脚注 `[^n]`，悬停即可看到参考文献。支持自定义文件名模板（`{title}`、`{id}`、`{author}`、`{date}`）、可选 YAML frontmatter（**标准** / **Obsidian** 预设，支持自定义标签）与 BibTeX 一键复制。
 - **直接复制给 AI 或笔记工具** — 工具栏弹窗与导出后的页面结果卡片均提供「复制 Markdown」，无需落盘即可粘贴进 Obsidian、Logseq、Zotero 或大模型对话。带操作按钮的卡片保留到手动关闭，其他已完成卡片 10 秒后收起（悬停或聚焦时暂停计时）；右下角弹出的成功卡片会挡住正文，一律 10 秒后收起。
-- **先看再存，只留需要的部分** — 弹窗里点「先看内容，挑章节」，在新标签页看完整内容（公式、表格、图片都渲染好），取消勾选不要的章节，或一键去掉参考文献和附录，再复制或保存；token 数实时更新。
+- **先看再存，只留需要的部分** — 弹窗里点「先看内容，挑章节」，在新标签页看完整内容（公式、表格、图片都渲染好），取消勾选不要的章节，或一键去掉参考文献和附录，再复制或保存；字数实时更新。
 - **直接存进笔记库** — 在设置里选一次笔记文件夹，之后点「保存到 …」就把 `.md` 和图片写进去，图片放在 `images/`。浏览器收回权限时，弹窗里点一下即可恢复。Firefox 等不支持直接写文件夹的浏览器可以填 Obsidian 库名，用「存入 Obsidian」新建笔记，图片改用 ZIP 下载。
-- **批量导出** — 弹窗底部进入「批量导出」，粘贴编号、链接或参考文献，也可以一次加入已打开的论文标签页；后台逐篇转换，请求间隔 3 秒，可暂停、可重试，关掉页面也会继续。
+- **批量导出** — 弹窗底部「更多」里进入「批量导出」，粘贴编号、链接或参考文献，也可以一次加入已打开的论文标签页；后台逐篇转换，请求间隔 3 秒，可暂停、可重试，关掉页面也会继续。
 - **Agent / MCP 本地桥接（可选，零新增权限）** — 默认关闭；开启后通过本机回环 `ws://127.0.0.1:17390` + Pairing Token 通信。使用统一零依赖包 [`to-md-mcp`](https://github.com/Tendo33/to-md-mcp)（`npx -y to-md-mcp`，一条配置同时接管 arXiv / 知乎 / 期刊三插件）。
 - **可选 PDF 解析（PaddleOCR / MinerU）** — 针对没有 HTML 版本的论文，填入自有 API Key 即可后台解析 PDF，支持默认 PaddleOCR（含免费额度）或 MinerU。结果存进笔记文件夹，或下载为含图片的 ZIP，弹窗实时追踪任务进度。
 - **多个入口，一次点击** — 弹窗只有一个主按钮，点完就在原位变成进度和结果；还有页面按钮、右键菜单、快捷键 `Alt+Shift+M` 以及 PDF 页、HTML 阅读页右下角的悬浮按钮（摘要页的按钮滚出屏幕时也会出现）。原生支持中英文界面，浅色与深色模式均通过 WCAG AA 对比度校验。
@@ -90,6 +119,13 @@ npm run build
 
 <div align="center">
 
+<img src="docs/screenshots/ask.png" alt="预览页：选好问题后自动勾选要带的部分" width="820" />
+
+<sub><strong>先看内容，再问 AI</strong> — 选一个问题，用得上的章节自动勾好，顶栏写明带了多少</sub>
+
+<br />
+<br />
+
 <img src="docs/screenshots/page-entry.png" alt="页面内按钮与结果卡片" width="820" />
 
 <sub><strong>页面内按钮与结果卡片</strong> — 摘要页直接导出 .md、按标题下载 PDF 或复制 Markdown</sub>
@@ -106,7 +142,7 @@ npm run build
 
 <img src="docs/screenshots/popup.png" alt="工具栏弹窗" width="360" />
 
-<sub><strong>工具栏弹窗</strong> — 一键导出、复制 Markdown 与 PDF 解析任务进度</sub>
+<sub><strong>工具栏弹窗</strong> — 上半部分保存和复制，下半部分问 AI</sub>
 
 <br />
 <br />
@@ -252,7 +288,7 @@ arXiv 和 ar5iv 都没有这篇论文的 HTML 版。Chrome 里会在本机读出
 | --- | --- | --- |
 | **arXiv to Markdown** | arXiv 论文（摘要页、PDF、HTML） | [Chrome 应用商店](https://chromewebstore.google.com/detail/arxiv-to-markdown/pphdggfbjddgdljndgdablkhbdpbfnbd) |
 | [Zhihu to Markdown](https://github.com/Tendo33/zhihu-md) | 知乎专栏文章、回答、问题、信息流、热榜 | [Chrome 应用商店](https://chromewebstore.google.com/detail/zhihu-md/heeilejdelmogpbnbbhdokgfabmhkenh) |
-| [Journal to Markdown](https://github.com/Tendo33/journal-md) | PMC、PubMed、Springer、Nature、Frontiers、MDPI、PLOS、eLife 等 14 平台 | [GitHub Releases](https://github.com/Tendo33/journal-md/releases) |
+| [Journal to Markdown](https://github.com/Tendo33/journal-md) | PMC、PubMed、Springer、Nature、Frontiers、MDPI、PLOS、eLife 等 14 平台 | [Chrome 应用商店](https://chromewebstore.google.com/detail/journal-to-markdown/dkkgncllehhjdfhmelmlpgnpopmgaggo) |
 
 ---
 

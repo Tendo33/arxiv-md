@@ -66,6 +66,7 @@ async function init() {
   // 监听来自 Background 的消息
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     logger.debug('Content script received message:', message);
+    if (asker?.hear(message, sendResponse)) return true; // 弹窗问：页面上选中了什么
 
     switch (message.type) {
     case 'TRIGGER_CONVERSION':
@@ -84,6 +85,10 @@ async function init() {
 
     case STOP_READING:
       stopReading(message.read);
+      break;
+
+    case 'ASK_SELECTION': // 右键菜单
+      corner?.askAbout(message.text);
       break;
 
     case CANCEL_EXPORT:

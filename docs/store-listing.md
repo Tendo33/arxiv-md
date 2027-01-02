@@ -20,11 +20,11 @@
 
 **中文**
 
-> 一键把 arXiv 论文存为 Markdown：公式、表格、参考文献原样保留，PDF 按标题命名；没有 HTML 版的论文也能用 PDF 解析。
+> 一键把 arXiv 论文存为 Markdown，或挑好相关章节、连同问题一起复制给 AI。公式、表格、参考文献原样保留，PDF 按标题命名。
 
 **English**
 
-> Save arXiv papers as Markdown in one click: math, tables and references intact, PDFs named by title. Optional PDF parsing.
+> Save arXiv papers as Markdown in one click, or copy the sections a question needs for your AI. Math, tables, references intact.
 
 ## 详细说明（中文）
 
@@ -32,6 +32,9 @@
 把 arXiv 论文一键存为干净的 Markdown，直接放进 Obsidian、Zotero、Logseq，或交给 AI 阅读。
 
 能做什么
+• 带着问题去问 AI：点「讲清思路」「结论可靠吗」「怎么复现」，或自己写问题。用得上的章节自动挑好，和问题一起复制，再打开你选的 AI 网站，粘贴就能问。没带上的部分会写明。不需要 API Key。
+• 选中一段，只问这段：在网页或预览页选中文字再提问，它所在的部分会一起带上。
+• 先看再存：在新标签页看排好版的全文，去掉不要的章节，再复制或保存。
 • 一键导出：论文摘要页 Submission history 下方多出 Markdown、PDF、BibTeX 三个按钮。
 • 先用官方 HTML：优先转换 arXiv 官方 HTML 版，没有时用 ar5iv，都没有时存下 PDF 里的文字，并写明公式、表格可能不全。
 • 结构完整：LaTeX 公式保留为 $…$ / $$…$$，表格转 Markdown（不含公式的合并单元格表格保留 HTML），正文引用转成脚注 [^n]，悬停就能看到参考文献。
@@ -52,6 +55,7 @@
 3. 文件保存到你选的笔记文件夹；没选时在浏览器的下载目录。
 
 隐私
+• 问 AI 时，内容只复制到你的剪贴板，由你自己粘贴和发送；扩展不会把内容发给 AI 网站。
 • 没有自己的服务器，不收集数据，没有统计或埋点。
 • 标准模式完全在浏览器里完成，只访问 arXiv 和 ar5iv。
 • 只有你主动使用 PDF 解析时，论文才会和你的 Key 一起发给你选定的那一个服务（PaddleOCR 或 MinerU）。Key 只保存在本机。
@@ -71,6 +75,9 @@
 Save arXiv papers as clean Markdown in one click — ready for Obsidian, Zotero, Logseq, or your AI assistant.
 
 What it does
+• Ask your AI about it: click "Core idea", "Is it reliable?" or "Reproduce it", or write your own question. The sections it needs are picked and copied with the question, and the AI site you chose opens: paste and ask. Whatever is left out is named. No API key.
+• Ask about one passage: select it on the page or in the preview. The part around it goes along.
+• Look before you save: read the whole paper in a new tab, untick sections, then copy or save.
 • One-click export: adds Markdown, PDF and BibTeX buttons under Submission history on every abstract page.
 • Official HTML first: converts arXiv's own HTML, falls back to ar5iv, and if neither exists saves the text of the PDF and says that formulas and tables may be incomplete.
 • Structure intact: LaTeX math as $…$ / $$…$$, tables as Markdown (HTML when cells are merged without math), in-text citations as [^n] footnotes that show the reference on hover.
@@ -91,6 +98,7 @@ How to use
 3. The file is saved to the notes folder you picked, or to your downloads folder if you haven't.
 
 Privacy
+• Ask AI only copies text to your clipboard. Pasting and sending are up to you; the extension sends nothing to AI sites.
 • No servers of our own, no data collection, no analytics.
 • Standard mode runs entirely in your browser and only talks to arXiv and ar5iv.
 • Only when you use PDF parsing is the paper sent, with your key, to the one provider you chose (PaddleOCR or MinerU). Keys stay on this device.
@@ -106,17 +114,19 @@ Open source (MIT): github.com/Tendo33/arxiv-md
 
 ## 图片素材（中文，可直接上传）
 
+> 截图和宣传图已按 2027-01-03 的界面重拍，图里的版本号还是上一版，发新版后再截一次弹窗。图和文案都还没有提交商店。
+
 英文版在 `docs/store/en/`，文件名相同。商店默认语言是英文：英文截图放英语的本地截图位，中文截图放简体中文的本地截图位，全球截图位留空；宣传图不分语言，用英文版。
 
 全部由真实扩展界面截取后合成，三款插件同一版式。生成方式：在浏览器里加载发布版界面，填入演示数据后截取弹窗、网页按钮、预览页等界面；导出的 Markdown 来自真实导出结果。
 
 | 文件 | 尺寸 | 内容 |
 | --- | --- | --- |
-| `docs/store/screenshot-1.png` | 1280×800 | 点一下，论文进笔记（弹窗） |
-| `docs/store/screenshot-2.png` | 1280×800 | 公式、引用原样保留（网页和导出的 Markdown 对照） |
-| `docs/store/screenshot-3.png` | 1280×800 | 摘要页上直接存（页面按钮和保存结果） |
-| `docs/store/screenshot-4.png` | 1280×800 | 一组论文排队导出（批量导出页） |
-| `docs/store/screenshot-5.png` | 1280×800 | 先看内容，只存要的章节（预览页，深色） |
+| `docs/store/screenshot-1.png` | 1280×800 | 存进笔记，或带去问 AI（弹窗） |
+| `docs/store/screenshot-2.png` | 1280×800 | 带着问题去问 AI（预览页，自动挑好章节） |
+| `docs/store/screenshot-3.png` | 1280×800 | 选中一段，只问这段（预览页，深色） |
+| `docs/store/screenshot-4.png` | 1280×800 | 公式、引用原样保留（网页和导出的 Markdown 对照） |
+| `docs/store/screenshot-5.png` | 1280×800 | 摘要页上直接存、直接问（页面按钮和保存结果） |
 | `docs/store/promo-small-440x280.png` | 440×280 | 小型宣传图块（必填） |
 | `docs/store/promo-marquee-1400x560.png` | 1400×560 | 顶部宣传图块（可选） |
 | `docs/store/description.zh.txt` | — | 中文详细说明，粘贴到「说明」 |

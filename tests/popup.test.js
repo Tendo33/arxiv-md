@@ -77,7 +77,7 @@ test('正文少了几节：保存时照实说，给出 PDF；提问时可以连 
   await ui.click(ui.document.querySelector('[data-ask="core"]'));
   expect(create).not.toHaveBeenCalled();
   await ui.click('open-files');
-  expect(create.mock.calls.map(([x]) => [x.url.replace(/\d.*/, ''), x.active !== false])).toEqual([['https://arxiv.org/pdf/', false], ['https://chat.deepseek.com/', true]]);
+  expect(create.mock.calls.map(([x]) => [x.url.replace(/\d.*/, '')])).toEqual([['https://arxiv.org/pdf/'], ['https://chat.deepseek.com/']]); // AI 网站最后开，记下是哪个标签页再切过去
 });
 
 test('问 AI：点一个问题就复制好并打开网站；没有 HTML 版时不给这个入口', async () => {
@@ -203,6 +203,7 @@ test('复制：写进剪贴板，按钮上告诉多少字；BibTeX 断网时用�
   expect(writeText).toHaveBeenLastCalledWith('# 论文正文');
   expect(ui.text('copy')).toMatch(/已复制 · 约 [\d.]+ (万)?字/);
   global.fetch = async () => { throw new Error('offline'); };
+  await ui.click('more');
   await ui.click('bibtex');
   expect(writeText.mock.calls.at(-1)[0]).toContain('@misc{arxiv240100001');
   expect(ui.text('bibtex')).toBe(zh.popup_quick_bibtex_copied);

@@ -20,6 +20,24 @@ function listingText(listing) {
   }).join('\n').replace(/^\n+|\s+$/g, '');
 }
 
+/** 正文里每行只有一格、又没画线的「表」：作者单位之类，只是换行 */
+function isLines(tabular, rows) {
+  return rows.every((row) => row.children.length === 1)
+    && !tabular.closest('.ltx_table, .ltx_tabular .ltx_td')
+    && !tabular.querySelector('[class*="ltx_border_"]');
+}
+
+/** 表格外面包着加粗、斜体的 <span>：从表格处切成前后两段，记号才不会把整张表包住 */
+function liftOutOfText(table) {
+  if (table.parentElement.closest('td, th, .ltx_td')) return; // 格子里的小表留在格子里
+  for (let box = table.parentElement; box && /^(?:SPAN|STRONG|B|EM|I)$/.test(box.nodeName); box = table.parentElement) {
+    const after = box.cloneNode(false);
+    while (table.nextSibling) after.appendChild(table.nextSibling);
+    box.after(table, after);
+    [box, after].forEach((part) => { if (!part.textContent.trim() && !part.querySelector('img, object, table')) part.remove(); });
+  }
+}
+
 /**
  * 预处理：清理 ar5iv 特有元素
  */
@@ -125,15 +143,31 @@ export function preprocessAr5ivElements(doc, options = {}) {
 
   // 【关键】处理 span.ltx_tabular 伪表格
   // 统一转换为标准 HTML table，保留 colspan/rowspan 属性
-  doc
-    .querySelectorAll('span.ltx_tabular, div.ltx_tabular')
+  // 从里往外换：格子里还套着表的，里面的先换好。脚注里的不换，脚注放不下表格
+  Array.from(doc.querySelectorAll('span.ltx_tabular, div.ltx_tabular')).reverse()
     .forEach((tabular) => {
       try {
-        const rows = Array.from(tabular.querySelectorAll(':scope > .ltx_tr'));
+        if (tabular.closest('.ltx_note')) return;
+        // 行可能直接放在表里，也可能外面还有一层 ltx_thead、ltx_tbody
+        const rows = Array.from(tabular.children).flatMap((el) => (
+          /\bltx_t(?:head|body|foot)\b/.test(el.className) ? Array.from(el.children) : [el]
+        )).filter((el) => el.classList.contains('ltx_tr'));
         if (rows.length === 0) return;
+        if (isLines(tabular, rows)) {
+          if (rows.some((row) => row.textContent.trim().length < 2)) return; // t 下面一个逗号，叠成一个字母「ț」
+          const lines = doc.createElement('span');
+          rows.forEach((row, i) => {
+            if (i) lines.appendChild(doc.createElement('br'));
+            Array.from(row.children).forEach((cell) => copyChildren(cell, lines));
+          });
+          tabular.replaceWith(lines);
+          return;
+        }
 
         const table = doc.createElement('table');
+        table.className = 'ltx_tabular';
         const tbody = doc.createElement('tbody');
+        const thead = doc.createElement('thead');
 
         rows.forEach((row, rowIdx) => {
           const tr = doc.createElement('tr');
@@ -146,6 +180,7 @@ export function preprocessAr5ivElements(doc, options = {}) {
             const isHeader =
               cell.classList.contains('ltx_th') || rowIdx === 0;
             const cellEl = doc.createElement(isHeader ? 'th' : 'td');
+            cellEl.className = cell.className; // 横线要留着：靠它认出表头到哪一行
 
             // 提取 colspan 属性 (优先从 HTML 属性，其次从 class ltx_colspan_N)
             const colspanAttr = cell.getAttribute('colspan');
@@ -171,13 +206,15 @@ export function preprocessAr5ivElements(doc, options = {}) {
           });
 
           if (tr.children.length > 0) {
-            tbody.appendChild(tr);
+            (row.parentElement.classList.contains('ltx_thead') ? thead : tbody).appendChild(tr);
           }
         });
 
-        if (tbody.children.length > 0) {
+        if (thead.children.length + tbody.children.length > 0) {
+          if (thead.children.length) table.appendChild(thead);
           table.appendChild(tbody);
           tabular.replaceWith(table);
+          liftOutOfText(table);
           logger.debug(`ltx_tabular 转为 HTML table (${rows.length} 行)`);
         }
       } catch (e) {
@@ -276,6 +313,23 @@ export function preprocessAr5ivElements(doc, options = {}) {
       logger.error('转换 Algorithm 失败:', e);
     }
   });
+
+  // 下划线多半标第二好的成绩（图注里写着 underlined = second best）；删除线丢了意思会反过来。
+  // Markdown 没有下划线，用 <u>；包在里面而不是换掉外层，同一个 span 可能还有加粗
+  const lineMarks = [
+    ['u', '.ltx_underline, .ltx_framed_underline, .ltx_ulem_uline, .ltx_ulem_uuline, .ltx_ulem_uwave, .ltx_ulem_dashuline, .ltx_ulem_dotuline'],
+    ['s', '.ltx_ulem_sout, .ltx_ulem_xout'],
+  ];
+  lineMarks.forEach(([tag, selector]) => doc.querySelectorAll(selector).forEach((el) => {
+    if (!el.textContent.trim() || el.closest('u, s, h1, h2, h3, h4, h5, h6, figcaption, pre, code')) return;
+    if (el.querySelector('table, p, div, ul, ol, pre, figure')) return;
+    // 只划一个词里的几个字母（拼缩写：<u>G</u>rassmannian）会把词拆开，搜不到，不留
+    if (tag === 'u' && (/[\p{L}]$/u.test(el.previousSibling?.textContent || '') && /^\p{L}/u.test(el.textContent)
+      || /^\p{L}/u.test(el.nextSibling?.textContent || '') && /\p{L}$/u.test(el.textContent))) return;
+    const mark = doc.createElement(tag);
+    while (el.firstChild) mark.appendChild(el.firstChild);
+    el.appendChild(mark);
+  }));
 
   // 【关键】处理加粗文本 (ltx_font_bold)
   doc.querySelectorAll('.ltx_font_bold, .ltx_text_bold').forEach((bold) => {

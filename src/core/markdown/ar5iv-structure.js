@@ -1,8 +1,47 @@
 import { copyChildren, replaceInTextNodes } from '../../utils/dom.js';
+import { gatherPlaces } from './author-places.js';
 
 // 只承载机构名的作者条目（"Stanford University  CZ Biohub" 之类）：
 // 删掉脚注角标后，文字里出现机构词且没有个人姓名的痕迹
 const AFFILIATION_ONLY_RE = /^[\d\s]*(?:.*\b(?:University|Universität|Institute|Institution|Laborator(?:y|ies)|Department|Dept\.?|School|College|Academy|Research|Center|Centre|Biohub|Inc\.?|Corp\.?|Ltd\.?|GmbH|LLC)\b)/i;
+
+/** 名字两头的换行会变成「Name ,」，去掉；名字里面、名字和上标之间的空格留着。同一格里几个人用大空格隔开的，写成逗号 */
+function tidyNames(person) {
+  person.querySelectorAll('a img, a object').forEach((icon) => { // 名字前的 ORCID 图标
+    if (/orcid/i.test(`${icon.getAttribute('src') || icon.getAttribute('data')} ${icon.getAttribute('alt')}`)) {
+      if (icon.nextSibling?.nodeType === 3) icon.nextSibling.nodeValue = icon.nextSibling.nodeValue.trimStart();
+      icon.remove();
+    }
+  });
+  person.normalize();
+  const texts = [];
+  const walk = (el) => el.childNodes.forEach((node) => { if (node.nodeType === 3) texts.push(node); else if (node.nodeType === 1 && !node.matches('math, .ltx_note')) walk(node); });
+  walk(person);
+  const trim = (list, pattern) => { for (const text of list) { text.nodeValue = text.nodeValue.replace(pattern, ''); if (text.nodeValue) break; } };
+  trim(texts, /^\s+/);
+  trim([...texts].reverse(), /\s+$/);
+  if (person.querySelector('p, .ltx_p, br, table')) { // 一行一项的：名字、单位、邮箱
+    texts.forEach((text) => { if (!text.nodeValue.trim() && !text.parentElement.closest('.ltx_p, p')) text.remove(); });
+    return;
+  }
+  texts.forEach((text) => {
+    text.nodeValue = text.nodeValue.replace(/(?<![,;&\s])(?:\s*(?:[\u2002\u2003]|\u00a0{3}))+\s*(?=(?:and\s+)?\p{Lu})/gu, (gap, at) => (at || text !== texts[0] ? ', ' : gap));
+  });
+}
+
+/** 整份名单在网页里写了两遍：留第一遍，单位可能写在第二遍 */
+function dropRepeatedNames(doc) {
+  const listed = new Map();
+  doc.querySelectorAll('.ltx_authors .ltx_creator').forEach((el) => {
+    const name = el.querySelector('.ltx_personname')?.textContent.replace(/\s+/g, ' ').trim();
+    if (!name || !/^\p{Lu}[\p{L}'’.-]*(?: [\p{L}'’.-]+){1,4}$/u.test(name)) return;
+    const first = listed.get(name);
+    if (!first) { listed.set(name, el); return; }
+    const notes = el.querySelector('.ltx_author_notes');
+    if (notes && !first.querySelector('.ltx_author_notes')) first.append(notes);
+    el.remove();
+  });
+}
 
 /**
  * 预处理：清理作者和元数据格式问题
@@ -10,7 +49,13 @@ const AFFILIATION_ONLY_RE = /^[\d\s]*(?:.*\b(?:University|Universität|Institute
 export function preprocessAuthorsAndMetadata(doc) {
   // 移除 \AND 错误标记
   doc.querySelectorAll('.ltx_ERROR').forEach((el) => {
-    if (el.textContent.includes('\\AND')) el.remove();
+    if (el.textContent.includes('\\AND')) { el.remove(); return; }
+    // LaTeX 内部命令（\seq_if_in:NeF）没被执行，它的参数整段印了出来：「Name-sg=Section,name-sg=section,…」
+    if (!/^\\\w+_\w*:\w*$/.test(el.textContent.trim())) return;
+    const argument = [];
+    for (let next = el.nextSibling; next?.nodeType === 3; next = next.nextSibling) argument.push(next);
+    const text = argument.map((part) => part.textContent).join('');
+    if (text.split(/[\w-]+=/).length > 8 || !/\p{L}{2,}[,.]?\s+\p{L}{2,}/u.test(text)) argument.forEach((part) => part.remove());
   });
 
   // 清理脚注标记
@@ -22,10 +67,13 @@ export function preprocessAuthorsAndMetadata(doc) {
   // 脚注内容：保留但标记为特殊格式（后续由 Turndown 规则处理）
   // 不再直接删除，改为在 Turndown 中转换为 [注: ...] 格式
 
+  dropRepeatedNames(doc);
+  gatherPlaces(doc);
+
   // 作者行：ar5iv 把 affiliation 和 "Equal contribution / Corresponding author"
   // 也塞进作者流里，直接转出来会变成
   // "Xuan Ouyang   Zefan Cai   Chenlong Zhang Affiliation: UW-Madison   …   \*Equal contribution"。
-  // 这三类节点对阅读没价值（单位信息另有元数据），在转 Markdown 前去掉。
+  // 单位和说明已经由 gatherPlaces 写到下面一行，这里把原来的去掉。
   doc.querySelectorAll('.ltx_authors .ltx_author_notes, .ltx_authors .ltx_role_affiliation').forEach((el) => el.remove());
   doc.querySelectorAll('.ltx_creator').forEach((el) => {
     const person = el.querySelector('.ltx_personname');
@@ -50,14 +98,12 @@ export function preprocessAuthorsAndMetadata(doc) {
       el.remove();
     }
   });
-  // 作者名字前后常有换行/多空格，留着会变成 "Name ,"；统一压成单个空格
-  doc.querySelectorAll('.ltx_personname').forEach((el) => {
-    replaceInTextNodes(el, /^\s+|\s+$/g, '');
-  });
+  doc.querySelectorAll('.ltx_personname').forEach(tidyNames);
+  doc.querySelectorAll('.ltx_authors .ltx_role_orcid').forEach((el) => { if (!el.textContent.trim()) el.remove(); });
   // 作者容器里 span 之间的换行文本节点会被 Turndown 折成一个空格，
   // 于是 "Name" + ", " 变成 "Name , "。这些节点本身没有语义，直接删。
-  doc.querySelectorAll('.ltx_authors').forEach((authors) => {
-    Array.from(authors.childNodes).forEach((node) => {
+  doc.querySelectorAll('.ltx_authors, .ltx_authors .ltx_creator, .ltx_authors .ltx_annotated_personname').forEach((part) => {
+    Array.from(part.childNodes).forEach((node) => {
       if (node.nodeType === 3 && !node.textContent.trim()) node.remove();
     });
   });
@@ -73,7 +119,7 @@ export function preprocessAuthorsAndMetadata(doc) {
   // 两个人，换成 ", "；独立出现的 personname（AR-04 场景）仍换成空行。
   doc.querySelectorAll('.ltx_personname').forEach((el) => {
     const inAuthors = el.closest('.ltx_authors') !== null;
-    replaceInTextNodes(el, /&/g, inAuthors ? ', ' : '\n\n');
+    replaceInTextNodes(el, /\s*&\s*/g, inAuthors ? ', ' : '\n\n');
   });
 }
 
@@ -160,6 +206,7 @@ export function preprocessTables(doc, mathMap) {
             const colspan = td.getAttribute('colspan');
             if (rowspan) th.setAttribute('rowspan', rowspan);
             if (colspan) th.setAttribute('colspan', colspan);
+            if (td.getAttribute('class')) th.setAttribute('class', td.getAttribute('class'));
             td.replaceWith(th);
           });
         }
@@ -172,7 +219,10 @@ export function preprocessTables(doc, mathMap) {
 
         cell.removeAttribute('id');
         cell.removeAttribute('style');
+        // 原文画的横线留着：转表格时靠它认出表头到哪一行为止
+        const rules = (cell.getAttribute('class') || '').match(/ltx_border_(?:t+|b+)(?!\S)/g);
         cell.removeAttribute('class');
+        if (rules) cell.setAttribute('class', rules.join(' '));
 
         // 恢复 rowspan 和 colspan 属性
         if (rowspan && rowspan !== '1') {
