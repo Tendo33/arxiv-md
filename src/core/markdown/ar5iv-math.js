@@ -52,9 +52,17 @@ function isInSentence(mathEl, latex) {
   if (mathEl.getAttribute('display') !== 'inline' || /\\begin\{(?:aligned|split|gathered|multline)\*?\}/.test(latex)) return false;
   const block = mathEl.closest('.ltx_p, p, li, td, th, figcaption, .ltx_caption');
   if (!block) return false;
-  const copy = block.cloneNode(true);
-  copy.querySelectorAll('math').forEach((math) => math.remove());
-  return /[\p{L}\p{N}]/u.test(copy.textContent.replace(/MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END/g, ''));
+  return hasWords(block);
+}
+
+/** 公式以外有没有字。每条公式都要问一次，所以碰到第一个字就停，不复制整段 */
+function hasWords(node) {
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === 3 || child.nodeType === 4) {
+      if (/[\p{L}\p{N}]/u.test(child.data.replace(/MATH(?:INLINE|BLOCK)START\d+MATH(?:INLINE|BLOCK)END/g, ''))) return true;
+    } else if (child.nodeType === 1 && child.localName !== 'math' && hasWords(child)) return true;
+  }
+  return false;
 }
 
 export function isBlockFormula(mathEl, latex) {

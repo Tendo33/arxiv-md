@@ -81,6 +81,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The preview page has questions to ask an AI. Choose one or write your own: the sections it needs get ticked, and “Copy for AI” copies the question, those sections and a list of what was left out. Everything happens in the browser. Copying and saving without a question work as before.
 
 ### Changed
+- Long papers are converted up to three times as fast: the slowest of 209 took 2.5 seconds and now takes 0.8; on a slow computer 7.8 and now 3.2. Saving, copying and asking an AI all wait for this. Notes are the same to the letter.
 - The introduction and the short description now say what the extension does today: save a page, or take it to your AI with a question. The screenshots show the current interface.
 - Diagrams drawn in the paper's own page (TikZ, xy-pic) are shown as pictures in the preview instead of a link and a list of words. Copied and saved notes are unchanged.
 - While a question is being prepared, the popup and the card on the page say which site opens next. Links that would close the popup and lose the question or copy are off until it is done. On the page only the card turns, not the round button as well.

@@ -26,9 +26,9 @@ function containerPrefix(before) {
 
 /** 自成一段的一个标点不是内容；证明结束的记号接在最后一句话后面（公式后面的仍然单独一行） */
 function tidyStrays(text) {
-  return text
-    .replace(/(?<=\n\n)[.,;:](?:\n+|$)/g, '')
-    .replace(/([^\n]+)\n\n+([∎□■])(?=\n|$)/g, (found, line, mark) => (/^\s*[#|>!]|\|\s*$/.test(line) ? found : `${line} ${mark}`));
+  const tidy = text.replace(/(?<=\n\n)[.,;:](?:\n+|$)/g, '');
+  if (!/\n\n[∎□■](?=\n|$)/.test(tidy)) return tidy; // 多数论文没有这种记号，不必从每个字起都找一遍
+  return tidy.replace(/([^\n]+)\n\n+([∎□■])(?=\n|$)/g, (found, line, mark) => (/^\s*[#|>!]|\|\s*$/.test(line) ? found : `${line} ${mark}`));
 }
 
 export function postProcessMarkdown(markdown) {

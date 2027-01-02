@@ -25,6 +25,10 @@ if (target === 'chrome' && Array.isArray(manifest.permissions) && manifest.permi
     if (!fs.existsSync(path.join(dist, rel))) errors.push(`Chrome 产物声明了 offscreen 权限，但缺少 ${rel}`);
   }
 }
+const background = path.join(dist, 'background.js');
+if (fs.existsSync(background) && /\.BUBBLING_PHASE\b/.test(fs.readFileSync(background, 'utf8'))) {
+  errors.push('background.js 里仍是 linkedom 自己的 event-target.js：webpack.config.js 里的替换没有生效，长论文的转换会慢一倍');
+}
 if (errors.length) {
   console.error(`verify:dist 失败：background 有 ${errors.length} 个问题（target: ${target}）`);
   errors.forEach((m) => console.error('  - ' + m));
