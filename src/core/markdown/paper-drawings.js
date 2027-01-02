@@ -2,9 +2,11 @@
  * LaTeXML 把 TikZ、xy-pic 直接画在网页里（<svg class="ltx_picture">），没有图片地址，Turndown 只会留下图里的零散文字。
  * 这里换成指向原图位置的链接，图里的文字跟在后面；连图片一起保存时，再按同一个链接取出 SVG 存成文件（见 paper-images.js）。
  */
+import { arrowsOf } from './drawing-arrows.js';
 import { STAND_IN as XY_STAND_IN, texOfMathml, withoutDrawingCode } from './drawn-tex.js';
 
 const PROSE = 120; // 一个格子里有这么多字，就是正文装在框里，不是图上的标注
+const LONGER = 3; // 同一处标注会在几支箭头上重复写；比只列一遍长出这么多倍就不值得
 const ICON = 40; // 比这还小、又没有字的是行内小图标
 const flat = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 const XY = '\\lx@xy@svg';
@@ -79,15 +81,87 @@ function tidyLabel(doc, label) {
   label.replaceChildren(doc.createTextNode(flat(label)));
 }
 
-/** 分了段的短标注会把整行拆开：段落换成它的内容，公式里面不动 */
+/** 分了段、换了行的短标注会把整行拆开：段落换成它的内容，换行换成空格，公式里面不动 */
 function flattenLabel(label) {
-  label.querySelectorAll('p, div').forEach((part) => {
+  label.querySelectorAll('br').forEach((br) => {
+    if (!br.closest('math')) br.replaceWith(' ');
+  });
+  label.querySelectorAll('p, div, .ltx_p').forEach((part) => {
     if (!part.closest('math')) part.replaceWith(...part.childNodes, ' ');
   });
 }
 
+/** 每支箭头从哪到哪。有一支认不准就不写：写一半，读的人会以为别的没有连着 */
+function relationsOf(svgs) {
+  const read = svgs.map(arrowsOf);
+  const arrows = read.flatMap((one) => one.arrows);
+  return read.some((one) => one.unread) || !arrows.some((arrow) => !arrow.equal) ? [] : arrows;
+}
+
+/** 头尾相接、方向一致的写成一串：A —f→ B —g→ C */
+function chainsOf(arrows) {
+  const left = [...arrows];
+  const chains = [];
+  while (left.length) {
+    const chain = [left.shift()];
+    for (;;) {
+      const last = chain.at(-1);
+      const next = left.findIndex((arrow) => arrow.from === last.to && arrow.way[0] * last.way[0] + arrow.way[1] * last.way[1] > 0.95);
+      if (next < 0) break;
+      chain.push(...left.splice(next, 1));
+    }
+    chains.push(chain);
+  }
+  return chains;
+}
+
+const texOf = (label) => {
+  const copy = label.cloneNode(true);
+  copy.querySelectorAll('math[alttext]').forEach((math) => math.replaceWith(math.getAttribute('alttext')));
+  return flat(copy);
+};
+
+/** 「A —f→ B」，不在箭头上的字跟在后面。写不了返回 null */
+function relations(arrows, texts) {
+  if (!arrows.length) return null;
+  const words = new Map(texts.map((label) => [label, texOf(label)]));
+  const nameOf = (labels) => labels.map((label) => words.get(label) || '').join(' ').trim();
+  const nodes = [...new Set(arrows.flatMap(({ from, to }) => [from, to]))];
+  if (nodes.some((labels) => !nameOf(labels))) return null;
+  // 图上有几处写着一样的字：编上号，不然读起来像同一处。0 在哪里都是 0
+  const marks = new Map();
+  const plain = (labels) => nameOf(labels).replace(/[{}\s]/g, '').replace(/[.,;]$/, '');
+  nodes.forEach((labels) => {
+    const same = nodes.filter((other) => plain(other) === plain(labels));
+    if (same.length > 1 && plain(labels) !== '0') marks.set(labels, ` (#${same.indexOf(labels) + 1})`);
+  });
+  const used = new Set();
+  let length = 0;
+  const copy = (labels) => labels.flatMap((label, i) => {
+    used.add(label);
+    length += (words.get(label) || '').length;
+    const own = label.cloneNode(true);
+    own.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+    return i ? [' ', ...own.childNodes] : [...own.childNodes];
+  });
+  const place = (labels) => [...copy(labels), marks.get(labels) || ''];
+  const out = [];
+  chainsOf(arrows).forEach((chain, i) => {
+    out.push(i ? ' · ' : '', ...place(chain[0].from));
+    chain.forEach(({ to, on, dashed, both, equal }) => {
+      const name = on.filter((labels) => nameOf(labels)).flatMap((labels, k) => [k ? ', ' : '', ...copy(labels)]);
+      const line = dashed ? [name.length ? ' (dashed)' : '(dashed)'] : [];
+      out.push(...(equal ? [' = '] : [both ? ' ←' : ' —', ...name, ...line, '→ ']), ...place(to));
+    });
+  });
+  texts.filter((label) => !used.has(label)).forEach((label) => out.push(' · ', ...copy([label])));
+  const once = Array.from(words.values()).reduce((sum, word) => sum + word.length, 0);
+  return length > LONGER * once ? null : out;
+}
+
 /** 链接和图里的文字；流程图的格子里可能是整段文字，分段留着，不挤成一行 */
-function describe(doc, node, labels, pageUrl) {
+function describe(doc, node, labels, pageUrl, svgs) {
+  const arrows = relationsOf(svgs); // 趁标注的字号还在
   const box = doc.createElement('span');
   box.className = DRAWING_CLASS;
   box.append(link(doc, node, pageUrl));
@@ -97,8 +171,8 @@ function describe(doc, node, labels, pageUrl) {
     return [box, ...texts.map((label) => { const div = doc.createElement('div'); div.append(...label.childNodes); return div; })];
   }
   texts.forEach(flattenLabel);
-  texts.forEach((label, i) => box.append(i ? ' · ' : ' (in it: ', ...label.childNodes));
-  if (texts.length) box.append(')');
+  const words = relations(arrows, texts) || texts.flatMap((label, i) => [i ? ' · ' : '', ...label.childNodes]);
+  if (texts.length) box.append(' (in it: ', ...words, ')');
   return [box];
 }
 
@@ -150,11 +224,12 @@ export function replaceDrawings(doc, pageUrl = '') {
   };
   doc.querySelectorAll('math').forEach((math) => {
     if (!math.getAttribute('alttext')?.includes(XY)) return;
-    const labels = Array.from(math.querySelectorAll('svg')).flatMap(labelsOf);
+    const svgs = Array.from(math.querySelectorAll('svg'));
+    const labels = svgs.flatMap(labelsOf);
     const tex = dropXyCode(math.getAttribute('alttext'));
     math.setAttribute('alttext', tex);
     math.querySelectorAll('annotation').forEach((note) => { note.textContent = dropXyCode(note.textContent); });
-    const nodes = describe(doc, math, labels, pageUrl);
+    const nodes = describe(doc, math, labels, pageUrl, svgs);
     math.querySelectorAll('svg').forEach((svg) => svg.remove());
     place(math, nodes, tex.replace(/\\displaystyle|[\s.,]/g, '') !== XY_STAND_IN);
   });
@@ -163,14 +238,14 @@ export function replaceDrawings(doc, pageUrl = '') {
     const { tex, linked } = picturesInside(math);
     if (tex === math.getAttribute('alttext')) return;
     math.setAttribute('alttext', tex);
-    const nodes = linked.flatMap((svg) => [' ', ...describe(doc, svg, labelsOf(svg), pageUrl)]);
+    const nodes = linked.flatMap((svg) => [' ', ...describe(doc, svg, labelsOf(svg), pageUrl, [svg])]);
     math.querySelectorAll('svg').forEach((svg) => svg.remove());
     if (nodes.length) place(math, nodes, tex.replace(/\\displaystyle|[\s.,]/g, '') !== XY_STAND_IN);
   });
   doc.querySelectorAll('svg.ltx_picture').forEach((svg) => {
     if (svg.parentElement?.closest('svg')) return;
     const labels = labelsOf(svg);
-    if (isDrawing(svg, labels)) place(svg, describe(doc, svg, labels, pageUrl));
+    if (isDrawing(svg, labels)) place(svg, describe(doc, svg, labels, pageUrl, [svg]));
   });
   equations.forEach((table) => {
     if (table.querySelector('math, img, svg')) return;

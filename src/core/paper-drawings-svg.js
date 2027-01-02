@@ -1,5 +1,6 @@
 /** 从论文 HTML 里取出直接画在网页上的图，做成能单独打开的 SVG。链接由 markdown/paper-drawings.js 写进正文，认法见 drawing-links.js */
 import { parseHTML } from 'linkedom';
+import { gridTransform } from './markdown/drawing-arrows.js';
 
 const LARGE = 50;
 const EDGE = 10;
@@ -60,15 +61,8 @@ function element(html, from, tag) {
   return '';
 }
 
-const lastNumber = (el) => /([-\d.]+)\)$/.exec(el.getAttribute('transform') || '')?.[1];
-
-/** 排成格子的标注（交换图、图例）：网页把最后一行的基线当成底边来摆，整张格子高了这一行基线以下的部分，箭头就压在字上。挪回去 */
-function settleGrid(grid) {
-  const rows = Array.from(grid.children).filter((row) => row.getAttribute('class') === 'ltx_tikzmatrix_row');
-  const baseline = rows.length ? Number(lastNumber(rows.at(-1))) : NaN;
-  const height = Number(lastNumber(grid));
-  if (baseline > 0 && baseline < height) grid.setAttribute('transform', `matrix(1 0 0 -1 0 ${baseline})`);
-}
+/** 画的时候同样按网页的摆法挪回去，否则箭头压在字上 */
+const settleGrid = (grid) => grid.setAttribute('transform', gridTransform(grid));
 
 /** @returns {{ svg: string, images: string[] }[]} id 指的那张图；id 是公式时，公式里的每一张 */
 export function drawingsOf(html, id) {

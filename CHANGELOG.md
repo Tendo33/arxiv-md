@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Diagrams say what points where. The words of a flow chart or commutative diagram used to be a plain list; now they read “A —f→ B —g→ C”, so an AI that gets the note can follow the arrows. Names that occur twice are numbered, dashed arrows say so. Where even one arrow of a diagram is not clear, the words stay a list. Words broken over several lines stay on one line.
 - Preview page: “Smith et al., 2020” can be clicked too. In papers whose references have no numbers, the reference is found by its first author and year and opens right there. Exported notes do not change.
 - PDFs: links laid over words keep working. Appendix downloads, model and code repositories, “online supplemental file” open from the note instead of being plain words.
 - PDFs: references get the links the PDF carries. “[CrossRef]” and “[PubMed]” open the article, and a reference with no address printed ends with its DOI. Addresses that were set with gaps (“h t t ps : // d o i. org/…”) are whole again.
