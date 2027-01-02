@@ -67,6 +67,30 @@ export function withLinks(text, urls) {
   return url && !more ? `${text} ${url}` : out;
 }
 
+// 一条文献最后的去处：「[FREE Full text](…) [doi: 10.…] [Medline: 123](…)」「[CrossRef](…) [PubMed](…)」「doi: 10.…」
+const LINKED = '(?:\\(https?:[^()\\s]*\\))?';
+const PLACE = `\\[(?:CrossRef|PubMed(?: Central)?|PMC free article|FREE Full text|Medline(?:: ?\\d+)?|doi: ?10\\.\\d{4,9}/[^\\]]+)\\]${LINKED}`;
+const TAIL = new RegExp(`(?:(?:^|\\s+)(?:${PLACE}\\.?|https?://\\S+|(?:doi:? ?)?10\\.\\d{4,9}/\\S{3,}))+$`, 'i');
+
+/** 写成一种：「https://doi.org/10.… PMID: 123」。能点，也短；同一篇的其他去处不重复写。没有 DOI 的，留下能找到它的那一个 */
+export function plainTail(text) {
+  const tail = TAIL.exec(text)?.[0].trim();
+  if (!tail) return text;
+  const named = Array.from(tail.matchAll(/(?<![\w/.(])(?:doi:? ?)?(10\.\d{4,9}\/[^\]]*?)(?=\]|\s*$)/gi), ([, doi]) => doi);
+  const urls = Array.from(tail.matchAll(/https?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*/g), ([url]) => plainUrl(url));
+  const printed = urls.filter((url) => tail.includes(` ${url}`) || tail.startsWith(url)); // 本来就写着的网址
+  const dois = new Set(urls.filter((url) => DOI.test(url)).map((url) => url.toLowerCase()));
+  const [whole, ...others] = new Set(named.map((doi) => plainUrl(`https://doi.org/${doi.replace(/\s+/g, '').replace(/[‐‑–]/g, '-').replace(/[.,;]$/, '')}`)));
+  if (whole?.endsWith('-')) return text; // 印到一半就断了
+  for (const doi of [whole, ...others]) if (doi) dois.add(doi.toLowerCase());
+  if (dois.size > 1) return text; // 两个不同的 DOI：不知道哪个是这一篇
+  const doi = whole || urls.find((url) => DOI.test(url));
+  const pmid = tail.match(/Medline: ?(\d+)/i)?.[1] || urls.filter((url) => PUBMED.test(url)).map((url) => url.match(/(?:\/pubmed\/|nih\.gov\/|list_uids=)(\d+)/)?.[1]).find(Boolean);
+  const other = doi ? printed.filter((url) => !DOI.test(url)) : urls.filter((url) => !PUBMED.test(url));
+  const places = [doi || (pmid && !other.length ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/` : ''), ...new Set(other), pmid && (doi || other.length) ? `PMID: ${pmid}` : ''].filter(Boolean);
+  return places.length ? `${text.slice(0, text.length - tail.length)}${places.join(' ')}` : text;
+}
+
 /** 印着的网址被排版打散了（「h t t ps : // d o i. org/10…」），链接里有完整的：把中间的空格去掉 */
 export function mendUrls(text, urls) {
   if (!/\s/.test(text)) return text;

@@ -3,7 +3,7 @@
 
 const MARKED = /^(?:\[(\d{1,4})\]|(\d{1,3})\.)(?:\s+|$)/;
 const BARE = /^(\d{1,3})(?:\s+|$)/; // BMJ：「1 Afonso NM, …」
-const AUTHOR = /^\p{Lu}[\p{L}’'‐-]+(?: \p{Lu}[\p{L}’'‐-]+)?,? (?:\p{Lu}\.|\p{Lu}{1,3}[,.]|\p{Lu}[\p{L}’'-]+,|and )|^\p{Lu}[\p{L}’'‐ -]+\. (?:19|20)\d\d/u;
+const AUTHOR = /^\p{Lu}[\p{L}’'‐-]+(?: \p{Lu}[\p{L}’'‐-]+)?,? (?:\p{Lu}\.|\p{Lu}{1,3}[,.]|\p{Lu}[\p{L}’'-]+,|and )|^\p{Lu}[\p{L}’'‐ -]+(?:\.| \((?=\d{4}[a-z]?\)\.)) ?(?:19|20)\d\d|^(?:[Vv]an|[Vv]on|[Dd]e|[Dd]el|[Dd]i)(?: (?:der|den|de|la))? \p{Lu}[\p{L}’'‐-]+, \p{Lu}\./u;
 
 /** 开头的编号，没有就是 0 */
 export const refNumber = (text, bare = false) => Number(text.match(MARKED)?.slice(1).find(Boolean) || (bare && text.match(BARE)?.[1]) || 0);

@@ -1,3 +1,4 @@
+import { startsLikeRef } from '@pdf-core/text/references';
 import { layoutPdfText } from '@pdf-core/text/layout';
 
 const at = (str, x, y, more = {}) => ({ str, x, y, w: str.length * 4, size: 8, bold: false, font: 'Text', ...more });
@@ -31,7 +32,7 @@ test('按姓名排、没有缩进（Wiley）：条与条之间空得大一点，
 test('页码折行，后半截碰巧像编号（「29:667–」换行「85. doi: …」）：还是上一条', () => {
   const md = read([head(60, 700), ...list(60, 690, [[10, '1. Li E. First paper. Trends Things. (2021) 29:667–'], [10, '85. doi: 10.1016/j.x.2021.01.003', 10], [10, '2. Wu A. Second paper. Cells 2021, 10,'], [10, '3. [CrossRef]', 10], [10, '3. Bo C. Third paper. J Things. 2015;47(4):1122–'], [10, '35. https://doi.org/10.3758/x.5', 10], [10, '4. Du D. Last paper. Int J Things. 2019;44:451–'], [10, '62. https://doi.org/10.1007/x.7', 10]])]);
   expect(refs(md)).toEqual([
-    '[1] Li E. First paper. Trends Things. (2021) 29:667–85. doi: 10.1016/j.x.2021.01.003',
+    '[1] Li E. First paper. Trends Things. (2021) 29:667–85. https://doi.org/10.1016/j.x.2021.01.003',
     '[2] Wu A. Second paper. Cells 2021, 10, 3. [CrossRef]',
     '[3] Bo C. Third paper. J Things. 2015;47(4):1122–35. https://doi.org/10.3758/x.5',
     '[4] Du D. Last paper. Int J Things. 2019;44:451–62. https://doi.org/10.1007/x.7',
@@ -42,4 +43,15 @@ test('少认出一条、附录里从 1 重新编号：后面的条目都还在',
   const some = (numbers) => numbers.flatMap((n) => [[10, `${n}. Li E. Paper ${n} of the list. J Things 2017.`]]);
   const md = read([head(60, 700), ...list(60, 690, some([1, 2, 4, 5, 6, 1, 2, 3, 4, 5, 6, 7, 8]))]);
   expect(refs(md).map((l) => l.slice(0, 3))).toEqual([1, 2, 4, 5, 6, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => `[${n}]`));
+});
+
+test('按姓名排的文献：姓前面带 van、de 的，机构署名的，也是新的一条', () => {
+  const before = 'Learn. Med. 32, 271–281. doi: 10.1080/10401334.2020.1723593';
+  for (const text of ['van den Broek, S., Querido, S. (2020). Social identification', 'Van der Auwera, G. A., and B. D. O’Connor. 2020. Genomics', 'Bundesministerium (2020). Verordnung zur Abweichung']) expect(startsLikeRef(before, text)).toBe(true);
+  for (const text of ['van de weg naar huis', 'Medicine (2020) and the rest', 'de la Cruz and others']) expect(startsLikeRef(before, text)).toBe(false);
+});
+
+test('MDPI 的免责声明不算最后一条文献', () => {
+  const md = read([head(60, 700), ...list(60, 690, [[12, '1. Li, E. The first of the papers. J. Test. 2024, 1, 2–9.'], [12, '2. Wang, F. The second of the papers. J. Test. 2023, 4, 5–6.'], [12, 'Disclaimer/Publisher’s Note: The statements are those of the authors.']])]);
+  expect(refs(md).slice(-2)).toEqual(['[2] Wang, F. The second of the papers. J. Test. 2023, 4, 5–6.', 'Disclaimer/Publisher’s Note: The statements are those of the authors.']);
 });

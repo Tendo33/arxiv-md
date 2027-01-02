@@ -1,7 +1,7 @@
 // PDF 文献上看不见的链接：接回那条文献，顺便修好被排版打散的网址
 import { extractPages } from '@pdf-core/text/extract';
 import { layoutPdfText } from '@pdf-core/text/layout';
-import { bareUrls, linksOfRefs, mendUrls, plainUrl, withLinks } from '@pdf-core/text/ref-links';
+import { bareUrls, linksOfRefs, mendUrls, plainTail, plainUrl, withLinks } from '@pdf-core/text/ref-links';
 
 const DOI = 'https://doi.org/10.1016/j.test.2024.01.002';
 
@@ -25,6 +25,30 @@ test('没印网址的，写在最后；印了的、拿不准的不动', () => {
     ['Li E. First. 2024.', ['https://doi.org/10.1016/j.a', 'https://doi.org/10.1016/j.b']],
     ['Li E. First. 2024.', ['http://refhub.elsevier.com/S2405-8440(24)09327-7/sref1']],
   ]) expect(withLinks(text, urls)).toBe(text);
+});
+
+test('一条文献最后的去处写成一种：DOI 的完整网址，再加 PMID', () => {
+  const medline = '(http://www.ncbi.nlm.nih.gov/entrez/query.fcgi?cmd=Retrieve&db=PubMed&list_uids=123&dopt=Abstract)';
+  for (const [tail, plain] of [
+    [`[FREE Full text](https://x.test/a%28b%29) [doi: 10.1016/j.test.2024.01.002] [Medline: 123]${medline}`, `${DOI} PMID: 123`],
+    ['[CrossRef](https://doi.org/10.1016/S0140-6736%2809%2961794-3) [PubMed](https://www.ncbi.nlm.nih.gov/pubmed/123)', 'https://doi.org/10.1016/S0140-6736(09)61794-3 PMID: 123'],
+    ['doi: 10.1016/j.test.2024.01.002.', DOI],
+    ['DOI 10.1016/j.test.2024.01.002', DOI],
+    ['10.1016/j.test–2024', 'https://doi.org/10.1016/j.test-2024'],
+    [`[Medline: 123]${medline}`, 'https://pubmed.ncbi.nlm.nih.gov/123/'],
+    ['[FREE Full text](https://x.test/a)', 'https://x.test/a'],
+    [`${DOI} PMID: 123`, `${DOI} PMID: 123`],
+  ]) expect(plainTail(`Li E. First. 2024;1:2. ${tail}`)).toBe(`Li E. First. 2024;1:2. ${plain}`);
+});
+
+test('拿不准的去处不动', () => {
+  for (const text of [
+    'Li E. First. 2024. [CrossRef]',
+    `Li E. First. 2024. [doi: 10.1016/j.a.2024]. ${DOI}`,
+    'Li E. First. 2024. doi: 10.1128/mbio.00889-',
+    'Li E. First. 2024. [doi: 10.1016/j.a.2024]. [doi: 10.1016/j.b.2024]',
+    'Li E. First. 2024. https://x.test/10.1016/j.a [accessed 2024-01-02]',
+  ]) expect(plainTail(text)).toBe(text);
 });
 
 test('打散的网址照链接拼回去，别的字不动', () => {

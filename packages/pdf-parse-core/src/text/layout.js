@@ -12,7 +12,7 @@ import { withoutHiddenCopies } from './hidden-copy.js';
 import { historyOf, putNotices, takeNotices } from './front.js';
 import { closeLinks, joinUrl, urlGoesOn } from './links.js';
 import { withFractions } from './math-lines.js';
-import { bareUrls, linksOfRefs, mendUrls, withLinks } from './ref-links.js';
+import { bareUrls, linksOfRefs, mendUrls, plainTail, withLinks } from './ref-links.js';
 import { isNextRef, refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
 import { wordsInFigures } from './figures.js';
 import { withoutTicks, wordsOnce } from './ticks.js';
@@ -937,6 +937,13 @@ export function layoutPdfText(given) {
 
   const bare = bareUrls(rawPages);
   if (bare.length) for (const b of blocks) if (b.type !== 'heading' && b.type !== 'formula') b.text = mendUrls(b.text, bare);
+  // MDPI 的免责声明紧跟在最后一条文献后面，字号也一样
+  const final = blocks.findLast((b) => b.type === 'ref');
+  const notice = final?.text.search(/ Disclaimer\/Publisher[’']s Note:/) ?? -1;
+  if (notice > 0) {
+    blocks.splice(blocks.indexOf(final) + 1, 0, { type: 'paragraph', text: final.text.slice(notice + 1), last: final.last });
+    final.text = final.text.slice(0, notice);
+  }
   const links = linksOfRefs(blocks.filter((b) => b.type === 'ref' && b.lines), rawPages);
   const text = blocks.filter((b) => b.first && ['paragraph', 'item', 'caption'].includes(b.type));
   linkWords([
@@ -960,7 +967,7 @@ export function layoutPdfText(given) {
     } else if (b.type === 'formula') md.push(`[Formula, ${pageMark(b.first)}] ${b.text}`);
     else if (b.type === 'ref') {
       refs += 1;
-      md.push(refEntry(withLinks(b.text, links.get(b) || []), b.number));
+      md.push(refEntry(plainTail(withLinks(b.text, links.get(b) || [])), b.number));
     } else if (b.type === 'item' && BULLET.test(b.text)) md.push(`- ${b.text.replace(BULLET, '')}`);
     else md.push(b.text.replace(/^(#{1,6}\s)/, '\\$1')); // 论文里原样印着的「## …」不是标题
     const inside = inFigure.has(b) ? wordsOnce(withoutTicks(inFigure.get(b)).map((s) => s.shown)) : [];
