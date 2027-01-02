@@ -33,6 +33,7 @@
 
 能做什么
 • 带着问题去问 AI：点「讲清思路」「结论可靠吗」「怎么复现」，或自己写问题。用得上的章节自动挑好，和问题一起复制，再打开你选的 AI 网站，粘贴就能问。没带上的部分会写明。不需要 API Key。
+• 选中一段，只问这段：在网页或预览页选中文字再提问，它所在的部分会一起带上。
 • 先看再存：在新标签页看排好版的全文，去掉不要的章节，再复制或保存。
 • 一键导出：论文摘要页 Submission history 下方多出 Markdown、PDF、BibTeX 三个按钮。
 • 先用官方 HTML：优先转换 arXiv 官方 HTML 版，没有时用 ar5iv，都没有时存下 PDF 里的文字，并写明公式、表格可能不全。
@@ -75,6 +76,7 @@ Save arXiv papers as clean Markdown in one click — ready for Obsidian, Zotero,
 
 What it does
 • Ask your AI about it: click "Core idea", "Is it reliable?" or "Reproduce it", or write your own question. The sections it needs are picked and copied with the question, and the AI site you chose opens: paste and ask. Whatever is left out is named. No API key.
+• Ask about one passage: select it on the page or in the preview. The part around it goes along.
 • Look before you save: read the whole paper in a new tab, untick sections, then copy or save.
 • One-click export: adds Markdown, PDF and BibTeX buttons under Submission history on every abstract page.
 • Official HTML first: converts arXiv's own HTML, falls back to ar5iv, and if neither exists saves the text of the PDF and says that formulas and tables may be incomplete.
@@ -112,7 +114,7 @@ Open source (MIT): github.com/Tendo33/arxiv-md
 
 ## 图片素材（中文，可直接上传）
 
-> 下面 5 张截图和宣传图还是「问 AI」之前的界面，下次提交前要重新截。文案已更新，还没有提交商店。
+> 截图和宣传图已按 2027-01-03 的界面重拍，图里的版本号还是上一版，发新版后再截一次弹窗。图和文案都还没有提交商店。
 
 英文版在 `docs/store/en/`，文件名相同。商店默认语言是英文：英文截图放英语的本地截图位，中文截图放简体中文的本地截图位，全球截图位留空；宣传图不分语言，用英文版。
 
@@ -120,11 +122,11 @@ Open source (MIT): github.com/Tendo33/arxiv-md
 
 | 文件 | 尺寸 | 内容 |
 | --- | --- | --- |
-| `docs/store/screenshot-1.png` | 1280×800 | 点一下，论文进笔记（弹窗） |
-| `docs/store/screenshot-2.png` | 1280×800 | 公式、引用原样保留（网页和导出的 Markdown 对照） |
-| `docs/store/screenshot-3.png` | 1280×800 | 摘要页上直接存（页面按钮和保存结果） |
-| `docs/store/screenshot-4.png` | 1280×800 | 一组论文排队导出（批量导出页） |
-| `docs/store/screenshot-5.png` | 1280×800 | 先看内容，只存要的章节（预览页，深色） |
+| `docs/store/screenshot-1.png` | 1280×800 | 存进笔记，或带去问 AI（弹窗） |
+| `docs/store/screenshot-2.png` | 1280×800 | 带着问题去问 AI（预览页，自动挑好章节） |
+| `docs/store/screenshot-3.png` | 1280×800 | 选中一段，只问这段（预览页，深色） |
+| `docs/store/screenshot-4.png` | 1280×800 | 公式、引用原样保留（网页和导出的 Markdown 对照） |
+| `docs/store/screenshot-5.png` | 1280×800 | 摘要页上直接存、直接问（页面按钮和保存结果） |
 | `docs/store/promo-small-440x280.png` | 440×280 | 小型宣传图块（必填） |
 | `docs/store/promo-marquee-1400x560.png` | 1400×560 | 顶部宣传图块（可选） |
 | `docs/store/description.zh.txt` | — | 中文详细说明，粘贴到「说明」 |

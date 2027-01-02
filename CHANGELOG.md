@@ -101,6 +101,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- The row of buttons on the abstract page no longer says that a passage can be asked about by selecting it: that works in the popup, the right-click menu and the preview, not in that row.
 - Preview page: a long formula broken into lines no longer looks as if its parts were in the wrong order, and its number no longer covers it. The button to ask about a passage is no longer hidden under the bar at the bottom of a narrow window. Saved notes do not change.
 - Superscripts and subscripts in the text are kept: 10<sup>-5</sup> no longer turns into 10-5, cm<sup>-2</sup> into cm*-2*, or CO<sub>2</sub> into CO2. Mass numbers in formulas (<sup>15</sup>NH<sub>3</sub>) stay raised.
 - Formulas lose layout commands that change nothing: the invisible spacers around every number in a chemical formula, and a `\displaystyle` in front of plain symbols.

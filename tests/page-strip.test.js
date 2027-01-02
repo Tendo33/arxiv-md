@@ -236,3 +236,10 @@ test('英文页面的按钮里没有中文', async () => {
   const ui = await open({ sync: { language: 'en' } });
   expect(ui.strip.querySelector('.strip').textContent).not.toMatch(/[\u4e00-\u9fff]/);
 });
+
+test('这一排不看选中的文字，也就不提「只问一段」', async () => {
+  const ui = await open();
+  expect(ui.strip.querySelector('#ask')).not.toBeNull();
+  expect(ui.strip.querySelector('.ask-tip').hidden).toBe(true);
+  expect(ui.strip.querySelector('.ask-tip').textContent).toBe('');
+});
