@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Tables that arXiv builds without real table markup are tables again. When their rows had a header or body wrapper, the whole table became one run-on paragraph of numbers; scaled-down and bold tables were hit most.
 - Every picture says which figure it is. Panels are “Figure 3 (a)” instead of only “(a)”, and pictures inside tables or above their caption have their number instead of the word “figure”. Logos without a number go by their file name. Only these descriptions change in exported notes.
 - Preview page: formulas look as they do in the paper. Script, bold and blackboard letters (𝒞, 𝐏, ℝ) used to come out as plain italics, an arrow or equals sign with a label was missing, and the arrow of a vector stood left of its letter. Hats and bars no longer touch what they stand on. Exported notes do not change.
 - arXiv pages: formulas inside a sentence stay there. A small matrix, or any letter in a framed paragraph, used to be set on a line of its own and cut the sentence into pieces that began with “. Hence” or a comma. A full stop alone is no longer a paragraph, “∎” ends the last sentence of its proof, and the labels of a diagram stay on one line.
