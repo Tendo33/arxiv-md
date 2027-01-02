@@ -24,3 +24,19 @@ test('换行处的连字符：单词本来就有的留着，排版断开的去�
 test('用另一种连字符（‐）断开的词也接得上（Wiley）', () => {
   expect(read(lines('The labora‐', 'tory was open‐', 'ended and open to all. The laboratory is big.', 'Each question was open and ended late.'))).toContain('The laboratory was open‐ended');
 });
+
+test('从不在行尾断词的论文：行尾的连字符都是词自己的；会断词的论文照旧', () => {
+  const kept = ['An ophthalmologist-', 'certified plan for semi-', 'urban people and agri-', 'income was less-', 'known here.'];
+  expect(read(lines(...kept))).toContain('An ophthalmologist-certified plan for semi-urban people and agri-income was less-known here.');
+  // 「treatment」别处完整出现过，这里却断开了：这篇会断词
+  expect(read(lines(...kept, 'The treatment is a treat-', 'ment of the iso-', 'type kind.'))).toMatch(/semiurban .*agriincome .*a treatment of the isotype/);
+});
+
+test('断词用「-」、词自己用「‐」的论文，两种分开看', () => {
+  expect(read(lines('The treatment and control of treat-', 'ment, and a treat-', 'ment or con-', 'trol or con-', 'trol of semi‐', 'urban iso-', 'types.'))).toMatch(/semi‐urban isotypes/);
+});
+
+test('前半是文中的词、后半是完整分词：留着；main-taining 这类不算；固定写法留着', () => {
+  const md = read(lines('The treatment of each site and the main health aims. A site-', 'attached nurse is health-', 'promoting and main-', 'taining an anti-', 'inflammatory diet in second-', 'line treat-', 'ment of like-', 'minded people.'));
+  for (const w of ['site-attached', 'health-promoting', 'maintaining', 'anti-inflammatory', 'second-line', 'like-minded', 'treatment of like']) expect(md).toContain(w);
+});

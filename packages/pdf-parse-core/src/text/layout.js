@@ -442,10 +442,17 @@ const WORD = /[A-Za-z\u00c0-\u024f]+(?:-[A-Za-z\u00c0-\u024f]+)*/g;
 const HEADS = /^(self|high|low|long|short|well|full|real|half|double|dual|single|mixed|cross|one|two|three|four|five|six|seven|eight|nine|first|second|third|fourth|open|closed|early|late|large|small|middle|life|time)$/;
 const SUFFIX = /^(itud|isti|iz|is(e|ing|ation)|light|ness|coming|hand|evity|way|land|fall|point|line|some|hood|span|side|ary|arily|ate|sion|style|teen|(est|ers?|ly|en|ity|ism|let|ish|ful|th|ties|ty)$)/;
 // 后半是这些词：前半不管是什么词，都带连字符（exercise-induced、peer-reviewed）
-const TAILS = /^(based|related|induced|dependent|independent|specific|associated|reviewed|mediated|controlled|driven|led|cente?red|oriented|treated|derived|guided|adjusted|matched|reported|rated|rich|poor|positive|negative|making|sectional|throughput|effective|effectiveness|efficacy|informed|weighted|blind|blinded|scale|like|friendly|sharing|protected|free|analy(sis|ses|tic)|shaped|minded|activated|regulated|threatening|appropriate|owned|conscious|presenting)$/;
+const TAILS = /^(based|related|induced|dependent|independent|specific|associated|reviewed|mediated|controlled|driven|led|cente?red|oriented|treated|derived|guided|adjusted|matched|reported|rated|rich|poor|positive|negative|making|sectional|throughput|effective|effectiveness|efficacy|informed|weighted|blind|blinded|scale|like|friendly|sharing|protected|free|analy(sis|ses|tic)|shaped|minded|activated|regulated|threatening|appropriate|owned|conscious|presenting|moderated|moderating|coded|supported|generated|confirmed|constrained|promoting|educated|standardi[sz]ed|sensitive|speaking|solving|dwelling|setting|seeking|onset|buffered|inducible|limiting|minded|hoc|century|squared?)$/;
 const GLUED = /^(under|over|some|any|every|with|there|where|here|through|out|how|what|when|never|none|else|other|more|like|mean|further|up|down|back|fore|after|inter|super|trans|counter)$/;
 
-const NOT_A_WORD = /^(cor|non|sub|pre|dis|mis|sur|con|pro|per)$/; // cor-related 是断词
+const NOT_A_WORD = /^(cor|non|sub|pre|dis|mis|sur|con|pro|per|hyper|hypo|inter|trans|multi|photo|micro|macro|counter|auto|immuno|radio|neuro)$/; // cor-related 是断词
+// 前半是文中出现过的词，后半是完整的分词（site-attached、health-promoting）。main-taining、high-lighting 这几个前半刚好也是词，不算
+const PARTICIPLE = /^(?!light)[a-z]{5,}(ed|ing)$/;
+// 这些不成词，只会是断词断出来的后半
+const SCRAP = /^(ments?|mental|tions?|tional|sions?|ings?|it(y|ies)|ed|ly|als?|ous|[ai]bl[ey]|[ae]nces?|[ae]nts?|at(ed?|es|ing|ions?|ive)|call?y?|tive(ly)?|ties|ness|itudinal)$/;
+// 固定写法，接成一个词反而是错的
+const SET_PHRASE = /^(anti-inflammatory|gold-standard|cutting-edge|(first|second|third)-line|(one|two)-way|(left|right)-hand(ed)?|ill-posed|(add|log|sign)-on|(follow|flare|start|scale|check)-ups?|role-play(ing|s)?|drop-outs?|post-traumatic|chi-squared?|maximum-likelihood|quantile-quantile|(longer|shorter)-term)$/;
+const OFTEN_CUT = /^(main|form|part|port|exam|even|post|read|sign|test|rest|cont|comp|high|contra|circum)$/;
 const PREFIXES = 'non|anti|semi|multi|pre|post|sub|inter|intra|over|under|co|meta|pseudo|quasi|socio|trans';
 const PREFIX = new RegExp(`^(${PREFIXES})$`);
 const FUSED = new RegExp(`^(${PREFIXES})([^-]{4,})$`);
@@ -466,11 +473,23 @@ function vocabularyOf(segs) {
   }
   const fused = new Map();
   for (const w of words.keys()) { const [, p, rest] = w.match(FUSED) || []; if (p && words.has(rest)) fused.set(p, (fused.get(p) || 0) + 1); }
-  return { words, prefixes, fused };
+  // 有的论文从不在行尾断词，行尾的连字符都是词自己的：接起来没有一处是文中的词，后半也都不是「ment」「tion」，就当它是这样。
+  // 有的用两种：断词用「-」，词自己的用「‐」，所以分开数
+  const ends = new Map();
+  for (const [i, s] of segs.entries()) {
+    const [, a, mark] = s.text.match(/([A-Za-z\u00c0-\u024f]+)([-‐])$/) || [];
+    const b = mark && segs[i + 1]?.text.match(/^[a-z\u00df-\u00ff]+/)?.[0];
+    if (!b) continue;
+    const seen = ends.get(mark) || { all: 0, cut: 0 };
+    const [whole, apart] = [`${a}${b}`, `${a}-${b}`].map((w) => words.get(w.toLowerCase()) || 0);
+    ends.set(mark, { all: seen.all + 1, cut: seen.cut + (whole > apart || SCRAP.test(b) ? 1 : 0) });
+  }
+  const own = new Set([...ends].filter(([mark, { all, cut }]) => !cut && (all >= 4 || (ends.get(mark === '-' ? '‐' : '-')?.cut || 0) >= 4)).map(([mark]) => mark));
+  return { words, prefixes, fused, own };
 }
 
 /** 行尾的连字符是排版断开的，还是单词本来就有的（state-of-the-art）：看同一篇里别处怎么写，没有先例再看两半是不是单词 */
-function keepsHyphen(text, next, { words, prefixes, fused }) {
+function keepsHyphen(text, next, { words, prefixes, fused, own }) {
   const a = (text.slice(0, -1).match(/[A-Za-z\u00c0-\u024f-]+$/) || [''])[0].toLowerCase();
   const b = (next.match(/^[A-Za-z\u00c0-\u024f]+(?:-[A-Za-z\u00c0-\u024f]+)*/) || [''])[0].toLowerCase();
   if (/\p{Lu}{2,}[-‐]$/u.test(text)) return true; // HIV-positive：缩写后面不是断词
@@ -480,14 +499,16 @@ function keepsHyphen(text, next, { words, prefixes, fused }) {
   const apart = count(`${a}-${b}`) + (a === last && b === first ? 0 : count(`${last}-${first}`));
   const together = count(a + b) + (a === last && b === first ? 0 : count(last + first));
   if (apart !== together) return apart > together;
+  if (own.has(text.at(-1)) || SET_PHRASE.test(`${last}-${first}`)) return true;
   if (/^(to|of|the|in|by|for|and|or|up|on|at)-./.test(b) || /-(to|of|the|in|by|for|and|or|up|on|at)$/.test(a)) return true; // intention-to-treat、point-of-care
-  if (TAILS.test(first) && last.length >= 3 && !GLUED.test(last) && !NOT_A_WORD.test(last) && !(/^(led|rated|rich)$/.test(first) && (/l$/.test(last) || !count(last)))) return true;
+  if (TAILS.test(first) && last.length >= 3 && (!GLUED.test(last) || first === 'minded') && !NOT_A_WORD.test(last) && !(/^(led|rated|rich)$/.test(first) && (/l$/.test(last) || !count(last)))) return true;
   if (PREFIX.test(last) && (count(first) || /^(non|quasi)$/.test(last))) { // non-synonymous 还是 nonsynonymous：看这一篇别的词怎么写
     const spaced = prefixes.get(last) || 0;
     if (spaced !== (fused.get(last) || 0)) return spaced > (fused.get(last) || 0);
     if (/^(non|quasi)$/.test(last)) return true;
   }
   if (HEADS.test(last) && first.length >= 4 && !SUFFIX.test(first)) return true;
+  if (PARTICIPLE.test(first) && last.length >= 4 && count(last) && !GLUED.test(last) && !NOT_A_WORD.test(last) && !PREFIX.test(last) && !OFTEN_CUT.test(last)) return true;
   if (!count(first) || first.length < 2) return last === 'meta' && TAILS.test(first);
   if (a !== last) return Boolean(count(last));
   if ((prefixes.get(last) || 0) >= 2 || last === 'self') return true;
