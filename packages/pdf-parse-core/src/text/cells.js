@@ -34,6 +34,12 @@ export function baseOf(items) {
   return { size, y: most((it) => it.y, items.filter((it) => Math.abs(it.size - size) < 0.5)) };
 }
 
+/** 同一行里的格子不一定一样高（两行的表头旁边，一行的格子居中）：格子里有正常大小的字，就用它自己的基线 */
+export function cellBase(items, line) {
+  const own = baseOf(items);
+  return own.size >= line.size * 0.95 && own.size <= line.size * 1.05 ? { ...line, y: own.y } : line;
+}
+
 /** 各行共同空出来的竖条把表格分成几列 */
 export function columnsOf(lines) {
   const counts = lines.map((l) => l.runs.length).filter((n) => n > 1).sort((a, b) => a - b);

@@ -1,7 +1,7 @@
 // PDF 里的表格：没有框线信息，只看字的位置。从「Table 1」这样的表注往下（或往上）找一行分成好几截的行，
 // 再按各行共同空出来的竖条分列。分不出列的不硬凑，照旧当文字读。
 
-import { baseOf, columnsOf, end, isCount, joinCell, median, runsOf, textOf } from './cells.js';
+import { baseOf, cellBase, columnsOf, end, isCount, joinCell, median, runsOf, textOf } from './cells.js';
 import { ruledTable } from './ruled.js';
 import { scripted, unmarked } from './scripts.js';
 import { withoutBullets, wrappedRows } from './wrapped.js';
@@ -247,7 +247,7 @@ function gridOf(lines, given = null) {
   const merged = withoutBullets(found, lines);
   const wrapped = merged.length > 1 && wrappedRows(placed(lines, merged), size);
   const cols = wrapped ? merged : found;
-  const textRow = (l, cells) => { const base = baseOf(l.items); return { y: l.y, cells: cells.map((c) => scripted([...c].sort((a, b) => a.x - b.x), base)) }; };
+  const textRow = (l, cells) => { const base = baseOf(l.items); return { y: l.y, cells: cells.map((c) => scripted([...c].sort((a, b) => a.x - b.x), c.length ? cellBase(c, base) : base)) }; };
   const rows = wrapped ? [] : placed(lines, cols).map((cells, i) => textRow(lines[i], cells));
   const joined = wrapped || joinUnfinished(joinWrapped(rows, size).map((r) => r.cells).filter((r) => r.some(Boolean)));
   const used = cols.map((_, i) => Boolean(given) || joined.some((r) => r[i]));

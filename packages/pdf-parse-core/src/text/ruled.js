@@ -1,6 +1,6 @@
 // 画了线的表格：线说明表格到哪里为止、哪几行字是同一格、列在哪里断开。没画线、或者线说明不了的，返回 null，照旧按字的位置猜（tables.js）。
 
-import { baseOf, columnsOf, end, isCount, joinCell, median, runsOf, textOf } from './cells.js';
+import { baseOf, cellBase, columnsOf, end, isCount, joinCell, median, runsOf, textOf } from './cells.js';
 import { scripted } from './scripts.js';
 
 const wordsIn = (text) => (text.match(/\p{L}{2,}/gu) || []).length;
@@ -113,7 +113,7 @@ function bandRows(lines, cuts, cols) {
       const mid = (cols[k].x0 + cols[k].x1) / 2;
       let row = 0;
       cuts.forEach((c, i) => { if (c.y > l.y && c.spans.some((s) => s.x0 < mid && s.x1 > mid)) row = i + 1; });
-      rows[row][k] = joinCell(rows[row][k], scripted([...items].sort((a, b) => a.x - b.x), base));
+      rows[row][k] = joinCell(rows[row][k], scripted([...items].sort((a, b) => a.x - b.x), cellBase(items, base)));
     });
   }
   return rows.filter((r) => r.some(Boolean));

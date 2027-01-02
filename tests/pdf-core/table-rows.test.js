@@ -42,3 +42,25 @@ test('a table with its head ruled and no line at its foot is read to its end', (
     [640, 612].flatMap((y) => h(y, 48, 198, 338, 480)));
   for (const [i, n] of names.entries()) expect(out).toContain(`| ${n} | ${i} (0.${i}) | ${30 + i} (13.${i}) |`);
 });
+
+test('the letters of table notes, only a little smaller but raised, are marks and not part of the word', () => {
+  const mark = (str, x, y) => ({ ...it_(str, x, y, 7.4), w: 3 });
+  const right = (str, x) => x + str.length * 9 * 0.45;
+  // the last column stands 3 lower than the rest of its row, so its letters are hardly above the others
+  const out = md([it_('Table 1. Results', 50, 650),
+    ...row(630, [50, 'Study name'], [200, 'DBCI'], [380, 'Effect']), mark('a', right('DBCI', 200), 633.6),
+    ...row(606, [50, 'Qin and Li 2023'], [200, 'App and care']), it_('LSM', 380, 603), mark('c', right('LSM', 380), 606.6), { ...mark(' ', right('LSM', 380) + 3, 606.6), w: 1.8 }, it_('67.5', right('LSM', 380) + 4.8, 603),
+    ...row(582, [50, 'Wu and Bo 2024'], [200, 'Usual care']), it_('0.84', 380, 579), mark('e', right('0.84', 380), 582.6)],
+  [640, 622, 594, 570].flatMap((y) => h(y, 48, 480)));
+  expect(out).toContain('| Study name | DBCI<sup>a</sup> | Effect |');
+  expect(out).toContain('| Qin and Li 2023 | App and care | LSM<sup>c</sup> 67.5 |');
+  expect(out).toContain('| Wu and Bo 2024 | Usual care | 0.84<sup>e</sup> |');
+});
+
+test('a raised word, or a letter that is not raised, is no mark', () => {
+  const out = md([it_('Table 1. Results', 50, 650),
+    ...row(630, [50, 'Study name'], [200, 'Care'], [380, 'Effect']), { ...it_('Age', 219, 633.6, 7.4), w: 12 },
+    ...row(606, [50, 'Qin 2023'], [200, 'App'], [380, 'LSM']), { ...it_('c', 392.2, 606.5, 7.4), w: 3 }, ...row(582, [50, 'Wu 2024'], [200, 'None'], [380, '0.84'])],
+  [640, 622, 594, 570].flatMap((y) => h(y, 48, 480)));
+  expect(out).not.toContain('<su');
+});

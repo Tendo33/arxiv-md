@@ -100,7 +100,9 @@ export function linkWords(holders, pages) {
     let text = holder.get();
     let from = Infinity;
     for (const { url, ...found } of list.sort((a, b) => b.start - a.start)) {
-      const [start, end] = trimmed(text, found.start, found.end);
+      // 「Li E¹」：链接连单位的角标也盖住了，只写在名字上
+      const mark = /\s*<sup>[^<]*$/.exec(text.slice(found.start, found.end))?.[0].length || 0;
+      const [start, end] = trimmed(text, found.start, found.end - mark);
       const words = text.slice(start, end);
       if (end > from || /\*\*|<\/?su[bp]>|\]\(/.test(words)) continue;
       text = text.slice(0, start) + written(words, url) + text.slice(end);

@@ -16,6 +16,11 @@ const U = 'https://example.org/a';
 describe('linkWords', () => {
   const line = [50, 700, 'The code is in our repository (see online supplemental file 2).'];
 
+  test('作者名后面的单位角标也被框住：链接写在名字上，角标留在外面', () => {
+    const names = [50, 700, 'Maryam Babar 1, Ali Hamide 1'];
+    expect(run(['Maryam Babar <sup>1</sup>, Ali Hamide <sup>1</sup>'], [names], [over(U, names, 'Maryam Babar 1')])).toEqual([`[Maryam Babar](${U}) <sup>1</sup>, Ali Hamide <sup>1</sup>`]);
+  });
+
   test('只链接框住的那几个字', () => {
     expect(run([line[2]], [line], [over(U, line, 'our repository')])).toEqual([`The code is in [our repository](${U}) (see online supplemental file 2).`]);
   });

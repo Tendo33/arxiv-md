@@ -4,6 +4,8 @@
 import { shownOnly } from './symbols.js';
 
 const SMALL = 0.8;
+const NEARLY = 0.9; // JMIR 表格里的注释字母只小一点（0.82–0.88），但抬得很高
+const MARK = /^\s*(?:[a-z](?:\s*,\s*[a-z])*,?|[−–-]?\d{1,2})\s*$/;
 const inked = (s) => s.replace(/\s/g, '');
 const PLAIN = /^[\s.,;:'’′*∗†‡§¶#°◦™®©"”“()[\]]*$/; // 星号、撇号、度数本来就在上面，不用标
 const OPEN = /^\s*[([]$/;
@@ -21,7 +23,9 @@ export const unmarked = (text) => text.replace(/<\/?su[bp]>/g, '');
  * @param {{ size: number, y: number, formula?: boolean }} line 这一行大多数字的字号和基线
  */
 export function scripted(parts, { size, y, formula = false }) {
-  const small = (p) => p.size < size * SMALL;
+  const raised = (p) => { const up = (p.y - y) / size; return up >= 0.3 && up < 0.6; };
+  const note = (p) => p.size >= size * SMALL && p.size < size * NEARLY && MARK.test(p.str) && raised(p);
+  const small = (p) => p.size < size * SMALL || note(p);
   // 只有一对大括号、没有字的碎片：它的基线不是文字的基线，比不出高低
   const comparable = parts.some((p) => !small(p) && /[\p{L}\p{N}∑∏∫]/u.test(p.str));
   const kindOf = (p, before) => {
@@ -42,10 +46,10 @@ export function scripted(parts, { size, y, formula = false }) {
     // 「[12]」整个在上面：左括号跟着后面的数字走
     if (!kind && small(p) && OPEN.test(p.str)) { const next = parts.slice(i + 1).find((o) => o.str?.trim()); if (next && Math.abs(next.y - p.y) < size * 0.1) kind = kindOf(next, ''); }
     if (kind && ORDINAL.test(p.str.trim()) && /\d$/.test(last?.text || '')) kind = '';
-    const script = kind || last?.kind;
+    const script = kind || (last?.note ? '' : last?.kind); // 注释字母后面的空格是真空格：「LSM c 67.5」
     const space = at !== null && (last.space || (last.blank && !script) || /\s$/.test(last.text) || /^\s/.test(p.str) || gap > (script ? size * 0.22 : p.size * 0.15));
     if (last && last.kind === kind) last.text += (space ? ' ' : '') + p.str; else groups.push({ kind, text: p.str, before: Boolean(last) && space });
-    Object.assign(groups.at(-1), { space: false, blank: false });
+    Object.assign(groups.at(-1), { space: false, blank: false, note: note(p) });
     at = p.x + (p.w || 0);
   }
   return shownOnly(groups.map((g) => {
