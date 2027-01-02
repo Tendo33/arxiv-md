@@ -11,6 +11,7 @@ import { historyOf, putNotices, takeNotices } from './front.js';
 import { closeLinks, joinUrl, urlGoesOn } from './links.js';
 import { bareUrls, linksOfRefs, mendUrls, withLinks } from './ref-links.js';
 import { isNextRef, refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
+import { wordsInFigures } from './figures.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
 import { findTables, splitNotes, tableMarkdown } from './tables.js';
@@ -658,6 +659,11 @@ export function layoutPdfText(given) {
   const history = historyOf(all);
   if (history.lines.size) all.splice(0, all.length, ...all.filter((s) => !history.lines.has(s)));
   const body = bodySize(all);
+  const text0 = all.filter((s) => Math.abs(s.size - body) <= 0.6 && s.font);
+  const font = text0.length ? mostly(text0.map((s) => ({ str: s.text, font: s.font })), (p) => p.font)[0] : '';
+  const figures = wordsInFigures(all, { pages, body, font, ...columnsOf(all, pages, body), isCaption: (s) => CAPTION.test(s.text) && !SENTENCE.test(s.text) && !/^\S+\s+\S+\s*[),;]/.test(s.text) });
+  const drawn = new Set([...figures.values()].flat());
+  if (drawn.size) all.splice(0, all.length, ...all.filter((s) => !drawn.has(s)));
   // 论文标题：第一页上半部分最大的字号（明显大于正文）。题录里已经有标题，这几行不输出，也不参与标题分级。
   // 标题和摘要之间的作者、单位也不输出（题录里有作者）：第一页上、第一个「Abstract / Introduction」之前、非正文字号的行
   const height0 = pages[0] ? pages[0].height : 0;
@@ -676,8 +682,6 @@ export function layoutPdfText(given) {
   const join = (a, b) => joinLine(a, b, vocabulary);
   // 单元格里换行处的连字符，看全文怎么写再定去留
   for (const t of tables) for (const r of t.rows) r.forEach((c, k) => { if (c?.includes(MAYBE_HYPHEN)) r[k] = c.split(MAYBE_HYPHEN).reduce(join); });
-  const text0 = all.filter((s) => Math.abs(s.size - body) <= 0.6 && s.font);
-  const font = text0.length ? mostly(text0.map((s) => ({ str: s.text, font: s.font })), (p) => p.font)[0] : '';
   // 「2.1 | Study Sites」（Wiley）：编号和标题之间的竖线只是装饰
   for (const s of all) if (s.bold || (s.font && s.font !== font)) s.text = s.text.replace(BARRED_NUMBER, '$1 ');
   const styles = new Map();
@@ -838,7 +842,7 @@ export function layoutPdfText(given) {
     const indented = isBody && s.x0 - left > s.size * 0.6 && s.x0 - left < s.size * 4 && !(next && next.col === s.col && next.x0 > s.x0 - s.size * 0.5 && s.y - next.y < leading * 1.2);
     const ended = para && ENDED.test(para.last.text);
     // 正文里的「Table 1」刚好换到行首：和上一行同字体、同字号、正常行距，上一行又没说完
-    const running = para && para.type !== 'caption' && !LABELED.test(s.text) && !ended && styleOf(para.last) === styleOf(s) && (moved || gap < leading * 1.25);
+    const running = para && !figures.has(s) && para.type !== 'caption' && !LABELED.test(s.text) && !ended && styleOf(para.last) === styleOf(s) && (moved || gap < leading * 1.25);
     const caption = Boolean(s.table) || (CAPTION.test(s.text) && !SENTENCE.test(s.text)) && !running && !/^\S+\s+\S+\s*[),;]/.test(s.text) && (!para || prev.y - s.y > s.size * 1.3 || prev.page !== s.page || moved);
     const short = para && para.last.x1 < edge(para.last).right - s.size * 2;
     const halfWord = para && /\p{Ll}-$/u.test(para.text) && /^\p{Ll}/u.test(s.text); // 单词断在行尾，这一行一定是接着的
@@ -877,6 +881,11 @@ export function layoutPdfText(given) {
     ...text.map((b) => ({ page: b.first.page, last: b.last.page, get: () => b.text, set: (words) => { b.text = words; } })),
     ...text.filter((b) => b.table).flatMap((b) => b.table.flatMap((row) => row.map((_, i) => ({ page: b.first.page, last: b.last.page, get: () => row[i] || '', set: (words) => { row[i] = words; } })))),
   ], rawPages);
+  const inFigure = new Map();
+  for (const [c, lines] of figures) {
+    const block = blocks.find((b) => b.first === c) || blocks.findLast((b) => b.first?.page <= c.page) || blocks.at(-1);
+    inFigure.set(block, [...(inFigure.get(block) || []), ...lines]);
+  }
   const md = history.text ? [history.text] : [];
   let refs = 0;
   for (const b of blocks) {
@@ -892,6 +901,7 @@ export function layoutPdfText(given) {
       md.push(refEntry(withLinks(b.text, links.get(b) || []), b.number));
     } else if (b.type === 'item' && BULLET.test(b.text)) md.push(`- ${b.text.replace(BULLET, '')}`);
     else md.push(b.text.replace(/^(#{1,6}\s)/, '\\$1')); // 论文里原样印着的「## …」不是标题
+    if (inFigure.has(b)) md.push(`(In the figure: ${inFigure.get(b).map((s) => s.shown).join(' · ')})`);
   }
   // 连续的列表项、参考文献条目之间不空行（Markdown 列表）
   const markdown = md.join('\n\n').replace(/\n\n(?=- )/g, (m, off, str) => (str.slice(0, off).split('\n').pop().startsWith('- ') ? '\n' : m));
