@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- The guide after installing shows what a question copies, before you ask one: the question, a few real lines of the example page with a formula or a figure from it, and the note about what was left out. The README shows the same.
+- Closing the AI tab the moment it opens no longer stops the copy button of the preview page from saying “Copy again”.
 - Ask again about the same note without sending it twice. While the AI tab you were taken to is still open, the next question goes back to that tab and brings only the parts it has not been given; “Bring all again” starts a new chat with the full text. Works from the popup, the page button and the preview page, for the ready questions, your own, and a selected passage. The browser remembers numbers standing for the parts, never the text, and forgets them when it closes.
 - Notes say where the authors work. arXiv pages list it, but exports dropped it without a word. Now a line under the authors reads “Affiliations: ¹ NVIDIA; ² Tsinghua University”, with the same numbers behind the names, so you and the AI know who is from where. When the page does not say whose affiliation it is, they are listed without numbers. Who contributed equally and who is the corresponding author is written there too. Papers exported again differ in these lines.
 - Names no longer run into what follows them: “Alexander Uhl1” is “Alexander Uhl” with a raised 1, “Gabriel Synnaeve†Meta AI” is the name and the affiliation apart, and what the marks after the names mean stands under the authors instead of in the middle of the introduction.

@@ -34,6 +34,34 @@
 
 ---
 
+## 问 AI 时，粘贴出来是这样
+
+在《Attention Is All You Need》上点「讲清思路」，粘贴到 AI 里的内容（中间省略了）：
+
+<!-- ask-sample -->
+```text
+用我能听懂的话讲清楚这篇的核心思路：它要解决什么问题，关键想法是什么，为什么有效。
+
+---
+
+# Attention Is All You Need ……
+### 3.2.1 Scaled Dot-Product Attention ……
+$$ \mathrm{Attention}(Q,K,V)=\mathrm{softmax}(\frac{QK^{T}}{\sqrt{d_{k}}})V\tag{1} $$ ……
+### 6.1 Machine Translation ……
+| Model | BLEU / EN-DE | BLEU / EN-FR |
+| --- | --- | --- |
+| Transformer (big) | **28.4** | **41.8** | ……
+
+---
+
+以上是节选。没有带上的部分：Acknowledgements；References。如果回答要用到它们，请直接说明。
+```
+<!-- /ask-sample -->
+
+公式是 LaTeX，表格还是表格，没带的部分也写明，AI 就不会拿节选当全文。
+
+---
+
 ## 核心亮点
 
 - **带着问题去问 AI** — 点一个现成的问题（「讲清思路」「结论可靠吗」「怎么复现」），或自己写一个，内容和问题就一起复制好，并打开你选的 AI 网站，粘贴就能问。自动带上用得上的章节，没带的会写明，也能几个标签页一起比较。不需要 API Key，扩展不会替你发送。

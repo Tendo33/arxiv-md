@@ -34,6 +34,34 @@
 
 ---
 
+## What you paste when you ask an AI
+
+Ask “Core idea” on “Attention Is All You Need”, and this is what goes into the AI (shortened here):
+
+<!-- ask-sample -->
+```text
+Explain the core idea in plain words: what problem it solves, what the key insight is, and why it works.
+
+---
+
+# Attention Is All You Need …
+### 3.2.1 Scaled Dot-Product Attention …
+$$ \mathrm{Attention}(Q,K,V)=\mathrm{softmax}(\frac{QK^{T}}{\sqrt{d_{k}}})V\tag{1} $$ …
+### 6.1 Machine Translation …
+| Model | BLEU / EN-DE | BLEU / EN-FR |
+| --- | --- | --- |
+| Transformer (big) | **28.4** | **41.8** | …
+
+---
+
+This is an excerpt. Left out: Acknowledgements; References. If the answer depends on any of them, say so.
+```
+<!-- /ask-sample -->
+
+Formulas are LaTeX, tables stay tables, and what was left out is named, so the AI does not take an excerpt for the whole.
+
+---
+
 ## Highlights
 
 - **Take It to Your AI With a Question** — Click a ready-made question (“Core idea”, “Is it reliable?”, “Reproduce it”) or write your own. Content and question are copied together and the AI site you chose opens: paste and ask. The sections it needs come along, and what is left out is named. Several tabs can be compared at once. No API key, and the extension never sends anything for you.
