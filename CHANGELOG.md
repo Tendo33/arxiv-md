@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Preview page: a table gives long sentences more room and short words less, so rows are lower; tall rows start at the top, and a table with very long cells may use the empty margin or slide. The exported note is not changed.
 - PDFs: words printed inside a figure (axis numbers, legends, boxes of a flow chart) are gathered in one line under its caption, “(In the figure: …)”, instead of standing in the text as paragraphs, headings or formulas.
 - PDFs: notes under a table are whole and stand below it. The letter of a note no longer becomes a paragraph of its own, and notes are no longer the last row of the table. Table headers with raised letters are read in one row, and author lists in BMJ papers no longer run into the text.
 - PDFs: the letters of table notes in JMIR papers are superscripts and no longer part of the word or number (“LSMc” → “LSM<sup>c</sup>”, “0.840e” → “0.840<sup>e</sup>”). The number after an author’s name stays outside the link.
