@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- References of arXiv’s web pages keep the year when the page prints it only in the label (“Deser (1970)”); arXiv numbers and DOIs are shown and can be clicked instead of “External Links: 2409.17866, Document”, each paper once; the page’s own “Cited by: §1” is left out.
 - Preview page: a reference without a link of its own (books, old papers) can be looked up on Google Scholar with one click, in the list and in the card that opens from the text. The exported note is not changed.
 - Preview page: notes below a table are set smaller, one lettered note to a line; so is the line with the words of a figure. The exported note is not changed.
 - Preview page: a table gives long sentences more room and short words less, so rows are lower; tall rows start at the top, and a table with very long cells may use the empty margin or slide. The exported note is not changed.

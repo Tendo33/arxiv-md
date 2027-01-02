@@ -24,6 +24,58 @@ function outsideUrl(a) {
 /** 标题、代码和算法里只留文字 */
 const PLAIN_ONLY = '.ltx_title, h1, h2, h3, h4, h5, h6, .ltx_listing, .ltx_verbatim, pre, code, figure.ltx_float_algorithm';
 
+const ARXIV_ID = /^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?$/;
+const YEAR = /(?<!\d)(?:19|20)\d\d(?!\d)/;
+
+const DOI_URL = /^https?:\/\/(?:dx\.)?doi\.org\//i;
+/** 同一篇 arXiv 论文有好几种地址：arXiv:2409.17866、arxiv.org/abs/…、doi.org/10.48550/arXiv.… */
+const sameAddress = (href) => href.toLowerCase().replace(/^https?:\/\/(?:doi\.org\/10\.48550\/arxiv\.|arxiv\.org\/(?:abs|pdf)\/)/, 'arxiv:').replace(/v\d+$|\/$/, '');
+
+/** 「External Links: 2409.17866, Document」→「arXiv:2409.17866 https://doi.org/10.1016/…」：看得见去哪儿，也点得开 */
+function showAddresses(item) {
+  const doc = item.ownerDocument;
+  item.querySelectorAll('.ltx_bib_links').forEach((links) => {
+    const before = links.previousSibling;
+    if (before?.nodeType !== 3 || !/External Links:\s*$/.test(before.nodeValue)) return;
+    const rest = item.cloneNode(true);
+    rest.querySelectorAll('.ltx_bib_links').forEach((el) => el.remove());
+    const elsewhere = rest.textContent;
+    const seen = new Set();
+    const shown = Array.from(links.children).filter((el) => {
+      const text = collapse(el.textContent);
+      let link = el.matches('a[href]') ? el : el.querySelector('a[href]');
+      if (!link && ARXIV_ID.test(text)) {
+        link = doc.createElement('a');
+        link.setAttribute('href', `https://arxiv.org/abs/${text}`);
+        link.textContent = elsewhere.includes(text) ? link.getAttribute('href') : `arXiv:${text}`;
+        el.replaceChildren(link);
+      } else if (link && /^(?:Document|Link)$/.test(text)) {
+        const href = link.getAttribute('href').replace(DOI_URL, 'https://doi.org/');
+        link.setAttribute('href', href);
+        link.textContent = href;
+      }
+      const key = link ? sameAddress(link.getAttribute('href')) : text;
+      return !seen.has(key) && !(link && elsewhere.includes(link.getAttribute('href'))) && seen.add(key);
+    });
+    before.nodeValue = before.nodeValue.replace(/External Links:\s*$/, '');
+    links.replaceChildren(...shown.flatMap((el, i) => (i ? [doc.createTextNode(' '), el] : [el])));
+  });
+}
+
+/** 作者年份式的列表，年份常常只写在标签「Deser (1970)」里，标签一删就没了：补在作者后面 */
+function keepYear(item, label) {
+  const year = /(?<!\d)(?:19|20)\d\d(?!\d)[a-z]?/.exec(label)?.[0];
+  if (!year) return;
+  const copy = item.cloneNode(true);
+  copy.querySelectorAll('.ltx_tag, .ltx_bib_links, .ltx_bib_title, .ltx_bib_pages, .ltx_bib_volume, .ltx_bib_number, a[href]').forEach((el) => el.remove());
+  if (YEAR.test(copy.textContent.replace(/arXiv:\S+|https?:\S+/gi, ''))) return;
+  const note = item.ownerDocument.createTextNode(` (${year})`);
+  const author = item.querySelector('.ltx_bib_author');
+  const blocks = Array.from(item.querySelectorAll('.ltx_bibblock')).filter((el) => !el.querySelector('.ltx_bib_links'));
+  if (author) author.after(note);
+  else (blocks[blocks.length - 1] || item).append(note);
+}
+
 /** 作者年份式引用里 LaTeXML 多写的逗号：「Manski,, 2004」「Yang et al., (2024)」 */
 function tidyCites(doc) {
   const tidy = (node) => node.childNodes.forEach((child) => {
@@ -95,7 +147,11 @@ export function preprocessReferences(doc) {
   doc.querySelectorAll('.ltx_biblist').forEach((list) => {
     const container = doc.createElement('div');
     list.querySelectorAll('.ltx_bibitem').forEach((item) => {
-      item.querySelector('.ltx_tag_bibitem, .ltx_tag')?.remove();
+      const tag = item.querySelector('.ltx_tag_bibitem, .ltx_tag');
+      item.querySelectorAll('.ltx_bib_cited').forEach((el) => el.remove()); // 「Cited by: §1, §5.2」是 arXiv 加的回跳，在笔记里没处可跳
+      if (tag) keepYear(item, collapse(tag.textContent));
+      tag?.remove();
+      showAddresses(item);
       const p = doc.createElement('p');
       // 正文一处都没引用时脚注会被渲染器丢掉，退回普通编号
       const n = numbers.get(item.getAttribute('id')) || items.indexOf(item) + 1;
