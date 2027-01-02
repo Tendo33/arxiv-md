@@ -32,3 +32,25 @@ test('边栏的字离正文很近，正文又比左边线缩进一点（PLOS 第
   const main = Array.from({ length: 10 }, (_, i) => item(`main${i} goes on with the words of the text that`, 204, 588 - i * 12, 354));
   expect(order([...edge, ...side, ...main], 'main|side')).toEqual([...run('main', 10), ...run('side', 10)]);
 });
+
+describe('最后一页只有几行（Springer）：看得出整篇是两栏的，就先左后右', () => {
+  const pages = (body, last) => layoutPdfText([...body, last].map((items, i) => ({ width: 600, height: 800, number: i + 1, items }))).markdown;
+  const full = (n) => [...column(`p${n}left`, 30, 50, 700), ...column(`p${n}right`, 30, 310, 700)];
+  const last = [...column('left', 3, 50, 700), ...column('right', 3, 310, 695)];
+  const seen = (md) => [...md.matchAll(/(?<!\w)(?:left|right)\d+/g)].map((m) => m[0]);
+
+  test('两栏的论文：左边几行读完再读右边，行短也一样', () => {
+    expect(seen(pages([full(1), full(2), full(3)], last.map((it) => ({ ...it, w: 90 }))))).toEqual([...run('left', 3), ...run('right', 3)]);
+  });
+
+  test('左边线和前几页对不上（并排的图例、作者）：照旧一行一行读', () => {
+    const off = last.map((it) => ({ ...it, x: it.x + 25, w: 90 }));
+    expect(seen(pages([full(1), full(2), full(3)], off))).toEqual(['left0', 'right0', 'left1', 'right1', 'left2', 'right2']);
+  });
+
+  test('单栏的论文：不受影响', () => {
+    const one = (n) => Array.from({ length: 30 }, (_, i) => item(`Page ${n} line ${i} runs over the whole width of this page and`, 50, 700 - i * 12, 500));
+    const short = last.map((it) => ({ ...it, w: 90 }));
+    expect(seen(pages([one(1), one(2), one(3)], short))).toEqual(['left0', 'right0', 'left1', 'right1', 'left2', 'right2']);
+  });
+});

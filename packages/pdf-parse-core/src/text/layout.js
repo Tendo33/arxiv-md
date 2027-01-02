@@ -260,7 +260,7 @@ const FEW_LINES = 2;
  * 阅读顺序：双栏页面按「横跨两栏的行」切成若干带，每带先左栏后右栏；单栏页面从上到下。
  * 双栏的判断：左右两半各有不少行段，横跨中线的行段很少。
  */
-export function orderSegments(segs, width) {
+export function orderSegments(segs, width, columns = null) {
   if (segs.edge) { // 边栏放在这一带正文的后面
     const main = (s) => s.x0 >= segs.edge - 3;
     const down = (a, b) => (b.y - a.y) || (a.x0 - b.x0);
@@ -312,10 +312,13 @@ export function orderSegments(segs, width) {
     const [top, end] = [Math.max(...ys), Math.min(...ys)];
     return ys.length >= FEW_LINES && band.filter((s) => line(s) && onLeft(s) && s.y <= top + s.size && s.y >= end - s.size).length >= FEW_LINES ? top : 0;
   };
+  // 只有几行的页（最后一页常这样）：左右各有两行以上，都从这一篇两栏各自的左边线开始
+  const starts = (list, x) => list.filter((s) => Math.abs(s.x0 - x) < 2).length >= 2;
+  const fewInTwo = (list) => (columns && starts(list.filter(onLeft), columns[0]) && starts(list.filter((s) => !onLeft(s)), columns[1]) ? Infinity : 0);
   const out = [];
   let band = [];
   const flush = () => {
-    const top = twoCol ? 0 : inTwo(band);
+    const top = twoCol ? 0 : inTwo(band) || fewInTwo(band);
     if (twoCol || top) {
       if (top) for (const s of band) s.two = s.y <= top + s.size * 3;
       out.push(...band.filter(onLeft).sort(byY), ...band.filter((s) => !onLeft(s)).sort(byY));
@@ -333,8 +336,8 @@ export function orderSegments(segs, width) {
  * 参考文献排在双栏页面的下半截（Frontiers）：上半截先左后右读完，再读下半截。
  * 看得出来的标志：右栏在「References」以下的字和第一条文献一样小，以上没有这么小的字
  */
-function inReadingOrder(segs, width) {
-  const ordered = orderSegments(segs, width);
+function inReadingOrder(segs, width, columns) {
+  const ordered = orderSegments(segs, width, columns);
   const head = ordered.twoCol && segs.find((s) => REF_HEADING.test(s.text) && s.x1 < width / 2);
   const first = head && ordered.segs[ordered.segs.indexOf(head) + 1];
   if (!first || first.size >= head.size) return ordered;
@@ -347,6 +350,16 @@ function inReadingOrder(segs, width) {
   if (above.filter((s) => !same(s)).length < above.length * 0.8 || !above.length || (!goesOn && below.filter(same).length < Math.max(3, below.length * 0.7))) return ordered;
   const part = (list) => orderSegments(list, width).segs;
   return { segs: [...part(segs.filter((s) => s.y > head.y + head.size)), ...part(segs.filter((s) => s.y <= head.y + head.size))], twoCol: true };
+}
+
+/** 多数页分两栏的论文：两栏的左边线各在哪 */
+function columnStarts(pages) {
+  const two = pages.filter((p) => p.twoCol);
+  if (two.length < 2 || two.length < pages.length * 0.5) return null;
+  const most = (list) => { const n = new Map(); for (const s of list) n.set(Math.round(s.x0), (n.get(Math.round(s.x0)) || 0) + s.chars); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; };
+  const half = two[0].width * 0.47;
+  const segs = two.flatMap((p) => p.segs);
+  return [most(segs.filter((s) => s.x0 < half)), most(segs.filter((s) => s.x0 >= half))];
 }
 
 /** 页眉页脚：页面最上 / 最下 8% 里、在至少 40% 的页面上重复出现（数字不计）的行段，以及单独的页码 */
@@ -665,11 +678,14 @@ function tablesOf(rawPages, pages) {
  */
 export function layoutPdfText(given) {
   const rawPages = withoutHiddenCopies(readable(given)).map((p) => ({ ...p, items: withAccents(p.items || []) })).map(closeLinks).map(closeHyphens);
+  let columns = null;
   const read = (p, i) => {
-    const ordered = inReadingOrder(segmentsOfPage(p), p.width);
+    const ordered = inReadingOrder(segmentsOfPage(p), p.width, columns);
     return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, edge: ordered.edge, split: ordered.split, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
   };
   const pages = rawPages.map(read);
+  columns = columnStarts(pages);
+  if (columns) pages.forEach((p, i) => { if (!p.twoCol) pages[i] = read(rawPages[i], i); });
   // 表格先挑出来，剩下的再按正文读；表格跟在自己的表注后面
   const tables = tablesOf(rawPages, pages);
   for (const i of new Set(tables.map((t) => t.page))) {

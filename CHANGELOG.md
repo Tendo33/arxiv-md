@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Text read from a PDF: in papers set in two columns, the last page (and the foot of the first) is read column by column even when it holds only a few lines, so references no longer mix with the publisher's note, nor the authors' addresses with the introduction. “Eÿcacy” and “diÿculty” are “Efficacy” and “difficulty” again.
 - Text read from a PDF: in many MDPI papers every sentence around a figure came out twice, mixed together, because the figure carries hidden text of the draft. The hidden copy is left out now. Captions are whole: “FIGURE 1” stands with its caption (Frontiers), and a caption at the foot of a column no longer swallows the text of the next one.
 - Text read from a PDF: words keep their own hyphen when the line breaks there (“expert-moderated”, “semi-urban”, “anti-inflammatory”). Papers that never cut words at the end of a line are recognised, and every hyphen there is kept.
 - Formulas read from a PDF: the number of an equation, “(17)”, stands at its end, no longer between its lines where it read like a factor. On the preview page it stands at the right edge.

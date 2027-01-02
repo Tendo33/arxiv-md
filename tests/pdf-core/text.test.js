@@ -267,6 +267,12 @@ describe('表格和公式', () => {
     expect(readable([page([{ ...say('\x0f'), font: 'CMMI10' }, { ...say('\x12'), font: 'CMEX10' }])])[0].items.map((it) => it.str)).toEqual(['ϵ', '(']);
   });
 
+  test('ffi 放在「ÿ」的编号上：填回去能成词才换，真的 ÿ 不动', () => {
+    const say = (str) => ({ str, x: 50, y: 628, w: 430, size: 10, bold: false, font: 'Body' });
+    const out = md([...text(700, 6), say('The eÿcacy of treatment and the diÿculties of Louÿs in L’Haÿ-les-Roses'), ...text(616, 6)]);
+    expect(out).toContain('The efficacy of treatment and the difficulties of Louÿs in L’Haÿ-les-Roses');
+  });
+
   test('图里的字和正文一样大：句子照样越过图注接上；中间是公式的不接', () => {
     const say = (str, y, w = 430) => ({ str, x: 50, y, w, size: 10, bold: false, font: 'Body' });
     const fig = [say('weight layer', 560, 60), say('relu', 530, 20), cell('Figure 2. A building block.', 50, 500)];

@@ -28,7 +28,7 @@ const LIGATURES = {
   ff: /^(in|co|di)?(effect|differ|offer|afford|affect|suffer|staff|buffer|cutoff|off$|diffus|effort|tradeoff)/i,
   fi: /^(un|re|in|pre)?(find|first|signific|insignific|defin|identif|specif|config|confi[dr]|field|benefi|scientif|fi(t|x|ve|gure|nal|lter|ne)|classif|modif|artific)/i,
   fl: /^(in|re|con)?(flow|flex|fluctu|fluor|fluid|influ|reflect|conflict|inflam|flat)/i,
-  ffi: /^(in)?(effici|offici|suffici|insuffici|difficul|coeffici|affini|office)/i,
+  ffi: /^(in)?(effici|offici|suffici|insuffici|difficul|coeffici|affini|affili|office|effica)/i,
   ffl: /^(afflu|afflict|baffl|shuffl|reshuffl|effluen)/i,
   Th: /^(the|this|that|these|those|there|then|they|thus|though|through|three|theor)/i,
 };
@@ -54,6 +54,9 @@ function ligaturesOf(pages) {
 /** 大括号的上中下几段：显示不出来，但占着位置，分列时要用，写出来时才去掉 */
 export const shownOnly = (text) => text.replace(/[\uf8e5-\uf8ff]/g, '');
 
+// 也有把 ffi 放在「ÿ」的编号上的：「diÿculty」。填回去能成词才换，真的 ÿ 不动
+const asFfi = (str) => (str.includes('ÿ') ? str.replace(/[A-Za-z]*ÿ[a-z]+/g, (w) => { const whole = w.replace('ÿ', 'ffi'); return LIGATURES.ffi.test(whole) ? whole : w; }) : str);
+
 /** 认不出的编号：能换成正常字符的换掉，剩下的（画线用的字体）去掉 */
 export function readable(pages) {
   const ligatures = ligaturesOf(pages);
@@ -63,7 +66,7 @@ export function readable(pages) {
   };
   return pages.map((p) => ({ ...p, items: (p.items || []).map((it) => {
     if (!it || typeof it.str !== 'string') return it;
-    const sign = { ...it, str: bigSign(it) };
+    const sign = { ...it, str: asFfi(bigSign(it)) };
     return ODD.test(sign.str) ? mend(sign) : sign;
   }) }));
 }
