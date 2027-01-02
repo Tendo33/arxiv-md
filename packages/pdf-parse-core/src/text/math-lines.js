@@ -197,12 +197,31 @@ function inSentence(items) {
   return tidy(scripted(parts, { size, y }));
 }
 
+const NUMBER = /^\((?:[A-Z]|S)?\.?\d+(?:[.-]\d+)*[a-z]?\)$/;
+
+/** 最右边隔开排着的编号「(17)」：不是公式里的字，先拿出来。{ rest, numbers: [{ y, text }] } */
+function withoutNumbers(items) {
+  const numbers = [];
+  for (const last of items.filter((it) => !it.tall && /\)$/.test(it.str.trim()))) {
+    const line = items.filter((it) => !it.tall && Math.abs(it.y - last.y) < last.size * 0.2 && it.x <= last.x).sort((a, b) => b.x - a.x);
+    const run = [];
+    for (const it of line) { if (run.length && run.at(-1).x - end(it) > last.size * 0.5) break; run.push(it); }
+    const text = run.map((it) => it.str.trim()).reverse().join('').replace(/\s/g, '');
+    if (NUMBER.test(text)) numbers.push({ run, y: last.y, x: run.at(-1).x, size: last.size, text });
+  }
+  const used = new Set(numbers.flatMap((n) => n.run));
+  const rest = items.filter((it) => !used.has(it));
+  // 紧跟在字后面的「(2)」是式子的一部分；上下别的行可以一直写到编号跟前
+  const apart = (n) => rest.every((it) => n.x - end(it) > n.size * (Math.abs(it.y - n.y) < n.size ? 1 : -0.1));
+  return rest.length && numbers.every(apart) ? { rest, numbers } : { rest: items, numbers: [] };
+}
+
 /**
  * @param {object[]} items 这条公式的文字片段
  * @param {object[]} rules 这一页画的线
  */
 export function readMath(items, rules) {
-  const inked = items.filter((it) => it.str.trim()).map((it) => ({ ...it, tall: TALL_FONT.test(it.font || '') }));
+  const { rest: inked, numbers } = withoutNumbers(items.filter((it) => it.str.trim()).map((it) => ({ ...it, tall: TALL_FONT.test(it.font || '') })));
   const bars = (rules || []).filter((r) => r.y1 - r.y0 < 1 && inked.some((it) => middle(it) > r.x0 - 1 && middle(it) < r.x1 + 1 && Math.abs(it.y - r.y0) < it.size * 1.6));
   const rows = (list) => rowsOf(corners(withLimits(settled(list), one))).sort((a, b) => b.y - a.y).map((line) => {
     const at = (it) => it.x - (/^\s*[′']\s*$/.test(it.str) ? it.size * 0.3 : 0); // 撇号和下标叠在一起时，撇号在前
@@ -210,13 +229,19 @@ export function readMath(items, rules) {
     const size = Math.max(...parts.map((p) => p.size));
     const base = parts.filter((p) => p.size > size * 0.9);
     const y = base.map((p) => p.y).sort((a, b) => a - b)[Math.floor(base.length / 2)];
-    return tidy(scripted(parts, { size, y, formula: true }));
-  }).filter(Boolean);
-  function one(list) { return rows(list).join(' '); }
+    return { y, text: tidy(scripted(parts, { size, y, formula: true })) };
+  }).filter((row) => row.text);
+  function one(list) { return rows(list).map((row) => row.text).join(' '); }
   const out = [];
-  for (const row of rows(withBars(wholeBrackets(inked), bars, one))) {
-    if (out.length && (!RELATION.test(row) || GOES_ON.test(row) || UNFINISHED.test(out.at(-1)) || !RELATION.test(out.at(-1)))) out.push(`${out.pop()} ${row}`);
-    else out.push(row);
+  for (const { y, text } of rows(withBars(wholeBrackets(inked), bars, one))) {
+    const last = out.at(-1);
+    if (last && (!RELATION.test(text) || GOES_ON.test(text) || UNFINISHED.test(last.text) || !RELATION.test(last.text))) { last.text += ` ${text}`; last.ys.push(y); } else out.push({ text, ys: [y] });
   }
-  return out.join('\n');
+  // 只有一个编号：它管整条公式，写在最后。有几个就各归离得最近的那一条
+  for (const number of numbers) {
+    const far = (line) => Math.min(...line.ys.map((y) => Math.abs(y - number.y)));
+    const line = numbers.length === 1 ? out.at(-1) : [...out].sort((a, b) => far(a) - far(b))[0];
+    if (line) line.text += ` ${number.text}`;
+  }
+  return out.map((line) => line.text).join('\n');
 }

@@ -277,7 +277,7 @@ describe('表格和公式', () => {
   test('分成几截的公式合成一块，编号跟着它', () => {
     const at = (str, x, y, font = 'CMMI10') => ({ str, x, y, w: str.length * 5, size: 10, bold: false, font });
     const out = md([...text(700, 6), at('L(x) = a + b', 200, 610), at('i=1', 210, 600, 'CMR7'), at('(2.1)', 450, 610, 'Body'), ...text(570, 6)]);
-    expect(out).toMatch(/\n\n\[Formula, PDF p\. 1\] L\(x\) = a \+ b \(2\.1\)\ni=1\n\nFiller/);
+    expect(out).toMatch(/\n\n\[Formula, PDF p\. 1\] L\(x\) = a \+ b\ni=1 \(2\.1\)\n\nFiller/);
   });
 
   test('顶格的公式、带单词的编号公式也认得；段落里的符号、统计数、列表不算；散开的碎片归到公式里', () => {
@@ -301,6 +301,15 @@ describe('表格和公式', () => {
     expect(show(two, [bar(50, 480, 602.5)])).not.toContain('/c');
     const sum = [at('S =', 150, 600), at('X', 172, 609, 10, 14, 'CMEX10'), at('i=1', 173, 588, 7, 11), at('n', 177, 613, 7, 4), at('x', 190, 600), at('i', 195, 598.5, 7, 3), at('+', 204, 600), at('√', 216, 607, 10, 8, 'CMSY10'), at('y', 225, 600)];
     expect(show(sum, [bar(224, 231, 608)])).toContain('[Formula, PDF p. 1] S = ∑_{i=1}^{n} x_i + √(y)\n');
+  });
+
+  test('编号不插进公式中间：几行只有一个就写在最后，各有各的就各归各行；紧跟在字后面的括号不是编号', () => {
+    const at = (str, x, y, font = 'CMMI10') => ({ str, x, y, w: str.length * 5, size: 10, bold: false, font });
+    const show = (items) => layoutPdfText([page([...text(700, 6), ...items, ...text(540, 6)])]).markdown;
+    const lines = [at('u = a + b', 150, 612), at('v = c + d', 150, 598), at('w = e + f', 150, 584)];
+    expect(show([...lines, at('(17)', 450, 598, 'Body')])).toContain('u = a + b\nv = c + d\nw = e + f (17)\n');
+    expect(show([lines[0], at('(', 450, 612, 'Body'), at('1a', 455, 612, 'Body'), at(')', 465, 612, 'Body'), lines[1], at('(1b)', 450, 598, 'Body')])).toContain('u = a + b (1a)\nv = c + d (1b)\n');
+    expect(show([at('u = a +', 150, 612), at('f', 190, 612), at('(2)', 196, 612), at('+ c + d', 165, 598)])).toMatch(/f ?\(2\) \+ c \+ d/);
   });
 
   test('句子里的分数拼成 ckM/H 放回原处；表格的线、缺了字的不拼', () => {
