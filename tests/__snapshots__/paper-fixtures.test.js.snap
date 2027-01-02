@@ -27,9 +27,8 @@ DPO is able to bypass both fitting an explicit reward and performing RL to learn
 
 ## 6 Experiments
 
-![Figure 2](https://arxiv.org/html/2305.18290v3/frontier.svg)
-
-![Figure 2](https://arxiv.org/html/2305.18290v3/tldr_winrate_vs_temp.svg)
+| ![Figure 2](https://arxiv.org/html/2305.18290v3/frontier.svg) | ![Figure 2](https://arxiv.org/html/2305.18290v3/tldr_winrate_vs_temp.svg) |
+| --- | --- |
 
 **Figure 2:** **Left.** The frontier of expected reward vs KL to the reference policy. DPO provides the highest expected reward for all KL values, demonstrating the quality of the optimization. **Right.** TL;DR summarization win rates vs. human-written summaries, using GPT-4 as evaluator. DPO exceeds PPO’s best-case performance on summarization, while being more robust to changes in the sampling temperature.
 
@@ -148,17 +147,9 @@ In BNN literature, it is customary to assume the prior and the posterior both ha
 
 ## 3 Computing the Probabilistic Robustness for BNNs
 
-![Figure 1 (a)](https://arxiv.org/html/2401.11627v1/fixed_scale.svg)
-
-(a) Pure sampling.
-
-![Figure 1 (b)](https://arxiv.org/html/2401.11627v1/fixed_ratio.svg)
-
-(b) PIE.
-
-![Figure 1 (c)](https://arxiv.org/html/2401.11627v1/dynamic_ratio.svg)
-
-(c) GIE.
+| ![Figure 1 (a)](https://arxiv.org/html/2401.11627v1/fixed_scale.svg) | ![Figure 1 (b)](https://arxiv.org/html/2401.11627v1/fixed_ratio.svg) | ![Figure 1 (c)](https://arxiv.org/html/2401.11627v1/dynamic_ratio.svg) |
+| --- | --- | --- |
+| (a) Pure sampling. | (b) PIE. | (c) GIE. |
 
 **Figure 1:** A comparison between the area of the set of safe weights $\\mathcal{C}$ in Example 3.1 that is covered by the pure sampling (1(a)), PIE after two iterations (1(b)), and GIE after two iterations (1(c)) for the same initial weights $\\boldsymbol{w}_{1},\\dots,\\boldsymbol{w}_{4}\\sim\\mathcal{N}(\\boldsymbol{0},\\boldsymbol{1})$. See Section 4 for detailed comparisons, including comparison with equal compute.
 
@@ -272,9 +263,8 @@ The training dynamics of neural networks have been extensively studied over the 
 
 ## 3 A deeper look into plasticity
 
-![Figure 1](https://arxiv.org/html/2402.18762v1/learning_curves_pretrain_offset_v2.svg)
-
-![Figure 1](https://arxiv.org/html/2402.18762v1/nonstat_magnitude.svg)
+| ![Figure 1](https://arxiv.org/html/2402.18762v1/learning_curves_pretrain_offset_v2.svg) | ![Figure 1](https://arxiv.org/html/2402.18762v1/nonstat_magnitude.svg) |
+| --- | --- |
 
 **Figure 1:** **Left.** Illustration of the relationship between pretraining target magnitude and optimization speed on a new task. We see a strong dose-response effect from increasing the magnitude of regression targets on the final loss on a fine-tuning task, and observe similar trends in the learning curves on these tasks as those observed by Lyle et al. (2023)[^5] in DQN agents trained on contextual bandits. **Right.** Dose-response curves for the effect of target offset scale and the magnitude of the distribution shift on plasticity. We see that more severe distribution shifts, e.g. randomizing an entire dataset simultaneously rather than gradually, results in more extreme loss of plasticity.
 

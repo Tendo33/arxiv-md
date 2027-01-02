@@ -23,6 +23,7 @@ import {
   preprocessReferences,
 } from './ar5iv-references.js';
 import { labelImages } from './figure-labels.js';
+import { arrangePanels } from './figure-panels.js';
 import { replaceDrawings } from './paper-drawings.js';
 import { joinAroundNotes } from './plain-tex.js';
 
@@ -42,6 +43,7 @@ export function convertAr5ivDocument(doc, options = {}) {
   convertImageObjects(cleanedDoc);
   dropNameIcons(cleanedDoc);
   labelImages(cleanedDoc);
+  arrangePanels(cleanedDoc); // 在写好图号之后：要靠图外面的图注认图号
   preprocessLists(cleanedDoc);
   preprocessAr5ivElements(cleanedDoc, options);
   preprocessTables(cleanedDoc, mathMap);

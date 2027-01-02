@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- The panels of one figure stand side by side, in the rows they have in the paper, with their description underneath. They used to be one long column, up to 96 pictures high. In notes they are a small table of pictures; on the preview page a click opens a picture in full size.
 - Tables that arXiv builds without real table markup are tables again. When their rows had a header or body wrapper, the whole table became one run-on paragraph of numbers; scaled-down and bold tables were hit most.
 - Every picture says which figure it is. Panels are “Figure 3 (a)” instead of only “(a)”, and pictures inside tables or above their caption have their number instead of the word “figure”. Logos without a number go by their file name. Only these descriptions change in exported notes.
 - Preview page: formulas look as they do in the paper. Script, bold and blackboard letters (𝒞, 𝐏, ℝ) used to come out as plain italics, an arrow or equals sign with a label was missing, and the arrow of a vector stood left of its letter. Hats and bars no longer touch what they stand on. Exported notes do not change.
