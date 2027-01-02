@@ -1,3 +1,4 @@
+import { restoreUnknownTemplate } from './unknown-template.js';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
 import logger from '../../utils/logger.js';
@@ -29,6 +30,7 @@ import { joinAroundNotes } from './plain-tex.js';
  * 内容脚本和夹具测试走同一条预处理与 Turndown 规则。
  */
 export function convertAr5ivDocument(doc, options = {}) {
+  restoreUnknownTemplate(doc, options.assetPageUrl); // 在删掉认不出的命令名之前
   preprocessAuthorsAndMetadata(doc);
   replaceDrawings(doc, options.assetPageUrl);
   const { doc: cleanedDoc, mathMap } = preprocessMathElements(doc);
