@@ -140,6 +140,10 @@ const PAGES = {
     await everything.click(); // None
     assert.match(await preview.textContent('#summary'), new RegExp(`0 of ${total}|0/${total}`));
     assert.ok(await preview.isDisabled('#copy') && await preview.isDisabled('#download'));
+    // 目录先只列大章：点箭头展开小节，勾选不变
+    const arrows = preview.locator('nav li:not([hidden]) .more[aria-expanded="false"]');
+    for (let left = await arrows.count(); left > 0; left = await arrows.count()) await arrows.first().click();
+    assert.ok(await preview.isDisabled('#copy'));
     await checks.last().check();
     assert.match(await preview.textContent('#summary'), new RegExp(`[1-3](?: of |/)${total}`));
     await everything.click(); // All：全部展开后再量宽度
