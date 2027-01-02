@@ -15,6 +15,7 @@ import { withFractions } from './math-lines.js';
 import { bareUrls, linksOfRefs, mendUrls, withLinks } from './ref-links.js';
 import { isNextRef, refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
 import { wordsInFigures } from './figures.js';
+import { withoutTicks, wordsOnce } from './ticks.js';
 import { longRules } from './rules.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
@@ -962,7 +963,8 @@ export function layoutPdfText(given) {
       md.push(refEntry(withLinks(b.text, links.get(b) || []), b.number));
     } else if (b.type === 'item' && BULLET.test(b.text)) md.push(`- ${b.text.replace(BULLET, '')}`);
     else md.push(b.text.replace(/^(#{1,6}\s)/, '\\$1')); // 论文里原样印着的「## …」不是标题
-    if (inFigure.has(b)) md.push(`(In the figure: ${inFigure.get(b).map((s) => s.shown).join(' · ')})`);
+    const inside = inFigure.has(b) ? wordsOnce(withoutTicks(inFigure.get(b)).map((s) => s.shown)) : [];
+    if (inside.length) md.push(`(In the figure: ${inside.join(' · ')})`);
   }
   // 连续的列表项、参考文献条目之间不空行（Markdown 列表）
   const markdown = md.join('\n\n').replace(/\n\n(?=- )/g, (m, off, str) => (str.slice(0, off).split('\n').pop().startsWith('- ') ? '\n' : m));
