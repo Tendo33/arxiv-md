@@ -280,6 +280,18 @@ describe('表格和公式', () => {
     expect(out).toMatch(/\n\n\[Formula, PDF p\. 1\] L\(x\) = a \+ b \(2\.1\) i=1\n\nFiller/);
   });
 
+  test('顶格的公式、带单词的编号公式也认得；段落里的符号、统计数、列表不算；散开的碎片归到公式里', () => {
+    const at = (str, x, y, font = 'CMMI10') => ({ str, x, y, w: str.length * 5, size: 10, bold: false, font });
+    const say = (str, y, x = 50) => at(str, x, y, 'Body');
+    const show = (...items) => md([...text(700, 6), ...items, ...text(560, 6)]);
+    expect(show(at('Q = a + b', 50, 606), at('S', 68, 597))).toContain('\n\n[Formula, PDF p. 1] Q = a + b S\n\n');
+    expect(show(say('Germination index (%) = number of seeds germinated × 100', 606, 90), say('(4)', 606, 460))).toContain('[Formula, PDF p. 1] Germination index (%) = number of seeds germinated × 100 (4)');
+    const tall = (str, y) => at(str, 90, y, 'CMEX10');
+    expect(show(tall('⎧', 612), at('a = b + 1', 110, 610), tall('⎪⎪', 606), tall('⎨', 602), tall('⎪⎪', 598), at('c = d + 2', 110, 596), tall('⎩', 592))).toContain('[Formula, PDF p. 1] { a = b + 1 c = d + 2\n');
+    for (const line of ['*p < 0.05', 'F(1,143) = 30.85; P<.001', '• P ≤ 0.05.', 'where p = a + b and']) expect(show(say(line, 606))).not.toContain('[Formula');
+    expect(md([...text(700, 6), at('α = a + b', 50, 628), ...text(616, 6)])).not.toContain('[Formula');
+  });
+
   test('横着排的整页表格转正了再读；页边竖着的编号仍然不要', async () => {
     const turned = (str, x, y) => ({ str, transform: [0, 9, -9, 0, 600 - y, x], width: str.length * 4.5, fontName: 'f' });
     const upright = (str, y) => ({ str, transform: [10, 0, 0, 10, 50, y], width: 430, fontName: 'f' });

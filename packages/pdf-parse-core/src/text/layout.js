@@ -743,7 +743,7 @@ export function layoutPdfText(given) {
     const formula = !inRefs && formulas.get(s);
     if (formula) {
       flush();
-      if (blocks.at(-1)?.formula !== formula) blocks.push({ type: 'formula', formula, text: formula.text, first: formula.first, last: formula.last });
+      if (!blocks.some((b) => b.formula === formula)) blocks.push({ type: 'formula', formula, text: formula.text, first: formula.first, last: formula.last });
       continue;
     }
     // 和正文排在同一行的小标题（PLOS 的「2.2.1 …」、MDPI 的「Author Contributions: …」、BMJ 的「Data availability statement …」）：单独写成标题，后面照常是一段

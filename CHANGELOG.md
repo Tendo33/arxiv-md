@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- PDFs: more formulas on a line of their own are recognised — set flush left, set with little indent, worded ones with a number (“Germination index (%) = … (4)”) — and the fraction parts, limits and equation number around them join the same “[Formula, PDF p. N]” line instead of standing in the text as tiny paragraphs. A tall bracket drawn in several pieces is written as one bracket.
 - Preview page: an outline too long for one screen starts with the chapters; an arrow shows the subsections of one. A question opens the chapters it picked only part of. Long headings take two lines instead of being cut off. What is picked does not change.
 - arXiv notes carry the paper’s own title. Papers that lay out their first page themselves were saved, file name included, as “1 Introduction” or “Abstract”; the title of the abstract page is used, or the large line at the top, and every note starts with it. Headings set in bold or italic are headings again, so sections show up in the outline and can be picked. Without data from arXiv, authors written in one box are told apart.
 - Preview page: in lists inside a table cell (“•”, “-”, “1.”, “(a)”), wrapped words stand below the first word instead of below the mark. Copied text and the exported note are not changed.
