@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- PDFs: accents stored apart from their letter are put back on it: “Sch¨olkopf” is “Schölkopf”, “Kami ´nski” is “Kamiński”, “w˜” is “w̃”. Author names can be searched and cited again, and formulas no longer have stray “˜” and “¯” in them.
 - PDFs: fractions inside a sentence are read as fractions: “ω = <sup>ckM</sup><sub>H</sub>” is now “ω = ckM/H”, with brackets where they are needed. Bars only one letter wide, as in “1/2”, are read too, which also completes formulas on a line of their own (“η = η_{min} + 1/2 (…)”). A fraction with a part that cannot be placed is left as it was.
 - PDFs: formulas are put together from where their symbols stand. Fraction bars, roots and the limits of sums are read from the page, so “Vi Qi = × 100 Si” is now “Qi = Vi/Si × 100”, and each equation has its own line. The preview page draws them as formulas. What cannot be placed is still written out as it is.
 - PDFs: more formulas on a line of their own are recognised — set flush left, set with little indent, worded ones with a number (“Germination index (%) = … (4)”) — and the fraction parts, limits and equation number around them join the same “[Formula, PDF p. N]” line instead of standing in the text as tiny paragraphs. A tall bracket drawn in several pieces is written as one bracket.

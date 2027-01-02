@@ -5,6 +5,7 @@
 //   → 被图、脚注、换页隔开的半段话接回去。
 // 表格按列还原（tables.js）；单独成行的公式按位置拼成「(a + b)/c」这样的文字（math-lines.js），写明在 PDF 第几页。要版面完整请用 PaddleOCR 解析。
 
+import { withAccents } from './accents.js';
 import { MATH_FONT, findFormulas } from './formulas.js';
 import { MAYBE_HYPHEN } from './cells.js';
 import { historyOf, putNotices, takeNotices } from './front.js';
@@ -625,7 +626,7 @@ function tablesOf(rawPages, pages) {
  *   title、byline：第一页上没有输出的标题和作者、单位，没有题录可用时由调用方写回去
  */
 export function layoutPdfText(given) {
-  const rawPages = readable(given).map(closeLinks).map(closeHyphens);
+  const rawPages = readable(given).map((p) => ({ ...p, items: withAccents(p.items || []) })).map(closeLinks).map(closeHyphens);
   const read = (p, i) => {
     const ordered = inReadingOrder(segmentsOfPage(p), p.width);
     return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, edge: ordered.edge, split: ordered.split, segs: ordered.segs.map((s) => ({ ...s, page: i })) };

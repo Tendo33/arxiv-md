@@ -316,6 +316,18 @@ describe('表格和公式', () => {
     expect(show([top, more, low, at('N', 346, 609, 12, 7)], [bar(344, 360)])).not.toContain('/H');
   });
 
+  test('和字母分开存的符号合回那个字母：Schölkopf、Kamiński、w̃；原文的撇号不动', () => {
+    const at = (str, x, w, y = 600, size = 10, font = 'Body') => ({ str, x, y, w, size, bold: false, font });
+    const show = (...items) => md([...text(700, 6), at('The method was first described by', 50, 160), ...items, at('in a study that we follow in every part of this work.', 330, 250), ...text(588, 6)]);
+    expect(show(at('Sch¨', 220, 21), at('olkopf', 236, 30))).toContain('by Schölkopf in');
+    expect(show(at('Kami ´', 220, 27), at('nski', 243, 20))).toContain('by Kamiński in');
+    expect(show(at('Ve', 220, 11), at('\u0301', 231, 0), at(' ', 231, 0), at('lez', 231, 12))).toContain('by Vélez in');
+    expect(show(at('Mart', 220, 18), at('´', 238, 3), at('ınez', 238, 18))).toContain('by Martínez in');
+    expect(show(at('˜', 221, 5, 600, 10, 'CMR10'), at('w', 220, 7, 600, 10, 'CMMI10'), at('+ 1', 232, 14))).toContain('by w\u0303 + 1 in');
+    expect(show(at('+ ˜', 220, 14), at('τ', 230, 4.3, 600, 10, 'MTMI'), at('a', 235, 5, 600, 10, 'Times-Italic'))).toContain('+ τ\u0303a in');
+    expect(show(at('students´ and Norway´s', 220, 100))).toContain('by students´ and Norway´s in');
+  });
+
   test('横着排的整页表格转正了再读；页边竖着的编号仍然不要', async () => {
     const turned = (str, x, y) => ({ str, transform: [0, 9, -9, 0, 600 - y, x], width: str.length * 4.5, fontName: 'f' });
     const upright = (str, y) => ({ str, transform: [10, 0, 0, 10, 50, y], width: 430, fontName: 'f' });

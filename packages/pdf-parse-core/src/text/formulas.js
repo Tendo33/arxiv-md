@@ -5,7 +5,7 @@ import { readMath } from './math-lines.js';
 
 export const MATH_FONT = /^(?:CM(?:MI|SY|EX|BSY)|LMMath|MT(?:MI|SY|EX|GU)|MSBM|MSAM|rsfs|Euclid|Symbol|.*Math)/i;
 const RELATION = /[=<>≤≥≈≃≅≡∼∝∈→↦⇒⇔≜≪≫≺⪯]|:=/;
-const SYMBOL = /[=<>≤≥≈≃≅≡∼∝∈→↦⇒⇔∑∏∫∂∇√±×·∞∥∀∃∪∩⊂⊆⊕⊗+−|{}[\]()^_∗*/\d\u0370-\u03ff\u{1d400}-\u{1d7ff}]/gu;
+const SYMBOL = /[=<>≤≥≈≃≅≡∼∝∈→↦⇒⇔∑∏∫∂∇√±×·∞∥∀∃∪∩⊂⊆⊕⊗+−|{}[\]()^_∗*/\d\u0300-\u036f\u0370-\u03ff\u{1d400}-\u{1d7ff}]/gu;
 const NAMES = /^(?:exp|log|ln|min|max|arg|argmin|argmax|sin|cos|tan|tanh|sup|inf|lim|det|diag|sign|sgn|softmax|sigmoid|relu|mlp|concat|attention|var|cov|tr|dim|rank|mod|and|if|for|otherwise|else|all|subject|with|where|loss|kl|mse|ce|norm)$/i;
 const NUMBER = /^\((?:[A-Z]|S)?\.?\d+(?:[.-]\d+)*[a-z]?\)$/;
 
@@ -35,6 +35,7 @@ export function findFormulas(segs, { cols, body, leading, skip, pages }) {
   const core = (s, i) => {
     if (skip(s, i)) return false;
     if (numbered(s)) return true;
+    if (/^[•●○▪]\s/.test(s.text) && wordsOf(s.text)) return false; // 列表里的一条
     if (!(inset(s, NOT_ALONE.test(s.text) ? 0.8 : 0.6) || apart(s)) || s.size < body * (s.math > 0.25 && s.text.includes('=') ? 0.7 : 0.85) || s.size > body * 1.3 || s.bold) return false;
     const words = wordsOf(s.text);
     const share = mathShare(s);
