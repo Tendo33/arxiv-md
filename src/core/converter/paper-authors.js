@@ -4,7 +4,7 @@
  */
 import { letters, squeeze, textOf } from './paper-title.js';
 
-const PLACE = /\b(?:Universit\w*|Institut\w*|Laborator\w+|Labs?|Department|Dept|School|College|Academy|Cent(?:er|re)|Bank|Research|Technology|Inc|Corp|Ltd|GmbH|LLC|Team)\b|\b[A-Z]\w* AI\b|\b[A-Z]{2} \d{5}\b|\b(?:NYU|MIT|UCLA|UCL|ETH|EPFL|KAIST|CMU)\b/;
+export const PLACE = /\b(?:Universit\w*|Institut\w*|Laborator\w+|Labs?|Department|Dept|School|College|Academy|Cent(?:er|re)|Bank|Research|Technology|Inc|Corp|Ltd|GmbH|LLC|Team)\b|\b[A-Z]\w* AI\b|\b[A-Z]{2} \d{5}\b|\b(?:NYU|MIT|UCLA|UCL|ETH|EPFL|KAIST|CMU)\b/;
 const ADDRESS = /\S*@\S+/g;
 const ASIDE = /\([^)]*\)|\\[a-z]+\d*|https?:\/\/.*|\bORCID\b.*|\{\}[\^_]?/gi;
 const LONGEST_NAME = 80;
@@ -15,7 +15,7 @@ const namesIn = (line) => line.replaceAll(BOLD, ' ').split(SPLIT).map((name) => 
 
 const WORD = /^(?:\p{Lu}[\p{L}'’.-]*|de|da|del|della|der|den|van|von|di|dos|la|le|el|al|bin|ibn|ten|ter)$/u;
 const NOT_A_NAME = /\b(?:abstract|article|author|code|conference|corresponding|data|draft|independent|introduction|journal|keywords?|letter|paper|preprint|project|report|researchers?|review|submitted|technical|version|website|january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
-const looksLikeName = (name) => {
+export const looksLikeName = (name) => {
   const words = name.split(' ');
   return words.length >= 2 && words.length <= 5 && words.every((word) => WORD.test(word))
     && words.filter((word) => /^\p{Lu}[\p{L}'’-]+/u.test(word)).length >= (words.length > 2 ? 2 : 1) && !PLACE.test(name) && !NOT_A_NAME.test(name);

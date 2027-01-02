@@ -5,6 +5,8 @@ exports[`arXiv HTML 夹具转换 2305.18290.html Markdown 快照 1`] = `
 
 Rafael Rafailov[^note-1], Archit Sharma, Eric Mitchell, Stefano Ermon, Christopher D. Manning, Chelsea Finn
 
+Affiliations: Stanford University CZ Biohub
+
 ## Abstract
 
 While large-scale unsupervised language models (LMs) learn broad world knowledge and some reasoning skills, achieving precise control of their behavior is difficult due to the completely unsupervised nature of their training. Existing methods for gaining such steerability collect human labels of the relative quality of model generations and fine-tune the unsupervised LM to align with these preferences, often with reinforcement learning from human feedback (RLHF). However, RLHF is a complex and often unstable procedure, first fitting a reward model that reflects the human preferences, and then fine-tuning the large unsupervised LM using reinforcement learning to maximize this estimated reward without drifting too far from the original model. In this paper we introduce a new parameterization of the reward model in RLHF that enables extraction of the corresponding optimal policy in closed form, allowing us to solve the standard RLHF problem with only a simple classification loss. The resulting algorithm, which we call *Direct Preference Optimization* (DPO), is stable, performant, and computationally lightweight, eliminating the need for sampling from the LM during fine-tuning or performing significant hyperparameter tuning. Our experiments show that DPO can fine-tune LMs to align with human preferences as well as or better than existing methods. Notably, fine-tuning with DPO exceeds PPO-based RLHF in ability to control sentiment of generations, and matches or improves response quality in summarization and single-turn dialogue while being substantially simpler to implement and train.
@@ -222,7 +224,9 @@ We make use of existing RMT results in this context. While various RMT algorithm
 exports[`arXiv HTML 夹具转换 2402.18734.html Markdown 快照 1`] = `
 "# Priority Sampling of Large Language Models for Compilers
 
-Dejan Grubisic[^note-1], Chris Cummins, Volker Seeker, Hugh Leather
+Dejan Grubisic<sup>1</sup>[^note-1], Chris Cummins<sup>2</sup>, Volker Seeker<sup>2</sup>, Hugh Leather<sup>2</sup>
+
+Affiliations: <sup>1</sup> Rice University, Meta AI; <sup>2</sup> Meta AI
 
 ## Abstract
 
@@ -248,6 +252,8 @@ exports[`arXiv HTML 夹具转换 2402.18762.html Markdown 快照 1`] = `
 "# Disentangling the Causes of Plasticity Loss in Neural Networks
 
 Clare Lyle[^note-1], Zeyu Zheng, Khimya Khetarpal, Will Dabney, Hado van Hasselt, Razvan Pascanu, James Martens
+
+Affiliations: Google DeepMind
 
 ## Abstract
 
@@ -297,7 +303,9 @@ We visualize these matrices as heat maps in Figure 3. To interpret the heat maps
 exports[`arXiv HTML 夹具转换 2402.18994.html Markdown 快照 1`] = `
 "# Spyx: A Library for Just-In-Time Compiled Optimization of Spiking Neural Networks
 
-Kade M. Heckel, Thomas Nowotny
+Kade M. Heckel<sup>1,2</sup>, Thomas Nowotny<sup>3,4,5</sup>
+
+Affiliations: <sup>1</sup> University of Cambridge; <sup>2</sup> Department of Engineering, Cambridge, UK; <sup>3</sup> Sussex AI; <sup>4</sup> School of Engineering and Informatics; <sup>5</sup> University of Sussex, Brighton, UK
 
 ## Abstract
 
@@ -352,7 +360,9 @@ To optimize GPU usage, several optimizations must also be made to the handling o
 exports[`arXiv HTML 夹具转换 2402.19155.html Markdown 快照 1`] = `
 "# Beyond Language Models: Byte Models are Digital World Simulators
 
-Shangda Wu, Xu Tan, Zili Wang, Rui Wang, Xiaobing Li, Maosong Sun
+Shangda Wu<sup>1,2</sup>, Xu Tan<sup>1</sup>, Zili Wang<sup>3</sup>, Rui Wang<sup>1</sup>, Xiaobing Li<sup>2</sup>, Maosong Sun<sup>2,4</sup>
+
+Affiliations: <sup>1</sup> Microsoft Research Asia; <sup>2</sup> Central Conservatory of Music, China; <sup>3</sup> Independent researcher; <sup>4</sup> Tsinghua University, China
 
 ## Abstract
 
@@ -425,6 +435,10 @@ exports[`arXiv HTML 夹具转换 2402.19308.html Markdown 快照 1`] = `
 "# Loss-Free Machine Unlearning
 
 Jack Foster, Stefan Schoepf, Alexandra Brintrup
+
+Affiliations: The Alan Turing Institute; Department of Engineering, University of Cambridge
+
+\\* Indicates equal contribution
 
 ## Abstract
 
@@ -547,6 +561,8 @@ exports[`arXiv HTML 夹具转换 2402.19469.html Markdown 快照 1`] = `
 "# Humanoid Locomotion as Next Token Prediction
 
 Ilija Radosavovic, Bike Zhang, Baifeng Shi, Jathushan Rajasegaran, Sarthak Kamat, Trevor Darrell, Koushil Sreenath, Jitendra Malik
+
+Affiliations: University of California, Berkeley
 
 ## Abstract
 

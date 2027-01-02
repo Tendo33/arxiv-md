@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Notes say where the authors work. arXiv pages list it, but exports dropped it without a word. Now a line under the authors reads “Affiliations: ¹ NVIDIA; ² Tsinghua University”, with the same numbers behind the names, so you and the AI know who is from where. When the page does not say whose affiliation it is, they are listed without numbers. Who contributed equally and who is the corresponding author is written there too. Papers exported again differ in these lines.
+- Names no longer run into what follows them: “Alexander Uhl1” is “Alexander Uhl” with a raised 1, “Gabriel Synnaeve†Meta AI” is the name and the affiliation apart, and what the marks after the names mean stands under the authors instead of in the middle of the introduction.
 - The guide that opens after installing now has a step for asking an AI: pick the AI you use, ask once, and the step is ticked off. Before, it only taught saving. The popup, the page button and the preview also mention, five times at most and never after you have done it, that you can ask about one passage by selecting it.
 - Ask about one passage from two more places. Open the popup while text is selected on the page and it asks about that passage; in the preview page, select text and click “Ask about this” next to it. “Ask about all” goes back. Formulas in the passage reach the AI as their source.
 - Preview page: far fewer long formulas have to be slid sideways. Rows aligned at “=” that are wider than the page become lines that wrap, a factor or a sentence inside a formula can go on below, and the number beside a formula is no longer covered. Formulas that fit look as before, and exported notes do not change.
@@ -86,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The preview page has questions to ask an AI. Choose one or write your own: the sections it needs get ticked, and “Copy for AI” copies the question, those sections and a list of what was left out. Everything happens in the browser. Copying and saving without a question work as before.
 
 ### Changed
+- Your own question to an AI brings the authors and where they work along with the excerpt.
 - Preview page in a narrow window: asking about a passage no longer jumps to the top. The question box comes up from the bottom, next to the passage, and a cross or Esc puts it away where you were. Tables that slide sideways say so and how many columns there are, tables with long web addresses fit more often, and the card with a reference has a close button.
 - Long papers are converted up to three times as fast: the slowest of 209 took 2.5 seconds and now takes 0.8; on a slow computer 7.8 and now 3.2. Saving, copying and asking an AI all wait for this. Notes are the same to the letter.
 - The introduction and the short description now say what the extension does today: save a page, or take it to your AI with a question. The screenshots show the current interface.

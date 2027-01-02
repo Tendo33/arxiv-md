@@ -170,8 +170,9 @@ describe('作者行', () => {
       <span class="ltx_author_before">  </span><span class="ltx_creator"><span class="ltx_personname"><sup class="ltx_sup">*</sup>Equal contribution
       </span></span></div>`);
     expect(md).toContain('Xuan Ouyang, Zefan Cai');
-    expect(md).not.toContain('Affiliation');
-    expect(md).not.toContain('Equal contribution');
+    expect(md).toContain('Affiliations: UW-Madison'); // 单位另起一行；不是每位都写了，就不说是谁的
+    expect(md).not.toMatch(/Cai.*UW-Madison/);
+    expect(md).not.toMatch(/Cai.*Equal contribution/);
     expect(md).not.toMatch(/Ouyang ,/);
   });
 
@@ -182,7 +183,7 @@ describe('作者行', () => {
       <span class="ltx_author_before">  </span><span class="ltx_creator"><span class="ltx_personname"><span class="ltx_note"><sup class="ltx_note_mark">2</sup></span> Stanford University CZ Biohub
       </span></span></div>`);
     expect(md).toContain('Chelsea Finn');
-    expect(md).not.toContain('Stanford University');
+    expect(md).not.toMatch(/Finn.*Stanford University/);
   });
 
   test('用 <span> 包住的真实姓名不能被误删', () => {

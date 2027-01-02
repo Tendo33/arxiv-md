@@ -18,13 +18,13 @@ test('没填的模板不写；说不清是谁的「共同贡献」不写；单�
   const md = convert(`<span class="ltx_pubnotes">${pubnote('doi', 'DOI', 'XXXXXXX.XXXXXXX')}</span>${authors('Ada Lovelace')}${note('affiliationnotice', 'affiliationnotice', 'Equal contribution')}`);
   expect(md).toBe('# A Title\n\nAda Lovelace\n\nText.');
   const place = (n, name) => note('institutetext', 'institutetext', name).replaceAll('†', n);
-  expect(convert(`${authors('Ada Lovelace')}${place(1, `Tokyo ${note('email', 'email', 'ada@x.test')}`)}${place(2, 'Kyoto')}`)).toContain('Affiliations: 1 Tokyo, ada@x.test; 2 Kyoto\n');
+  expect(convert(`${authors('Ada Lovelace')}${place(1, `Tokyo ${note('email', 'email', 'ada@x.test')}`)}${place(2, 'Kyoto')}`)).toContain('Affiliations: <sup>1</sup> Tokyo, ada@x.test; <sup>2</sup> Kyoto\n');
 });
 
 test('名字里的空格留着，并排的人用逗号隔开，写了两遍的名单只留一遍', () => {
   expect(convert(authors('Simon&nbsp;Johansson', 'and&nbsp;Andrey&nbsp;Kiselev'))).toContain('\nSimon Johansson, and Andrey Kiselev\n');
   expect(convert(authors('Ada Lovelace&nbsp;&nbsp;&nbsp;&nbsp;\n&nbsp;&nbsp;Alan Turing'))).toContain('\nAda Lovelace, Alan Turing\n');
-  expect(convert(authors('Ada Lovelace<sup class="ltx_sup">1</sup>\u2003Alan Turing<sup class="ltx_sup">2</sup>'))).toContain('\nAda Lovelace1, Alan Turing2\n');
+  expect(convert(authors('Ada Lovelace<sup class="ltx_sup">1</sup>\u2003Alan Turing<sup class="ltx_sup">2</sup>'))).toContain('\nAda Lovelace<sup>1</sup>, Alan Turing<sup>2</sup>\n');
   expect(convert(authors('Ada Lovelace', 'Alan Turing', 'Ada Lovelace', 'Alan Turing'))).toContain('\nAda Lovelace, Alan Turing\n');
 });
 

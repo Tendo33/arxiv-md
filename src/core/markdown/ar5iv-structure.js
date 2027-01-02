@@ -1,4 +1,5 @@
 import { copyChildren, replaceInTextNodes } from '../../utils/dom.js';
+import { gatherPlaces } from './author-places.js';
 
 // 只承载机构名的作者条目（"Stanford University  CZ Biohub" 之类）：
 // 删掉脚注角标后，文字里出现机构词且没有个人姓名的痕迹
@@ -28,6 +29,20 @@ function tidyNames(person) {
   });
 }
 
+/** 整份名单在网页里写了两遍：留第一遍，单位可能写在第二遍 */
+function dropRepeatedNames(doc) {
+  const listed = new Map();
+  doc.querySelectorAll('.ltx_authors .ltx_creator').forEach((el) => {
+    const name = el.querySelector('.ltx_personname')?.textContent.replace(/\s+/g, ' ').trim();
+    if (!name || !/^\p{Lu}[\p{L}'’.-]*(?: [\p{L}'’.-]+){1,4}$/u.test(name)) return;
+    const first = listed.get(name);
+    if (!first) { listed.set(name, el); return; }
+    const notes = el.querySelector('.ltx_author_notes');
+    if (notes && !first.querySelector('.ltx_author_notes')) first.append(notes);
+    el.remove();
+  });
+}
+
 /**
  * 预处理：清理作者和元数据格式问题
  */
@@ -52,10 +67,13 @@ export function preprocessAuthorsAndMetadata(doc) {
   // 脚注内容：保留但标记为特殊格式（后续由 Turndown 规则处理）
   // 不再直接删除，改为在 Turndown 中转换为 [注: ...] 格式
 
+  dropRepeatedNames(doc);
+  gatherPlaces(doc);
+
   // 作者行：ar5iv 把 affiliation 和 "Equal contribution / Corresponding author"
   // 也塞进作者流里，直接转出来会变成
   // "Xuan Ouyang   Zefan Cai   Chenlong Zhang Affiliation: UW-Madison   …   \*Equal contribution"。
-  // 这三类节点对阅读没价值（单位信息另有元数据），在转 Markdown 前去掉。
+  // 单位和说明已经由 gatherPlaces 写到下面一行，这里把原来的去掉。
   doc.querySelectorAll('.ltx_authors .ltx_author_notes, .ltx_authors .ltx_role_affiliation').forEach((el) => el.remove());
   doc.querySelectorAll('.ltx_creator').forEach((el) => {
     const person = el.querySelector('.ltx_personname');
@@ -82,12 +100,6 @@ export function preprocessAuthorsAndMetadata(doc) {
   });
   doc.querySelectorAll('.ltx_personname').forEach(tidyNames);
   doc.querySelectorAll('.ltx_authors .ltx_role_orcid').forEach((el) => { if (!el.textContent.trim()) el.remove(); });
-  const listed = new Set();
-  doc.querySelectorAll('.ltx_authors .ltx_creator').forEach((el) => { // 整份名单在网页里写了两遍
-    const name = el.querySelector('.ltx_personname')?.textContent.replace(/\s+/g, ' ').trim();
-    if (name && /^\p{Lu}[\p{L}'’.-]*(?: [\p{L}'’.-]+){1,4}$/u.test(name) && listed.has(name)) el.remove();
-    else listed.add(name);
-  });
   // 作者容器里 span 之间的换行文本节点会被 Turndown 折成一个空格，
   // 于是 "Name" + ", " 变成 "Name , "。这些节点本身没有语义，直接删。
   doc.querySelectorAll('.ltx_authors, .ltx_authors .ltx_creator, .ltx_authors .ltx_annotated_personname').forEach((part) => {

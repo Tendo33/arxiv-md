@@ -512,13 +512,13 @@ export function guessCodeLanguage(code) {
   return '';
 }
 
-const PLAIN_RAISED = /^(?:st|nd|rd|th|TM|SM|[®™©]|[*∗⋆†‡§¶∘°′″'’,\s]+)$/;
+const PLAIN_RAISED = /^(?:st|nd|rd|th|TM|SM|[®™©]|[*∗⋆†‡§¶⋄∘°′″'’,\s]+)$/;
 
-/** 拿掉标签会读错的上下标。角标、序数词、度数不算；链接、公式、脚注另有写法；标题和作者栏要当普通文字用 */
+/** 拿掉标签会读错的上下标。角标、序数词、度数不算；链接、公式、脚注另有写法；标题要当普通文字用 */
 function hasMeaningfulScript(node) {
   const text = node.textContent.trim();
   if (!text || PLAIN_RAISED.test(text) || /MATH(?:INLINE|BLOCK)START|ARXIVMD/.test(text) || node.querySelector('a, img, sup, sub')) return false;
-  return !/ltx_note/.test(node.className) && !node.closest('h1, h2, h3, h4, h5, h6, pre, code, a, .ltx_authors, .ltx_title, .ltx_note_mark, [class*="ltx_tag"]');
+  return !/ltx_note/.test(node.className) && !node.closest('h1, h2, h3, h4, h5, h6, pre, code, a, .ltx_title, .ltx_note_mark, [class*="ltx_tag"]');
 }
 
 const CELL_TAGS = { STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', CODE: 'code', SUP: 'sup', SUB: 'sub', U: 'u', S: 's', A: 'a' };
