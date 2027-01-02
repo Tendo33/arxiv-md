@@ -174,6 +174,16 @@ const PAGES = {
     await preview.waitForTimeout(500);
     const width = await preview.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.ok(width[0] <= width[1], `390px 宽时横向滚动：${width}`);
+    // 窄窗口里只问一段：面板从底部出来，正文留在原处；真鼠标点叉收起
+    const near = () => preview.evaluate(() => { const r = document.querySelector('[data-near]').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; });
+    await preview.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; const p = [...document.querySelectorAll('article section p')].find((x) => x.textContent.trim().length > 60 && !x.closest('.dropped')); p.dataset.near = ''; p.scrollIntoView({ block: 'center' }); const range = document.createRange(); range.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(range); });
+    await preview.click('#about-this', { timeout: 5000 });
+    const sheet = await preview.locator('#ask').boundingBox();
+    const beside = await near();
+    assert.ok(beside[0] < sheet.y && beside[1] > 0, `选中的那段不在眼前：${beside} / ${sheet.y}`);
+    await preview.click('#ask-close');
+    assert.equal(await preview.locator('.is-about').count(), 0);
+    assert.ok(Math.abs((await near())[0] - beside[0]) <= 2, '关掉面板后正文动了');
     // 宽表格：宽窗口里用上旁边的空白，窄窗口里标明还能滑，第一列不动。这篇的表不宽，把列复制几份
     const box = preview.locator('article .wide').first();
     await box.evaluate((el) => { for (const row of el.querySelector('table').rows) { const cells = [...row.cells].slice(1); for (let i = 0; i < 7; i += 1) row.append(...cells.map((cell) => cell.cloneNode(true))); } });
@@ -184,6 +194,7 @@ const PAGES = {
     assert.ok(cut <= 2, `宽窗口里表格仍被切掉 ${cut}px`);
     await preview.setViewportSize({ width: 390, height: 844 });
     await preview.waitForFunction(() => document.querySelector('article .wide').matches('.slides.more-after[tabindex="0"]'), undefined, { timeout: 5000 });
+    assert.match(await box.evaluate((el) => el.previousElementSibling.dataset.say), /^\d+ columns, scroll sideways/);
     const names = () => box.evaluate((el) => el.querySelector('.pinned').getBoundingClientRect().left);
     const before = await names();
     await box.focus();
