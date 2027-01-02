@@ -10,7 +10,7 @@ import { MAYBE_HYPHEN } from './cells.js';
 import { historyOf, putNotices, takeNotices } from './front.js';
 import { closeLinks, joinUrl, urlGoesOn } from './links.js';
 import { bareUrls, linksOfRefs, mendUrls, withLinks } from './ref-links.js';
-import { refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
+import { isNextRef, refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
 import { findTables, tableMarkdown } from './tables.js';
@@ -680,7 +680,9 @@ export function layoutPdfText(given) {
   // 有编号的：编号要接得上，「12 patients」「2020.」不是下一条
   const numberOf = (s) => {
     const n = refNumber(s.text, refs0?.bare);
-    return n && (!refs0?.bare || (n > refs0.last && n <= refs0.last + 3)) ? n : 0;
+    if (!n || !refs0?.numbered) return n;
+    if (refs0.bare && (n <= refs0.last || n > refs0.last + 3)) return 0;
+    return isNextRef(n, refs0.last, para?.text || '', all.slice(all.indexOf(s) + 1).map((o) => refNumber(o.text, refs0.bare))) ? n : 0;
   };
   const flush = () => { if (para) { blocks.push(para); para = null; } };
   /** 标题折成两三行：第一行排满了才换行，后面几行同字体、紧挨着。合起来当一行看 */

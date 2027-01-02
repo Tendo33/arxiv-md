@@ -34,5 +34,18 @@ export function refStyle(lines) {
   return { numbered: numbered || bare, bare, gap: !numbered && !bare && wide >= 4 && wide > gaps.length * 0.1 && wide < gaps.length * 0.6 ? line * 1.15 : 0 };
 }
 
+/**
+ * 行首的编号 n 是下一条，还是折行的后半截（「29:667–」换行「85. doi: …」）：看后面先来的是哪个号。
+ * @param {number} last 上一条的编号
+ * @param {string} before 上一条到这里为止的字
+ * @param {number[]} ahead 后面每一行开头的编号，没有就是 0
+ */
+export function isNextRef(n, last, before, ahead) {
+  if (!last) return true;
+  if (n === last + 1) return !/[\d.][–‐-]$|,$/.test(before) || ahead.find((m) => m === n || m === n + 1) !== n;
+  const first = ahead.find((m) => m === last + 1 || m === n + 1);
+  return first ? first !== last + 1 : n === 1 || (n > last && n <= last + 3);
+}
+
 /** 换了栏、换了页，量不出空了多少：上一条说完了，这一行又像是作者开头 */
 export const startsLikeRef = (before, text) => /(?:[.)\d]|10\.\d{4,}\S*)$/.test(before) && AUTHOR.test(text);
