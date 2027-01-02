@@ -8,6 +8,7 @@
 import { withAccents } from './accents.js';
 import { MATH_FONT, findFormulas } from './formulas.js';
 import { MAYBE_HYPHEN } from './cells.js';
+import { withoutHiddenCopies } from './hidden-copy.js';
 import { historyOf, putNotices, takeNotices } from './front.js';
 import { closeLinks, joinUrl, urlGoesOn } from './links.js';
 import { withFractions } from './math-lines.js';
@@ -24,6 +25,7 @@ const HEADING_MAX_CHARS = 120;
 const WRAPPED_MAX_CHARS = 200; // 折成几行的标题
 const REF_HEADING = /^(references?|bibliography|literature cited|works cited|参考文献)$/i;
 const CAPTION = /^(fig(?:ure)?\.?|table|extended data fig(?:ure)?\.?|supplementary fig(?:ure)?\.?)\s*((?:S|[A-Z]\.?)?\d+(?:\.\d+)*[A-Za-z]?|[IVX]+(?![A-Za-z]))\s*[.:|]?/i;
+const ONLY_NAME = /^(?:fig(?:ure)?\.?|scheme)\s*(?:S|[A-Z]\.?)?\d+[A-Za-z]?[.:]?$/i;
 /** 「Table 10 | …」「Figure 2: …」：一看就是图注，不管上一段说完没有 */
 const LABELED = /^(?:fig(?:ure)?\.?|table)\s*(?:S|[A-Z]\.?)?\d+(?:\.\d+)*\s*[:|]\s*\S/i;
 /** 「Table 2 shows …」刚好在行首：是一句话，不是表注 */
@@ -590,6 +592,21 @@ function rejoin(blocks, body, leading, join) {
   }
 }
 
+/** 「FIGURE 1」在一栏里、图注横跨两栏，或者反过来：阅读顺序把它们隔开了，按位置找回来 */
+function nameCaptions(blocks, join) {
+  for (const [i, b] of blocks.entries()) {
+    if (b.type !== 'caption' || b.table || !ONLY_NAME.test(b.text)) continue;
+    const under = (o) => o.type === 'paragraph' && o.first.page === b.first.page && Math.abs(o.first.x0 - b.first.x0) < o.first.size * 2 && b.last.y - o.first.y > 0 && b.last.y - o.first.y < o.first.size * 2;
+    const at = blocks.findIndex((o, j) => Math.abs(j - i) <= 12 && under(o));
+    if (at < 0) continue;
+    b.text = join(b.text, blocks[at].text);
+    b.last = blocks[at].last;
+    blocks[at].gone = true;
+  }
+  const left = blocks.filter((b) => !b.gone);
+  blocks.splice(0, blocks.length, ...left);
+}
+
 /** 每篇都有的大节：它们长什么样，一级标题就长什么样 */
 const MAIN_SECTION = /^(introduction|background|(materials? and )?methods?|methods and (materials?|analysis)|results?( and discussion)?|discussion|conclusions?|references)$/i;
 
@@ -647,7 +664,7 @@ function tablesOf(rawPages, pages) {
  *   title、byline：第一页上没有输出的标题和作者、单位，没有题录可用时由调用方写回去
  */
 export function layoutPdfText(given) {
-  const rawPages = readable(given).map((p) => ({ ...p, items: withAccents(p.items || []) })).map(closeLinks).map(closeHyphens);
+  const rawPages = withoutHiddenCopies(readable(given)).map((p) => ({ ...p, items: withAccents(p.items || []) })).map(closeLinks).map(closeHyphens);
   const read = (p, i) => {
     const ordered = inReadingOrder(segmentsOfPage(p), p.width);
     return { width: p.width, height: p.height, number: p.number || i + 1, twoCol: ordered.twoCol, edge: ordered.edge, split: ordered.split, segs: ordered.segs.map((s) => ({ ...s, page: i })) };
@@ -876,9 +893,12 @@ export function layoutPdfText(given) {
       || (indented && (moved || para.last.x0 - left < s.size * 0.5 || para.last.x1 < right - s.size * 2) && (ended || short || moved) && !/^\p{Ll}/u.test(s.text))
       || (moved && ended && short && /^[\p{Lu}“"]/u.test(s.text))
       || (!moved && ended && gap > leading * 1.2 * Math.max(1, s.size / body)));
-    const newPara = !para || caption || starts || (para.type === 'caption' && para.last.page !== s.page) || (para.last.page === s.page && gap > Math.max(para.last.size, s.size) * 1.75)
+    // 「FIGURE 1」单独一行、字号更小，下面才是图注（Frontiers）
+    const named = para?.type === 'caption' && !para.table && !caption && ONLY_NAME.test(para.text) && para.last.page === s.page && gap > 0 && gap < s.size * 2 && Math.abs(s.x0 - para.first.x0) < s.size * 2;
+    const newPara = !named && (!para || caption || starts || (para.type === 'caption' && s.y > para.last.y + s.size) // 图注在栏底，下一行在另一栏顶上：是正文
+      || (para.type === 'caption' && para.last.page !== s.page) || (para.last.page === s.page && gap > Math.max(para.last.size, s.size) * 1.75)
       || Math.abs(round(para.last.size) - round(s.size)) >= 1.5
-      || (para.type === 'paragraph' && ended && (isAbstractLead(s) || (s.lead && pages[s.page].split))); // BMJ 的摘要每段都以粗体小标题开头
+      || (para.type === 'paragraph' && ended && (isAbstractLead(s) || (s.lead && pages[s.page].split)))); // BMJ 的摘要每段都以粗体小标题开头
     if (newPara) {
       flush();
       const type = caption ? 'caption' : isBody && (bullet || ITEM.test(s.text)) ? 'item' : 'paragraph';
@@ -892,6 +912,7 @@ export function layoutPdfText(given) {
     para.short = s.x1 < right - s.size * 2;
   }
   flush();
+  nameCaptions(blocks, join);
   const notices = takeNotices(blocks, body);
   rejoin(blocks, body, leading, join);
   levelByStyle(blocks);
