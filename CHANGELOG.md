@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The preview page has questions to ask an AI. Choose one or write your own: the sections it needs get ticked, and “Copy for AI” copies the question, those sections and a list of what was left out. Everything happens in the browser. Copying and saving without a question work as before.
 
 ### Changed
+- The popup is calmer: it shows exporting and asking an AI. Images, Obsidian tags, BibTeX, PDF and batch export are under “More” at the bottom, which says what is in there and which options are on, and stays open once you open it.
 - Your own question to an AI brings the authors and where they work along with the excerpt.
 - Preview page in a narrow window: asking about a passage no longer jumps to the top. The question box comes up from the bottom, next to the passage, and a cross or Esc puts it away where you were. Tables that slide sideways say so and how many columns there are, tables with long web addresses fit more often, and the card with a reference has a close button.
 - Long papers are converted up to three times as fast: the slowest of 209 took 2.5 seconds and now takes 0.8; on a slow computer 7.8 and now 3.2. Saving, copying and asking an AI all wait for this. Notes are the same to the letter.

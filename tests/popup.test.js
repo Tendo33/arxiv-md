@@ -203,6 +203,7 @@ test('复制：写进剪贴板，按钮上告诉多少字；BibTeX 断网时用�
   expect(writeText).toHaveBeenLastCalledWith('# 论文正文');
   expect(ui.text('copy')).toMatch(/已复制 · 约 [\d.]+ (万)?字/);
   global.fetch = async () => { throw new Error('offline'); };
+  await ui.click('more');
   await ui.click('bibtex');
   expect(writeText.mock.calls.at(-1)[0]).toContain('@misc{arxiv240100001');
   expect(ui.text('bibtex')).toBe(zh.popup_quick_bibtex_copied);
