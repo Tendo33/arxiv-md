@@ -4,15 +4,31 @@
 export const squeeze = (text) => text.replace(/\s+/g, ' ').trim();
 export const letters = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const PLACEHOLDER = /^arXiv(?: Paper)?[\s:]*[\w./-]*\d{4,}(?:v\d+)?$|^[\d.]+(?:v\d+)?$/i; // 查不到资料时先填的编号
+const SPACING = /\[-?[\d.]+\s*(?:em|ex|pt|cm|mm|in)\]/g; // 换行命令的间距参数「[.12em]」
 const OPENING = 12; // 标题在最前面这几段里
 const LONGEST = 300;
+
+/** 公式写成读得懂的字：「GL_3」「10^5」「(∞,n)」。网页里同一条公式写了三遍（显示的、LaTeX、替代文字），只读显示的 */
+function formulaText(node) {
+  const kids = Array.from(node.children || []);
+  const name = (node.localName || node.nodeName).toLowerCase();
+  if (name === 'annotation' || name === 'annotation-xml') return '';
+  const [base, low, high] = kids.map(formulaText);
+  const mark = (sign, part) => (part ? sign + (part.length > 1 && !/^\d+$/.test(part) ? `(${part})` : part) : '');
+  if (name === 'msub') return base + mark('_', low);
+  if (name === 'msup') return base + (/^['′″‴*∗†‡∘]+$/.test(low) ? low : mark('^', low));
+  if (name === 'msubsup') return base + mark('_', low) + mark('^', high);
+  if (name === 'mfrac') return `${base}/${low}`;
+  return kids.length ? kids.map(formulaText).join('') : node.textContent.replace(/[\u2061-\u2064]/g, '').trim();
+}
 
 /** 在副本上去掉脚注，换行当空格 */
 export function textOf(el) {
   const copy = el.cloneNode(true);
   copy.querySelectorAll('.ltx_pubnotes, .ltx_note').forEach((note) => note.remove());
+  copy.querySelectorAll('math').forEach((math) => math.replaceWith(el.ownerDocument.createTextNode(formulaText(math))));
   copy.querySelectorAll('br, .ltx_break').forEach((br) => br.replaceWith(el.ownerDocument.createTextNode(' ')));
-  return squeeze(copy.textContent);
+  return squeeze(copy.textContent.replace(SPACING, ' '));
 }
 
 /** 第一个章节或摘要之前的段落 */
@@ -65,7 +81,7 @@ export function settleTitle(root, known = '') {
     // 标题前面可能排着作者（IEEE 的新模板），也可能是网页转换器没认出的命令留下的参数（「001」「bibarxiv」）
     openingLines(root).filter(isLeftover).forEach((line) => line.remove());
     root.prepend(own);
-    return textOf(own);
+    return textOf(own).replace(/^[\s:]+/, ''); // 开头的图标没有字，只剩「: Direct Your Avatar」
   }
   const given = PLACEHOLDER.test(squeeze(known)) ? '' : squeeze(known);
   const lines = openingLines(root);

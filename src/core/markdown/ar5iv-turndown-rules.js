@@ -192,6 +192,14 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
       // 移除章节编号中的括号格式，如 "(1)" -> "1"
       text = text.replace(/^\((\d+(?:\.\d+)*)\)\s*/, '$1 ');
 
+      // 换行命令的间距参数「[.12em]」不是标题
+      text = text.replace(/\s*\\\[-?[\d.]+\s*(?:em|ex|pt|cm|mm|in)\\\]\s*/g, ' ');
+
+      // 印在段首的小标题自带句号、冒号，单独成行后去掉：「Abstract.」「Keywords:」
+      if (!node.classList.contains('ltx_title_document')) {
+        text = text.replace(/(?<!\b(?:al|etc|vs|Inc|Jr|resp|U\.S))\s*[.:]+(\**)((?:\s*\[\^[^\]]+\])*)$/, '$1$2');
+      }
+
       // 根据标题级别生成 Markdown
       // LaTeXML 把摘要、致谢这类不编号的整节标成 h6
       const wholeSection = /\bltx_title_(abstract|acknowledgements|keywords|classification)\b/.test(node.className || '');

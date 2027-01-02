@@ -99,3 +99,28 @@ test.each([
 ])('author box: %s', (_, inside, names) => {
   expect(authorsOnPage(page(heading + inside), 'How Models Read')).toEqual(names);
 });
+
+const headed = (title, more = '') => convertPaperHtml({
+  html: `<!doctype html><html><body><article class="ltx_document"><h1 class="ltx_title ltx_title_document">${title}</h1>${more}${section}</article></body></html>`,
+  arxivId: '2612.00001', source: 'arxiv-html', pageUrl: 'https://arxiv.org/html/2612.00001',
+});
+const math = (shown, tex) => `<math class="ltx_Math" alttext="${tex}" display="inline"><semantics>${shown}<annotation encoding="application/x-tex">${tex}</annotation></semantics></math>`;
+
+test('a formula in the title is written once in the properties and the file name', () => {
+  const { title, markdown } = headed(`Lifting from ${math('<msub><mi>GL</mi><mn>3</mn></msub>', '\\mathrm{GL}_{3}')} to ${math('<msup><mn>10</mn><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msup>', '10^{n+1}')}`);
+  expect(title).toBe('Lifting from GL_3 to 10^(n+1)');
+  expect(firstHeading(markdown)).toBe('# Lifting from $\\mathrm{GL}_{3}$ to $10^{n+1}$');
+});
+
+test('the space given to a line break is not part of the title', () => {
+  const { title, markdown } = headed('Direct Your Avatar [.12em]in Real Time');
+  expect(title).toBe('Direct Your Avatar in Real Time');
+  expect(firstHeading(markdown)).toBe('# Direct Your Avatar in Real Time');
+});
+
+test('headings end without the full stop or colon they had at the start of a line', () => {
+  const head = (text) => `<section class="ltx_paragraph"><h5 class="ltx_title ltx_title_paragraph">${text}</h5><div class="ltx_para"><p class="ltx_p">Some words.</p></div></section>`;
+  const { markdown } = headed('How Models Read', ['Training.', '<span class="ltx_text ltx_font_bold">Keywords:</span>', 'Revisiting Wang et al.', 'Proof of Theorem B.1.', 'Why does it work?'].map(head).join(''));
+  const heads = markdown.match(/^##### .*$/gm).map((line) => line.slice(6).replace(/\*/g, ''));
+  expect(heads).toEqual(['Training', 'Keywords', 'Revisiting Wang et al.', 'Proof of Theorem B.1', 'Why does it work?']);
+});
