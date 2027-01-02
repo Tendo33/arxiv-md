@@ -9,15 +9,15 @@ const small = { size: 7, font: 'Caption' };
 
 test('「FIGURE 1」单独一行、字号更小（Frontiers）：和下面的图注是一条；隔得远的不接', () => {
   const read = (y) => layoutPdfText([first, page([...filler(8, 700), at('FIGURE 1', 62, 438, { size: 5.5, font: 'Bold' }), at('Impact of age for omission (A) and timing (B).', 62, y, small), at('Age in years.', 62, y - 9, small), ...filler(8, 380)], 2)]).markdown;
-  expect(read(428)).toContain('> **FIGURE 1** Impact of age for omission (A) and timing (B). Age in years.\n');
-  expect(read(405)).toContain('> **FIGURE 1**\n');
+  expect(read(428)).toContain('> **FIGURE 1** (PDF p. 2) Impact of age for omission (A) and timing (B). Age in years.\n');
+  expect(read(405)).toContain('> **FIGURE 1** (PDF p. 2)\n');
 });
 
 test('图注在左栏底下，右栏顶上接着正文：不吞进图注，没说完的那句接回去', () => {
   const column = (n, y, x, last) => [...Array.from({ length: n }, (_, i) => at(`Body line ${i} of a column that goes on and on`, x, y - i * 12, { w: 240 })), ...(last ? [at(last, x, y - n * 12, { w: 240 })] : [])];
   const cap = { size: 9, font: 'Caption' };
   const md = layoutPdfText([first, page([...column(40, 740, 41, 'the symptoms of this disorder were first'), at('Figure 2 Study cohort selection among primary care', 41, 110, { ...cap, w: 225 }), at('patients screened.', 41, 99, { ...cap, w: 80 }), at('proposed by the group that we have named above, and', 306, 740, { w: 240 }), ...column(50, 728, 306)], 2)]).markdown;
-  expect(md).toMatch(/> \*\*Figure 2\*\* Study cohort selection among primary care patients screened\.$/m);
+  expect(md).toMatch(/> \*\*Figure 2\*\* \(PDF p\. \d\) Study cohort selection among primary care patients screened\.$/m);
   expect(md).toContain('were first proposed by the group');
 });
 

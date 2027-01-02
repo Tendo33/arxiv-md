@@ -228,7 +228,7 @@ describe('表格和公式', () => {
 
   test('按章编号的图表（Figure 2.2、Table A.1）名字不切开', () => {
     const out = md([...text(700, 6), cell('Figure 2.2: A picture.', 50, 600), ...text(570, 3), cell('Table A.1. Settings.', 50, 510), ...text(480, 3)]);
-    expect(out).toContain('> **Figure 2.2** A picture.');
+    expect(out).toContain('> **Figure 2.2** (PDF p. 1) A picture.');
     expect(out).toContain('> **Table A.1** (PDF p. 1) Settings.');
   });
 

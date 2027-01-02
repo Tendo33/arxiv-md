@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- PDFs: every figure says where it stands, “**Figure 2** (PDF p. 7)”, as tables and formulas already did, so you and the AI know where to look. In the preview these pages are links that open the PDF right there.
 - The facts on the first page of a paper are written out under the authors: conference, journal, DOI (as a link), code and homepage, affiliations, funding. They used to hide behind a bare row of marks (“[^note-1][^note-2]…”) that did not say what each one was. Page headers, ISBNs and template text nobody filled in are left out.
 - Author names read as printed: no “GiannoneMichele Lenza”, “SimonJohansson” or “Tao Li , Jiaxing Xu” any more, people set side by side are separated by commas, a list printed twice appears once, and a paper name drawn as a logo is written in the title.
 - Diagrams say what points where. The words of a flow chart or commutative diagram used to be a plain list; now they read “A —f→ B —g→ C”, so an AI that gets the note can follow the arrows. Names that occur twice are numbered, dashed arrows say so. Where even one arrow of a diagram is not clear, the words stay a list. Words broken over several lines stay on one line.
@@ -92,6 +93,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- PDFs, preview: numbers in square brackets that are printed inside a figure (“KAN [2,10,1]”) are no longer taken for references.
 - Preview page: formulas are set the way the paper sets them. The lines of a derivation stand under each other at their “=”; an arrow is as long as what is written on it, and the writing no longer runs into the next one; “−x” is no longer spaced like a subtraction; “log N” is not “logN”; two fractions side by side have two lines; frames, struck-out terms and the lines of an array are drawn. Exported notes do not change.
 - Diagrams: labels sit where the paper puts them. Arrows no longer run through their labels, rows of a commutative diagram line up with their arrows, and legends stay in their box. In the preview and in saved pictures.
 - Saving with images: a formula with several diagrams no longer gets every diagram at each of its links.

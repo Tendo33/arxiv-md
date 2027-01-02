@@ -954,7 +954,7 @@ export function layoutPdfText(given) {
     else if (b.type === 'caption') {
       const m = b.text.match(CAPTION);
       const name = m ? m[0].trim().replace(/\s*[.:|]$/, '') : '';
-      md.push(name ? `> **${name}** ${[/^(table|supplementary table|extended data table)/i.test(name) && `(${pageMark(b.first)})`, b.text.slice(m[0].length).trim()].filter(Boolean).join(' ')}`.trimEnd() : `> ${b.text} (${pageMark(b.first)})`);
+      md.push(name ? `> **${name}** (${pageMark(b.first)}) ${b.text.slice(m[0].length).trim()}`.trimEnd() : `> ${b.text} (${pageMark(b.first)})`);
       if (b.table) { const { rows, notes } = splitNotes(b.table); md.push(tableMarkdown(rows), ...notes); }
     } else if (b.type === 'formula') md.push(`[Formula, ${pageMark(b.first)}] ${b.text}`);
     else if (b.type === 'ref') {

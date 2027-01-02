@@ -10,7 +10,7 @@ const chart = [at('Accuracy', 300, 620, 5, 'Sans'), at('0.9', 120, 600, 5, 'Sans
 
 test('words inside a figure go in one line under its caption', () => {
   const out = md([...body(780, 10), ...chart, caption(490), ...body(450, 10)]);
-  expect(out).toContain('> **Figure 1** Accuracy during training of the two models.\n\n(In the figure: Accuracy · 0.9 · 0.8 · 10 KAN train · 0 · 5000 · Steps)\n\nBody text line 0');
+  expect(out).toContain('> **Figure 1** (PDF p. 1) Accuracy during training of the two models.\n\n(In the figure: Accuracy · 0.9 · 0.8 · 10 KAN train · 0 · 5000 · Steps)\n\nBody text line 0');
   expect(out).not.toMatch(/^(0\.9|Steps)/m);
 });
 
@@ -30,7 +30,7 @@ test('the end of a note above a figure is not taken for its words', () => {
 test('a caption right after an unfinished line is still a caption once the figure is gone', () => {
   const lines = body(780, 10);
   const out = md([...lines, ...chart, { ...caption(490), size: 9 }, ...body(450, 10)]);
-  expect(out).toContain('> **Figure 1** Accuracy');
+  expect(out).toContain('> **Figure 1** (PDF p. 1) Accuracy');
 });
 
 test('nothing is taken from the top of the first page', () => {
