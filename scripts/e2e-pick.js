@@ -122,6 +122,15 @@ const PAGES = {
     assert.equal(await preview.evaluate(() => window.scrollY), wasAt);
     await preview.keyboard.press('Escape');
     await cited.waitFor({ state: 'hidden', timeout: 5000 });
+    // 在预览页里选中一段：真鼠标点旁边的「Ask about this」，再点问题
+    await preview.evaluate(() => { const create = chrome.tabs.create.bind(chrome.tabs); window.openedSites = []; chrome.tabs.create = async (tab) => { if (/^https:/.test(tab.url)) { window.openedSites.push(tab.url); return {}; } return create(tab); }; const write = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (text) => { window.copiedText = text; return write(text); }; });
+    await preview.evaluate(() => { const p = [...document.querySelectorAll('article section p')].find((x) => x.textContent.trim().length > 60 && !x.closest('.dropped')); p.scrollIntoView({ block: 'center' }); const range = document.createRange(); range.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(range); });
+    await preview.click('#about-this', { timeout: 5000 });
+    await preview.click('[data-ask="clear"]');
+    await preview.locator('#status.is-good').filter({ hasText: /Question and selection copied/ }).waitFor({ timeout: 10000 });
+    assert.match(await preview.evaluate(() => window.copiedText), /^Explain the passage[\s\S]*\n> /);
+    assert.equal(await preview.evaluate(() => window.openedSites.length), 1);
+    await preview.click('#ask-whole');
     // 按问题挑：勾好要带的部分，复制出去的是「问题 + 节选 + 没带上什么」
     const redo = preview.locator('[data-ask="redo"]');
     await redo.click();
@@ -230,6 +239,14 @@ const PAGES = {
     const together = await popup.evaluate(() => window.copiedText);
     assert.deepEqual(together.match(/^===== Text \d of \d/gm), ['===== Text 1 of 2', '===== Text 2 of 2']);
     assert.match(together, /^Compare these papers/);
+    // 论文页上选中一段再打开弹窗：只问这段，连同它所在的部分
+    await paper.evaluate(() => { const p = [...document.querySelectorAll('p, blockquote')].find((x) => x.textContent.trim().length > 60); const range = document.createRange(); range.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(range); });
+    await popup.reload();
+    await popup.locator('#ask-quote').waitFor({ state: 'visible', timeout: 10000 });
+    await popup.click('[data-ask="clear"]');
+    await popup.waitForFunction(() => window.copiedText, null, { timeout: 60000 });
+    assert.match(await popup.evaluate(() => window.copiedText), /The passage I selected, quoted below, is from “[\s\S]*\n> /);
+    await paper.evaluate(() => getSelection().removeAllRanges());
     // 自己写了一半就关了弹窗：再打开还在，论文页上圆按钮的面板里也在
     await popup.reload();
     await popup.fill('#question', 'How many samples were used?', { timeout: 10000 });

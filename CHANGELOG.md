@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Ask about one passage from two more places. Open the popup while text is selected on the page and it asks about that passage; in the preview page, select text and click “Ask about this” next to it. “Ask about all” goes back. Formulas in the passage reach the AI as their source.
 - Preview page: far fewer long formulas have to be slid sideways. Rows aligned at “=” that are wider than the page become lines that wrap, a factor or a sentence inside a formula can go on below, and the number beside a formula is no longer covered. Formulas that fit look as before, and exported notes do not change.
 - Preview page: addresses in the references are quiet now. “https://doi.org/10.1016/…” was underlined in colour in every entry; now it is one small grey line without “https://”, very long ones end in “…”. It still opens with a click, shows in full when you point at it, and is copied whole. Long lists of affiliations or authors at the top are folded behind “Show all 10”, so the abstract is on the first screen. Exported notes do not change.
 - Ask about one passage. Select text in an arXiv HTML paper or abstract, then “Ask AI” on the page button or “Ask AI about the selection” in the right-click menu. The AI gets the passage, its source, the whole section it stands in, the abstract and the references it cites, not the entire paper. “Ask about all” goes back to the paper.
@@ -98,6 +99,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Preview page: the message after copying, and the warning about missing content, no longer cover the top of the “Ask AI” panel.
 - Preview page: formulas in the outline and the page title can be read, “1/√d_k” instead of “1dk”.
 - PDFs: every reference ends the same way, with a full DOI address and the PMID. It was “[FREE Full text](…) [doi: 10.…] [Medline: 123](…)” or “[CrossRef](…) [PubMed](…)”, as printed, and a DOI printed as text could not be opened in most note apps. The last reference of MDPI papers no longer runs into the publisher's disclaimer, and references that start with “van den …” or an organisation stand on their own.
 - Preview page: what stands between the title and the abstract is set to be looked up. Authors, affiliations, dates and remarks are smaller than the text, and conference, DOI and subject classes have a line each. Exported notes do not change.
