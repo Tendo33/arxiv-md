@@ -19,7 +19,9 @@ const MIDDLE = /[⎪\uf8f4]/; // 左右大括号共用的那一截
 const end = (it) => it.x + (it.w || 0);
 const middle = (it) => it.x + (it.w || 0) / 2;
 const tidy = (text) => text.replace(/([([{]) +/g, '$1').replace(/(?<=[\p{L}\p{N})}]) +(?=[_^])/gu, '').replace(/ +([)\]},;])/g, '$1');
-const grouped = (text) => (ONE_THING.test(text) ? text : `(${text})`);
+const SCRIPT = /<(su[bp])>[^<]*<\/\1>/g;
+const WRAPPED = /^√[\p{L}\p{N}]+$|^√?\((?:[^()]|\([^()]*\))*\)$/u; // 已经在一对括号、一个根号里
+const grouped = (text) => (ONE_THING.test(text.replace(SCRIPT, '')) || WRAPPED.test(text) ? text : `(${text})`);
 
 function wholeBrackets(items) {
   const kept = [];
@@ -61,7 +63,9 @@ function withBars(items, bars, read) {
     if (!root && bar.x1 - bar.x0 > Math.max(wide(above), wide(below)) + size * 1.2) continue; // 比上下的字长得多：是表格的线
     const used = new Set([...below, ...above, root]);
     const rest = left.filter((it) => !used.has(it));
-    const beside = rest.filter((it) => !it.tall && Math.abs(it.y - (bar.y0 - it.size * 0.25)) < it.size * 0.2);
+    const level = rest.filter((it) => !it.tall && Math.abs(it.y - (bar.y0 - it.size * 0.25)) < it.size * 0.2);
+    const close = level.filter((it) => it.x - bar.x1 < it.size && bar.x0 - end(it) < it.size); // 「z_{1−α/2}」：跟着紧挨着的那几个小字
+    const beside = close.length ? close : level;
     const line = root ? below.find((it) => it.size === size) : null;
     const big = line ? size : Math.max(size, ...above.map((it) => it.size), ...beside.map((it) => it.size));
     const x = root ? root.x : bar.x0;
@@ -136,6 +140,61 @@ function withLimits(items, read) {
     if (low || high) left = left.map((it) => (it === op ? { ...op, str: `${op.str.trim()}${low && `_{${low}}`}${high && `^{${high}}`} ` } : it));
   }
   return left;
+}
+
+/**
+ * 句子里的分数：线上线下都是小一号的字，线正好在这行字的半腰。拼成一个片段放回这一行，from 留着原来的碎片
+ * @param {object[]} items 这一页的文字片段
+ * @param {object[]} rules 这一页画的线
+ */
+export function withFractions(items, rules) {
+  const thin = (rules || []).filter((r) => r.y1 - r.y0 < 1 && r.x1 - r.x0 > 2);
+  const joined = (bar) => thin.some((r) => r !== bar && Math.abs(r.y0 - bar.y0) < 0.5 && (Math.abs(r.x1 - bar.x0) < 1 || Math.abs(r.x0 - bar.x1) < 1)); // 一截接一截：是表格的线
+  let left = items;
+  for (const bar of [...thin].sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0))) {
+    const level = left.filter((it) => it.str.trim() && it.size > 6 && Math.abs(it.y + it.size * 0.25 - bar.y0) < it.size * 0.12);
+    const before = level.filter((it) => it.x < bar.x0 && bar.x0 - end(it) < it.size * 1.5 && end(it) - bar.x0 < it.size * 0.3).sort((a, b) => b.x - a.x)[0];
+    const after = level.filter((it) => end(it) > bar.x1 && it.x - bar.x1 < it.size * 1.5 && bar.x1 - it.x < it.size * 0.3).sort((a, b) => a.x - b.x)[0];
+    const beside = [before, after].filter(Boolean).sort((a, b) => b.size - a.size)[0];
+    if (!beside || bar.x1 - bar.x0 > beside.size * 16 || joined(bar)) continue;
+    const em = beside.size;
+    // 正常大小的字要贴得更近才算，不然会拿走上一行、下一行的字
+    const near = left.filter((it) => it.str.trim() && !it.from && Math.abs(it.y - bar.y0) < em * 1.3
+      && (it.size < em * 0.86 || (it.size < em * 1.1 && ((it.y > bar.y0 + em * 0.15 && it.y < bar.y0 + em * 0.8) || (it.y < bar.y0 - em * 0.6 && it.y > bar.y0 - em * 1.15)))));
+    // 上下是正常大小的字：单独成行的公式也这样排，那边另有办法（readMath），这里只管句子里的
+    const wordy = () => {
+      let [x0, x1] = [bar.x0, bar.x1];
+      const far = (it) => Math.max(it.x - bar.x1, bar.x0 - end(it));
+      const row = [...level].sort((a, b) => far(a) - far(b))
+        .filter((it) => it.x - x1 < em * 2.5 && x0 - end(it) < em * 2.5 && ([x0, x1] = [Math.min(x0, it.x), Math.max(x1, end(it))])); // 连着的才是同一行，隔开的是旁边那一栏
+      return (row.map((it) => it.str).join(' ').match(/\p{L}{3,}/gu) || []).length > 2;
+    };
+    if (near.some((it) => it.size >= em * 0.86 && it.str.trim() !== '√' && middle(it) > bar.x0 && middle(it) < bar.x1) && !wordy()) continue;
+    // 根号是从顶上往下画的：放到它后面那个字的高度
+    const under = (it) => near.filter((o) => o !== it && Math.abs(o.x - end(it)) < it.size * 0.4 && o.y < it.y && it.y - o.y < it.size * 1.2).sort((a, b) => b.size - a.size)[0];
+    const source = new Map(near.map((it) => [it.str.trim() === '√' && under(it) ? { ...it, y: under(it).y } : it, it]));
+    const pieces = [...stack([...source.keys()], bar, true), ...stack([...source.keys()], bar, false)];
+    const inside = thin.filter((r) => r.x0 >= bar.x0 - 1 && r.x1 <= bar.x1 + 1 && Math.abs(r.y0 - bar.y0) < em);
+    const made = withBars(pieces, inside, inSentence);
+    if (made.length !== 1 || !made[0].str.includes('/')) continue;
+    const from = pieces.map((it) => source.get(it));
+    const used = new Set(from);
+    // 线旁边还有没收进来的字：拼出来就缺了东西，宁可不拼
+    if (left.some((it) => it.str.trim() && !used.has(it) && middle(it) > bar.x0 && middle(it) < bar.x1 && it.y > bar.y0 - em * 0.95 && it.y < bar.y0 + em * 0.8)) continue;
+    const shown = `${/[\p{L}\p{N})]\s*$/u.test(before?.str || '') ? ' ' : ''}${made[0].str.trim()}${/^\s*[\p{L}\p{N}(]/u.test(after?.str || '') ? ' ' : ''}`;
+    // 后面紧跟着逗号、句号：中间补的窄空格不要
+    const edge = after && /^\s*[,.;)\]]/.test(after.str) && after.x - bar.x1 < em * 0.6 ? after.x : bar.x1;
+    left = [...left.filter((it) => !used.has(it) && !(edge > bar.x1 && !it.str.trim() && it.x > bar.x0 && it.x < edge && Math.abs(it.y - bar.y0) < em)), { ...beside, x: bar.x0, w: edge - bar.x0, str: shown.replace(/<\/?su[bp]>/g, ''), shown, from }];
+  }
+  return left;
+}
+
+/** 句子里的上下标和正文一样写成 <sup>、<sub> */
+function inSentence(items) {
+  const parts = [...items].sort((a, b) => a.x - b.x);
+  const size = Math.max(...parts.map((p) => p.size));
+  const y = parts.find((p) => p.size === size).y;
+  return tidy(scripted(parts, { size, y }));
 }
 
 /**

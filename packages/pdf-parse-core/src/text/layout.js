@@ -9,9 +9,11 @@ import { MATH_FONT, findFormulas } from './formulas.js';
 import { MAYBE_HYPHEN } from './cells.js';
 import { historyOf, putNotices, takeNotices } from './front.js';
 import { closeLinks, joinUrl, urlGoesOn } from './links.js';
+import { withFractions } from './math-lines.js';
 import { bareUrls, linksOfRefs, mendUrls, withLinks } from './ref-links.js';
 import { isNextRef, refEntry, refNumber, refStyle, startsLikeRef } from './references.js';
 import { wordsInFigures } from './figures.js';
+import { longRules } from './rules.js';
 import { scripted } from './scripts.js';
 import { readable, shownOnly } from './symbols.js';
 import { findTables, splitNotes, tableMarkdown } from './tables.js';
@@ -193,7 +195,7 @@ function closeHyphens(page) {
  */
 export function segmentsOfPage(page) {
   const mid = (page.width || 0) / 2;
-  const items = (page.items || []).filter((it) => it && typeof it.str === 'string' && it.str.length && it.size > 0);
+  const items = withFractions((page.items || []).filter((it) => it && typeof it.str === 'string' && it.str.length && it.size > 0), page.rules);
   const lines = linesOf(items);
   const { edge, split } = sideEdge(items, page.width || 0, page.number === 1);
   const segs = [];
@@ -238,9 +240,9 @@ export function segmentsOfPage(page) {
     s.boldStart = !s.bold && Boolean(s.parts.find((p) => p.str.trim())?.bold);
     s.lead = boldLead(s.parts);
     // 判断用 text，写出来用 shown（带上标、下标）
-    s.shown = scripted(s.parts, s);
-    s.glyphs = s.parts;
-    s.math = s.parts.reduce((m, p) => m + (MATH_FONT.test(p.font || '') ? inked(p.str) : 0), 0) / Math.max(1, s.chars);
+    s.shown = scripted(s.parts.map((p) => (p.shown ? { ...p, str: p.shown } : p)), s);
+    s.glyphs = s.parts.flatMap((p) => p.from || p);
+    s.math = s.glyphs.reduce((m, p) => m + (MATH_FONT.test(p.font || '') ? inked(p.str) : 0), 0) / Math.max(1, s.chars);
     delete s.parts;
   }
   const kept = segs.filter((s) => s.text);
@@ -613,7 +615,7 @@ function tablesOf(rawPages, pages) {
   const margin = repeatedMarginLines(pages);
   const isKnown = (t) => margin.has(t.replace(/\d+/g, '#').toLowerCase()) || /^\d{1,4}$/.test(t) || inMarginText(margin, t);
   const isMargin = (p, l) => (l.y >= p.height * 0.92 || l.y <= p.height * 0.08) && p.segs.filter((o) => Math.abs(o.y - l.y) < 3).every((o) => isKnown(o.text)); // 整行一起看：表格比页脚窄
-  return findTables(pages.map((p, i) => ({ ...p, rules: rawPages[i].rules, items: (rawPages[i].items || []).filter((it) => it?.str && it.size > 0) })), { linesOf, body, font, isMargin });
+  return findTables(pages.map((p, i) => ({ ...p, rules: longRules(rawPages[i].rules), items: (rawPages[i].items || []).filter((it) => it?.str && it.size > 0) })), { linesOf, body, font, isMargin });
 }
 
 /**

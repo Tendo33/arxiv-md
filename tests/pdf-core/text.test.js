@@ -303,6 +303,19 @@ describe('表格和公式', () => {
     expect(show(sum, [bar(224, 231, 608)])).toContain('[Formula, PDF p. 1] S = ∑_{i=1}^{n} x_i + √(y)\n');
   });
 
+  test('句子里的分数拼成 ckM/H 放回原处；表格的线、缺了字的不拼', () => {
+    const at = (str, x, y, size = 10, w = str.length * size * 0.5, font = 'Body') => ({ str, x, y, w, size, bold: false, font });
+    const bar = (x0, x1, y = 602.5) => ({ x0, x1, y0: y, y1: y });
+    const show = (items, rules) => layoutPdfText([{ ...page([...text(700, 6), at('The growth rate of plants and the density we define as r =', 50, 600, 10, 290), ...items, at(', which we then use in every model of this study.', 362, 600, 10, 118), ...text(588, 6)]), rules }]).markdown;
+    const top = at('ck', 345, 606.5, 7, 8); const more = at('M', 353, 606.5, 7, 6);
+    const low = at('H', 348, 596, 7, 5);
+    expect(show([top, more, low], [bar(344, 360)])).toContain('we define as r = ckM/H, which we then use');
+    expect(show([top, at('i', 353, 605, 5, 2), low, at('+ 1', 353, 596, 7, 7)], [bar(344, 361)])).toContain('r = ck<sub>i</sub>/(H+ 1), which');
+    expect(show([at('√', 343, 602, 7, 6, 'CMSY7'), at('d', 350, 596, 7, 4), at('1', 348, 606.5, 7, 4)], [bar(343, 359), bar(349.5, 355, 601.5)])).toContain('r = 1/√(d), which');
+    expect(show([top, more, low], [bar(300, 344), bar(344, 360)])).not.toContain('/H');
+    expect(show([top, more, low, at('N', 346, 609, 12, 7)], [bar(344, 360)])).not.toContain('/H');
+  });
+
   test('横着排的整页表格转正了再读；页边竖着的编号仍然不要', async () => {
     const turned = (str, x, y) => ({ str, transform: [0, 9, -9, 0, 600 - y, x], width: str.length * 4.5, fontName: 'f' });
     const upright = (str, y) => ({ str, transform: [10, 0, 0, 10, 50, y], width: 430, fontName: 'f' });

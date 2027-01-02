@@ -6,7 +6,12 @@ const STROKES = new Set([O.stroke, O.closeStroke]);
 const FILLS = new Set([O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]);
 const POINTS = [2, 2, 6, 4, 0]; // moveTo、lineTo、curveTo、quadraticCurveTo、closePath 各带几个数
 const SHORTEST = 6;
+const TINY = 2.5; // 「1/2」的分数线只有一个字宽：短横线也留着给公式用，排表格时不看（longRules）
 const MOST = 20000; // 图里的线多得没用，到这么多就不读了
+const MOST_TINY = 2000;
+
+/** 排表格用的线 */
+export const longRules = (rules) => (rules || []).filter((r) => r.x1 - r.x0 >= SHORTEST || r.y1 - r.y0 >= SHORTEST);
 
 const multiply = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 
@@ -29,6 +34,7 @@ function polylines(data) {
 /** @returns {{ x0: number, x1: number, y0: number, y1: number }[]} 横线 y0≈y1，竖线 x0≈x1；坐标和文字片段一样，往上是大 */
 export function rulesOf(list) {
   const out = [];
+  const tiny = [];
   let m = [1, 0, 0, 1, 0, 0];
   const stack = [];
   const add = ([ax, ay], [bx, by]) => {
@@ -36,6 +42,7 @@ export function rulesOf(list) {
     const w = r.x1 - r.x0;
     const h = r.y1 - r.y0;
     if ((h < 1 && w >= SHORTEST) || (w < 1 && h >= SHORTEST)) out.push(r);
+    else if (h < 0.3 && w >= TINY && tiny.length < MOST_TINY) tiny.push(r);
   };
   (list?.fnArray || []).forEach((fn, k) => {
     const args = list.argsArray[k];
@@ -60,5 +67,5 @@ export function rulesOf(list) {
       }
     }
   });
-  return out;
+  return [...out, ...tiny];
 }

@@ -1,6 +1,6 @@
 // 画了线的表格：线从 pdf.js 的操作列表里读，再按线分行分列
 import { layoutPdfText } from '@pdf-core/text/layout';
-import { OPS_USED, rulesOf } from '@pdf-core/text/rules';
+import { OPS_USED, longRules, rulesOf } from '@pdf-core/text/rules';
 import { isCount } from '@pdf-core/text/cells';
 import fs from 'fs';
 import path from 'path';
@@ -24,7 +24,9 @@ describe('rulesOf', () => {
     expect(rules).toEqual([{ x0: 100, x1: 150, y0: 200, y1: 200 }, { x0: 0, x1: 0, y0: 0, y1: 40 }, { x0: 10, x1: 60, y0: 10, y1: 10 }]);
   });
   test('曲线、斜线、太短的和读不懂的都不要', () => {
-    expect(rulesOf(list(path_('stroke', [0, 0, 0, 2, 1, 1, 2, 2, 50, 0]), path_('stroke', [0, 0, 0, 1, 50, 30]), path_('stroke', [0, 0, 0, 1, 3, 0]), path_('stroke', [9, 9])))).toEqual([]);
+    expect(rulesOf(list(path_('stroke', [0, 0, 0, 2, 1, 1, 2, 2, 50, 0]), path_('stroke', [0, 0, 0, 1, 50, 30]), path_('stroke', [0, 0, 0, 1, 2, 0]), path_('stroke', [9, 9])))).toEqual([]);
+    const half = rulesOf(list(path_('stroke', [0, 0, 0, 1, 4, 0]), path_('stroke', [0, 0, 0, 1, 0, 4]))); // 「1/2」的分数线留着给公式，表格不看
+    expect([half.length, longRules(half)]).toEqual([1, []]);
     expect(rulesOf(undefined)).toEqual([]);
     expect(rulesOf({})).toEqual([]);
   });
