@@ -9,7 +9,8 @@ import { buildArxivBibtex } from '../bibtex.js';
 import { assertSavableMarkdown } from '@pdf-core/output/pre-save';
 import { buildFrontMatter } from '../export-options.js';
 import { markWithdrawn } from '../withdrawn.js';
-import { authorsOnPage, settleTitle } from './paper-title.js';
+import { authorsOnPage } from './paper-authors.js';
+import { settleTitle } from './paper-title.js';
 import { assessIntegrity, measureMarkdown, measureSource } from './integrity.js';
 
 /** 去掉页面外壳，取出标题、摘要预览和正文 HTML */
@@ -104,7 +105,7 @@ export function convertPaperHtml({ html, arxivId, source, pageUrl, paperInfo = {
   assertSavableMarkdown(body, { provider: source });
   const integrity = assessIntegrity(cleaned.integritySource, measureMarkdown(body));
   const title = cleaned.title || paperInfo.title || '';
-  const authors = paperInfo.authors?.length ? paperInfo.authors : authorsOnPage(parseHTML(html).document);
+  const authors = paperInfo.authors?.length ? paperInfo.authors : authorsOnPage(parseHTML(html).document, cleaned.title);
   const parts = [markWithdrawn(body, paperInfo.withdrawn, arxivId)];
   if (includeMetadata) {
     parts[0] = `${buildFrontMatter({
