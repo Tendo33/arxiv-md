@@ -86,6 +86,10 @@ async function init() {
       stopReading(message.read);
       break;
 
+    case 'ASK_SELECTION': // 右键菜单
+      corner?.askAbout(message.text);
+      break;
+
     case CANCEL_EXPORT:
       cancelSave();
       break;

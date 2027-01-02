@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- Ask about one passage. Select text in an arXiv HTML paper or abstract, then “Ask AI” on the page button or “Ask AI about the selection” in the right-click menu. The AI gets the passage, its source, the whole section it stands in, the abstract and the references it cites, not the entire paper. “Ask about all” goes back to the paper.
 - PDFs: every figure says where it stands, “**Figure 2** (PDF p. 7)”, as tables and formulas already did, so you and the AI know where to look. In the preview these pages are links that open the PDF right there.
 - The facts on the first page of a paper are written out under the authors: conference, journal, DOI (as a link), code and homepage, affiliations, funding. They used to hide behind a bare row of marks (“[^note-1][^note-2]…”) that did not say what each one was. Page headers, ISBNs and template text nobody filled in are left out.
 - Author names read as printed: no “GiannoneMichele Lenza”, “SimonJohansson” or “Tao Li , Jiaxing Xu” any more, people set side by side are separated by commas, a list printed twice appears once, and a paper name drawn as a logo is written in the title.

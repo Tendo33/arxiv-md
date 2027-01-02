@@ -22,6 +22,7 @@ export const MENU = {
   PAGE: 'page-download',
   MINERU: 'page-mineru',
   LINK: 'link-download',
+  ASK: 'selection-ask',
 };
 
 const LINK_ID = /^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf|html)\/([^?#]+?)(?:\.pdf)?\/?(?:[?#].*)?$/i;
@@ -45,6 +46,7 @@ export function buildMenuItems(lang, { shortcut = '', hasToken = false, provider
       title: t.menu_page_mineru.replace('{provider}', providerLabel(provider)),
     });
   }
+  items.push({ id: MENU.ASK, title: t.menu_ask_selection, contexts: ['selection'], documentUrlPatterns: PAGE_PATTERNS });
   items.push({ id: MENU.LINK, title: t.menu_link_download, contexts: ['link'], targetUrlPatterns: LINK_PATTERNS });
   return items;
 }
@@ -145,6 +147,14 @@ export function createContextMenus({ menus, tabs, runtime, commands, storage, is
     case MENU.PAGE:
       if (tab && tab.id != null) sendTrigger(tab.id, 'markdown');
       return 'page';
+    case MENU.ASK: // 问题在页面上挑，这里只把话带到
+      if (tab && tab.id != null) {
+        Promise.resolve(tabs.sendMessage(tab.id, { type: 'ASK_SELECTION', text: info.selectionText })).catch((err) => {
+          log(`问选中内容未送达：${err && err.message}`);
+          if (badge && typeof badge.fail === 'function') badge.fail(tab.id);
+        });
+      }
+      return 'ask';
     case MENU.MINERU:
       if (tab && tab.id != null) sendTrigger(tab.id, 'mineru');
       return 'mineru';

@@ -198,6 +198,14 @@ const PAGES = {
     await corner('.card:not([data-tone="working"])').waitFor({ timeout: 60000 });
     assert.match(await corner('.card').textContent(), /Question and text copied/);
     assert.deepEqual(await sw.evaluate(() => globalThis.opened), ['https://claude.ai/new']);
+    // 选中一段再问：右键菜单把面板打开，只问这段
+    await paper.evaluate(() => { const p = [...document.querySelectorAll('p, blockquote')].find((x) => x.textContent.trim().length > 60); const range = document.createRange(); range.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(range); });
+    await sw.evaluate(async (url) => { const [found] = await chrome.tabs.query({ url }); await chrome.tabs.sendMessage(found.id, { type: 'ASK_SELECTION' }); }, PAPER);
+    await corner('#ask-quote').waitFor({ state: 'visible', timeout: 5000 });
+    await corner('[data-ask="clear"]').click();
+    await corner('.card').filter({ hasText: /Question and selection copied/ }).waitFor({ timeout: 60000 });
+    assert.equal(await sw.evaluate(() => globalThis.opened.length), 2);
+    await paper.evaluate(() => getSelection().removeAllRanges());
     await sw.evaluate(async () => { chrome.tabs.create = globalThis.realCreate; await chrome.storage.local.set({ askSite: 'none' }); }); // 后面的弹窗也不要真的打开网站
 
     // 弹窗：连同另一个标签页里的论文一起问，合成一份、编好号
