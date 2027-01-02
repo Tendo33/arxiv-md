@@ -1,5 +1,6 @@
 import logger from '../../utils/logger.js';
 import { DRAWING_CLASS } from './paper-drawings.js';
+import { withKnownCommands } from './tex-commands.js';
 
 const MATHML_CLEANUP_SELECTOR = 'semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation,apply,csymbol,ci,cn';
 const MATHML_ARTIFACT_SELECTOR = 'math,semantics,mrow,mi,mo,mn,msub,msup,mfrac,msqrt,mtext,annotation-xml,annotation';
@@ -111,7 +112,7 @@ export function preprocessMathElements(doc) {
     const alttext = mathEl.getAttribute('alttext');
 
     if (alttext) {
-      let latex = nameCustomCommands(alttext.trim(), mathEl);
+      let latex = withKnownCommands(nameCustomCommands(alttext.trim(), mathEl), mathEl);
       const isBlock = isBlockFormula(mathEl, latex);
 
       if (latex.startsWith('\\displaystyle') && (isBlock || mathEl.closest(`.${DRAWING_CLASS}`))) {
@@ -127,7 +128,7 @@ export function preprocessMathElements(doc) {
         'annotation[encoding="application/x-tex"]',
       );
       if (annotation && annotation.textContent) {
-        let latex = nameCustomCommands(annotation.textContent.trim(), mathEl);
+        let latex = withKnownCommands(nameCustomCommands(annotation.textContent.trim(), mathEl), mathEl);
         const isBlock = isBlockFormula(mathEl, latex);
 
         if (latex.startsWith('\\displaystyle') && (isBlock || mathEl.closest(`.${DRAWING_CLASS}`))) {
@@ -212,11 +213,19 @@ function convertPlainTexArrays(latex) {
   return `${head}\\begin{${start[1]}}${rows}\\end{${start[1]}}${rest}`;
 }
 
+/** 编号里是公式（\tag{$\dagger$}）：里面的 $ 会提前结束公式，改成写在后面的括号 */
+function plainTags(latex) {
+  return latex.replace(/\\tag\*?\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\$(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g, (_, number) => {
+    const parts = number.split(/\$([^$]*)\$/).map((part, i) => (i % 2 || !part.trim() ? part.trim() : `\\text{${part}}`));
+    return `\\qquad(${parts.join('')})`;
+  });
+}
+
 /**
  * 清理 LaTeX 公式中不支持的命令（颜色、字体大小等）
  */
 export function cleanLatexFormula(latex) {
-  let result = latex;
+  let result = latex.replace(/(?<!\\)%\s*\n\s*/g, ' '); // 行末的 % 只是为了换行
 
   // 1. 移除颜色定义命令 \definecolor[named]{...}{...}{...} 或 \definecolor{...}{...}{...}
   result = result.replace(
@@ -261,6 +270,7 @@ export function cleanLatexFormula(latex) {
   // 6b. KaTeX 不支持的文本命令 / 交叉引用
   result = result.replace(/\\textsc\b/g, '\\text');
   result = result.replace(/\\textnormal(?![a-zA-Z])/g, '\\text');
+  result = result.replace(/~?\\(?:eqref|ref|autoref|cref|Cref|label)\s*\{[^}]*\}/g, '');
   // \text{…} 里的数学命令（\text{\diag}、\text{\bm{x}}、\text{3\times 3}）在 text 模式下非法，
   // KaTeX 会整条报错。用平衡大括号扫描处理（正则处理不了嵌套的 {}），
   // 只剥命令外壳保留内容；含 $…$ 的文本组留给 6c 的 splitDollarsInTextGroups。
@@ -268,7 +278,6 @@ export function cleanLatexFormula(latex) {
   // argmax/argmin 习惯用 \DeclareMathOperator*（下标在正下方）；前面是奇数个 \ 才是命令，\\diag 是换行 + 字母
   result = result.replace(/(?<=(?:^|[^\\])(?:\\\\)*)\\(argmax|argmin)(?![a-zA-Z])/g, '\\operatorname*{$1}');
   result = result.replace(/(?<=(?:^|[^\\])(?:\\\\)*)\\(diag|Tr|tr|rank|sign|sgn)(?![a-zA-Z])/g, '\\operatorname{$1}');
-  result = result.replace(/~?\\(?:eqref|ref|autoref|cref|Cref|label)\s*\{[^}]*\}/g, '');
 
   // LaTeXML 输出的 \\begin{array}[]{c} 空可选参数 KaTeX 不认
   result = result.replace(/\\begin\{(array|tabular)\}\s*\[\s*\]/g, '\\begin{$1}');
@@ -281,6 +290,7 @@ export function cleanLatexFormula(latex) {
 
   // 6c. \text{3$\times$3} 这类文本组里的行内 $...$ 会破坏 Markdown 公式定界符，拆成 }…\text{
   result = splitDollarsInTextGroups(result);
+  result = plainTags(result).replace(/(?<!\\)((?:\\\\)*)\$/g, '$1'); // \mathrm{$\times$} 里的 $ 会提前结束公式
   result = result.replace(/\\text(?:rm|bf|it|tt|sf)?\s*\{\s*\}/g, '');
 
   // 7. 清理多余空格。空大括号 {} 要留着：\nabla{}f 靠它隔开，T^{a}{}_{b} 靠它标明指标先后
@@ -310,7 +320,7 @@ export function restoreMathPlaceholders(markdown, mathMap) {
       if (!value) return found;
       const latex = cleanLatexFormula(value.latex).trim();
       // 函数替换保留字面 $，字符串替换会把 $$ 当成一个 $
-      const out = value.isBlock ? `$$${latex}$$` : `$${latex}$`;
+      const out = value.isBlock ? `$$${latex}$$` : `$${latex.replace(/\s*\n\s*/g, ' ')}$`; // 行内公式换了行，很多地方就不认了
       rendered.set(ph, out);
       return out;
     },

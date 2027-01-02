@@ -55,7 +55,7 @@ test('公式里夹着图：去掉几千字的内部写法，公式能显示，�
 });
 
 test('用符号编号的公式不露出内部代号', () => {
-  expect(convert(row(`<td class="ltx_eqn_cell">${math('x=1')}</td>`, math('\\star')))).toContain('x=1\\tag{$\\star$}');
+  expect(convert(row(`<td class="ltx_eqn_cell">${math('x=1')}</td>`, math('\\star')))).toContain('x=1\\qquad(\\star)');
 });
 
 test('连图片一起存：图存成能单独打开的 SVG，里面的照片一起放进去，取不到时保留链接', async () => {
