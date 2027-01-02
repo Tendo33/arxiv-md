@@ -14,7 +14,7 @@ const UNFILLED = /X{4,}|20XX|Full Conference Name|APS\/123-QED|^arXiv\.?$/;
 const NOBODY = /^(?:equal contribution|corresponding author)s?\.?$/i;
 /** 本身就是一句完整的话，不用再说它是什么 */
 const SENTENCE = /^(?:|thanks|note|corresponding|equal-contributors|affiliationnotice|footnotetext)$/;
-const NAMES = { booktitle: 'Conference', conference: 'Conference', journal: 'Journal', doi: 'DOI', ccs: 'CCS concepts', preprint: 'Preprint', institutetext: 'Affiliations', affiliation: 'Affiliations', credit: 'Contributions', email: 'Email' };
+const NAMES = { booktitle: 'Conference', conference: 'Conference', journal: 'Journal', doi: 'DOI', ccs: 'CCS concepts', preprint: 'Preprint', institutetext: 'Affiliations', affiliation: 'Affiliations', credit: 'Contributions', email: 'Email', software: 'Software', facilities: 'Facilities' };
 const ORDER = ['Conference', 'Journal', 'DOI', 'Preprint'];
 
 const roleOf = (note) => /\bltx_role_([\w-]+)/.exec(note.getAttribute('class') || '')?.[1] || '';

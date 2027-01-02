@@ -91,7 +91,14 @@ function turned(angle, tex) {
   return symbol === '=' && Math.abs(angle) === 90 ? '\\| ' : `{${tex}}`;
 }
 
-const WITH_OPTIONS = new Set(['mathmakebox', 'scalebox', 'rotatebox']); // 参数之间可以夹 [选项]
+/** \makebox 里只有一个上标：同位素的质量数（¹⁵N），没写就是空的。别的内容照旧看网页画成什么 */
+function raisedOnly(tex) {
+  const raised = /^\s*\^\{\\text\{([^{}]*)\}\}\s*$/.exec(tex);
+  if (!raised) return null;
+  return raised[1].trim() ? `{}^{${/^\d+$/.test(raised[1]) ? raised[1] : `\\text{${raised[1]}}`}}` : '';
+}
+
+const WITH_OPTIONS = new Set(['mathmakebox', 'makebox', 'scalebox', 'rotatebox']); // 参数之间可以夹 [选项]
 /** 带参数的：第一项是参数个数 */
 const WITH_ARGUMENTS = {
   outerproduct: [2, (a, b) => `\\left|${a}\\right\\rangle\\left\\langle ${b}\\right|`],
@@ -106,6 +113,7 @@ const WITH_ARGUMENTS = {
   underaccent: [2, (under, a) => `\\underset{${under}}{${a}}`],
   textsuperscript: [1, (a) => `^{\\text{${a}}}`],
   mathmakebox: [1, (a) => `{${a}}`],
+  makebox: [1, (a) => raisedOnly(a)],
   scalebox: [2, (size, a) => `{${bare(a)}}`],
   rotatebox: [2, (angle, a) => turned(parseFloat(angle), bare(a))],
   ce: [1, (a) => (/[-=<>^]/.test(a.replace(/\^\{[^{}]*\}/g, '')) ? null : `\\mathrm{${a.replace(/([A-Za-z)])(\d+)/g, '$1_{$2}')}}`)],

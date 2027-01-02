@@ -51,7 +51,7 @@ const TABLE_TAG = /^<\/?(?:table|thead|tbody|tfoot|tr|th|td|caption|br)\b[^>]*>$
 const CELL_TAG = /^<(?:\/?(?:strong|em|code|sup|sub|u|s)|\/a|a href="https?:\/\/[^"<>]*")>$/;
 function allowed(t) {
   const c = t.content.trim();
-  if (t.type === 'html_inline') return ANCHOR.test(c) || /^<\/?[us]>$/.test(c);
+  if (t.type === 'html_inline') return ANCHOR.test(c) || /^<\/?(?:[us]|su[bp])>$/.test(c);
   if (!/^<table\b/i.test(c)) return false;
   return (c.match(/<[^>]*>/g) || []).every((tag) => TABLE_TAG.test(tag) || CELL_TAG.test(tag));
 }

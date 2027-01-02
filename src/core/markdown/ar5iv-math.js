@@ -118,6 +118,33 @@ export function isBlockFormula(mathEl, latex) {
   return false;
 }
 
+/** 大小随 \displaystyle 变的东西：有它们就得留着 */
+const SIZED = /\\(?:[dt]?frac|sum|prod|coprod|i+nt|oint|(?:var)?lim|max|min|sup|inf(?!ty)|arg|big|[dt]?binom|genfrac|cfrac|substack|operatorname|under|over|stackrel|mathop|limits|(?:text|script|scriptscript)style|begin|atop|choose|left|sqrt|det|gcd|Pr|Big)/;
+
+/** 有的论文每条公式开头都带 \displaystyle，字母和下标用不着它。独立成行的公式本来就是这个大小，括号外面的都多余 */
+export function withoutIdleStyle(latex, isBlock) {
+  if (!latex.includes('\\displaystyle')) return latex;
+  if (!isBlock) return SIZED.test(latex) ? latex : latex.replace(/\\displaystyle(?![a-zA-Z])\s*/g, '');
+  if (/\\begin\b|\\(?:text|script|scriptscript)style(?![a-zA-Z])/.test(latex)) return latex;
+  let depth = 0;
+  return latex.replace(/\\displaystyle(?![a-zA-Z])\s*|\\[^a-zA-Z]|[{}]/g, (part) => {
+    if (part === '{') depth += 1;
+    else if (part === '}') depth -= 1;
+    else if (part.startsWith('\\displaystyle') && depth === 0) return '';
+    return part;
+  });
+}
+
+/** mhchem 为了对齐下标，在每个数字前垫一个看不见的 X：CH{\vphantom{\text{X}}}_{\smash[t]{\text{3}}} 就是 CH_{3} */
+export function withoutPadding(latex) {
+  if (!latex.includes('\\vphantom{\\text{X}}')) return latex;
+  const out = latex.replace(/\{\\vphantom\{\\text\{X\}\}\}(?=[_^])/g, '')
+    .replace(/([_^])\{\\smash\[t\]\{((?:[^{}]|\{[^{}]*\})*)\}\}/g, '$1{$2}')
+    .replace(/([_^])\{\\text\{(\d+)\}\}/g, '$1{$2}');
+  // 垫片拿掉后两个上标（或下标）挨在一起就画不出来，那就不动
+  return /([_^])\{(?:[^{}]|\{[^{}]*\})*\}(?:[_^]\{(?:[^{}]|\{[^{}]*\})*\})?\1/.test(out) ? latex : out;
+}
+
 /**
  * 预处理：提取并替换所有数学公式元素
  */
@@ -142,6 +169,7 @@ export function preprocessMathElements(doc) {
         latex = latex.replace(/^\\displaystyle\s*/, '');
       }
 
+      latex = withoutPadding(withoutIdleStyle(latex, isBlock));
       const placeholder = createPlaceholder(mathCounter, isBlock);
       mathMap.set(placeholder, { latex, isBlock });
       mathCounter++;
@@ -158,6 +186,7 @@ export function preprocessMathElements(doc) {
           latex = latex.replace(/^\\displaystyle\s*/, '');
         }
 
+        latex = withoutPadding(withoutIdleStyle(latex, isBlock));
         const placeholder = createPlaceholder(mathCounter, isBlock);
         mathMap.set(placeholder, { latex, isBlock });
         mathCounter++;

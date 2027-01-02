@@ -99,6 +99,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Superscripts and subscripts in the text are kept: 10<sup>-5</sup> no longer turns into 10-5, cm<sup>-2</sup> into cm*-2*, or CO<sub>2</sub> into CO2. Mass numbers in formulas (<sup>15</sup>NH<sub>3</sub>) stay raised.
+- Formulas lose layout commands that change nothing: the invisible spacers around every number in a chemical formula, and a `\displaystyle` in front of plain symbols.
 - Preview page: the message after copying, and the warning about missing content, no longer cover the top of the “Ask AI” panel.
 - Preview page: formulas in the outline and the page title can be read, “1/√d_k” instead of “1dk”.
 - PDFs: every reference ends the same way, with a full DOI address and the PMID. It was “[FREE Full text](…) [doi: 10.…] [Medline: 123](…)” or “[CrossRef](…) [PubMed](…)”, as printed, and a DOI printed as text could not be opened in most note apps. The last reference of MDPI papers no longer runs into the publisher's disclaimer, and references that start with “van den …” or an organisation stand on their own.

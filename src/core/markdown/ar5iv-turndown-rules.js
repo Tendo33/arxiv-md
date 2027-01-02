@@ -120,6 +120,22 @@ export function addAr5ivTurndownRules(turndownService, options = {}) {
     },
   });
 
+  // 45 右上角的小圈是度数
+  turndownService.addRule('arxivDegrees', {
+    filter: (node) => node.nodeName === 'SUP' && node.textContent.trim() === '∘' && /\d\s*$/.test(node.previousSibling?.textContent || ''),
+    replacement: () => '°',
+  });
+
+  // 上标和下标：10<sup>-5</sup> 拿掉标签就成了 10-5，意思变了
+  turndownService.addRule('arxivScripts', {
+    filter: (node) => /^SU[PB]$/.test(node.nodeName) && hasMeaningfulScript(node),
+    replacement: (content, node) => {
+      const tag = `${KEPT_TAG_PREFIX}${node.nodeName.toLowerCase()}`;
+      const text = node.textContent.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/[*_$\\`[\]]/g, '\\$&');
+      return `<${tag}>${text}</${tag}>`;
+    },
+  });
+
   // 自定义规则：处理 ar5iv 的定理/引理/证明等
   turndownService.addRule('arxivTheorems', {
     filter: (node) => {
@@ -494,6 +510,15 @@ export function guessCodeLanguage(code) {
     }
   }
   return '';
+}
+
+const PLAIN_RAISED = /^(?:st|nd|rd|th|TM|SM|[®™©]|[*∗⋆†‡§¶∘°′″'’,\s]+)$/;
+
+/** 拿掉标签会读错的上下标。角标、序数词、度数不算；链接、公式、脚注另有写法；标题和作者栏要当普通文字用 */
+function hasMeaningfulScript(node) {
+  const text = node.textContent.trim();
+  if (!text || PLAIN_RAISED.test(text) || /MATH(?:INLINE|BLOCK)START|ARXIVMD/.test(text) || node.querySelector('a, img, sup, sub')) return false;
+  return !/ltx_note/.test(node.className) && !node.closest('h1, h2, h3, h4, h5, h6, pre, code, a, .ltx_authors, .ltx_title, .ltx_note_mark, [class*="ltx_tag"]');
 }
 
 const CELL_TAGS = { STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', CODE: 'code', SUP: 'sup', SUB: 'sub', U: 'u', S: 's', A: 'a' };
