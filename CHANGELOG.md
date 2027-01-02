@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Preview page: formulas look as they do in the paper. Script, bold and blackboard letters (𝒞, 𝐏, ℝ) used to come out as plain italics, an arrow or equals sign with a label was missing, and the arrow of a vector stood left of its letter. Hats and bars no longer touch what they stand on. Exported notes do not change.
 - arXiv pages: formulas inside a sentence stay there. A small matrix, or any letter in a framed paragraph, used to be set on a line of its own and cut the sentence into pieces that began with “. Hence” or a comma. A full stop alone is no longer a paragraph, “∎” ends the last sentence of its proof, and the labels of a diagram stay on one line.
 - Titles and headings read cleanly. A formula in the title is written once in the note's properties and file name (“GL_3”, not “GL3\mathrm{GL}_{3}”), the preview bar draws it and no longer shows “[^note-2]”, and headings lose the full stop or colon they had at the start of a line (“Abstract.”, “Keywords:”).
 - arXiv pages: papers whose template arXiv could not convert read properly. Where a figure is missing from the web version, the note says so and links the PDF, instead of showing “[width=]figures/fig1.pdf”. Author names, affiliations and the footnote are on lines of their own (“Zelin Li (1, \*, †)”), and theorems, proofs, assumptions and keywords have their name back.
