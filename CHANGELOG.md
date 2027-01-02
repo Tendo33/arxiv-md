@@ -93,6 +93,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A derivation written over several lines is one aligned formula with its equation number, instead of a separate block for each line.
 
 ### Fixed
+- Preview page: formulas in the outline and the page title can be read, “1/√d_k” instead of “1dk”.
 - PDFs: every reference ends the same way, with a full DOI address and the PMID. It was “[FREE Full text](…) [doi: 10.…] [Medline: 123](…)” or “[CrossRef](…) [PubMed](…)”, as printed, and a DOI printed as text could not be opened in most note apps. The last reference of MDPI papers no longer runs into the publisher's disclaimer, and references that start with “van den …” or an organisation stand on their own.
 - Preview page: what stands between the title and the abstract is set to be looked up. Authors, affiliations, dates and remarks are smaller than the text, and conference, DOI and subject classes have a line each. Exported notes do not change.
 - arXiv papers: the two levels of an ACM subject class are told apart (“Information systems → Question answering”); they ran together.
